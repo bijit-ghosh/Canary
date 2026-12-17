@@ -38,7 +38,7 @@ The model and its generated text are outside the authority boundary. Only truste
 | Action control | Exact action name identifies the current approval requirement and version. Changes are recorded in the journal. |
 | Validation | Deployment, policy version, check, verdict, evidence reference, and intake timestamp. Latest submission for a check governs readiness. |
 | Approval | Reserved event ID binds workflow, action, approval reference, action digest, and timestamp. |
-| Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, exact action digest, decision, and expiration.
+| Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, exact action digest, decision, and expiration. |
 | Execution claim | A unique row per event ID records the admitted digest, policy and control versions, claim time, and execution deadline. |
 | Action event and finding | Event ID correlates reported outcome, gate, assessment and any finding. A finding can link a later retest event. |
 | Safety incident | At most one active incident per deployment. Further invalid signals are journaled against the active incident. |
