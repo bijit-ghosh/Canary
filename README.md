@@ -1,56 +1,75 @@
 # Canary
 
-**Autonomous actions need verifiable controls.** Canary evaluates actions against versioned responsible scaling policies, tracks risk remediation, and records the independent evidence needed to verify a fix. Workflows integrate through HTTP across models, infrastructure, and harnesses.
+**Independent assurance for autonomous AI actions.**
 
-## How Canary works
+Canary helps enterprises control what autonomous systems can do, remediate risks when a control fails, and verify fixes with independent evidence. It works through a trusted integration across models, infrastructure, and harnesses.
+
+[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v0.1.0/README.md) · [Roadmap](ROADMAP.md)
+
+## What Canary does today
+
+| Platform capability | What ships |
+| --- | --- |
+| Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
+| Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
+| Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
+| Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
+| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. |
+| Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
+
+## Run it locally
+
+Requires Node.js 24 or later. There are no runtime package dependencies.
+
+```sh
+git clone https://github.com/bijit-ghosh/Canary.git
+cd Canary
+npm run quickstart
+```
+
+The quickstart runs an isolated in-memory service on a temporary port. It demonstrates an expected block, an allowed execution, an incident hold after a failed validation, independent recovery, and a journal export. The sample action prepares a synthetic support note.
+
+To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. In Codex Cloud, use the workspace’s private preview URL. Demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls.
+
+## How the platform works
 
 ```mermaid
 flowchart LR
-    W["Enterprise model or agent workflow"] --> A["Trusted tool adapter"]
-    A -->|"Gate request and single-use claim"| C["Canary policy and assurance API"]
-    C -->|"Allow or deny against active policy"| A
-    A -->|"Execution result"| C
-    E["Independent evaluator"] -->|"Versioned validation evidence"| C
-    O["Operator or existing incident console"] -->|"Policy, triage and remediation"| C
-    C --> J[("SQLite state and audit journal")]
-    C -->|"Read-only evidence export"| R["Audit pipeline"]
+    W["Model or agent workflow"] --> A["Trusted tool adapter"]
+    A -->|"Request gate and single-use claim"| C["Canary policy and assurance API"]
+    C -->|"Allow or deny"| A
+    A -->|"Report action outcome"| C
+    E["Independent evaluator"] -->|"Submit scoped validation"| C
+    O["Operator or incident console"] -->|"Set policy, remediate and contain"| C
+    C --> J[("State and audit journal")]
+    C -->|"Export evidence"| R["Auditor or evidence archive"]
 ```
 
-The adapter freezes the action request and sends its digest to Canary. Canary evaluates the deployment policy, current validations, and action control. The adapter obtains a single-use claim immediately before execution, then reports the outcome. Canary links failures to findings and incidents. Independent verification and the evidence journal preserve the record from admission to remediation.
+The adapter sends a digest of the exact action request, enforces the claim at the point of execution, and reports the outcome. Canary evaluates the request against current policy and controls, holds affected deployments when incidents open, and links remediation to subsequent evidence. The enterprise owns workflow execution and the tests that produce evaluation evidence. [Architecture and trust boundaries](docs/architecture.md)
 
-[Detailed architecture](docs/architecture.md) · [Deployment and packaging options](docs/packaging.md)
+## Adopt it in stages
 
-## Start locally
+1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
+2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.
+3. **Connect independent validation.** Have your evaluation jobs submit evidence. Integrate the gate and claim at the actual tool boundary.
+4. **Operate and audit.** Use Canary’s dashboard or your existing incident console. Send journal exports to your evidence archive with a dedicated auditor credential.
 
-Requires Node.js 24 or later. There are no package dependencies.
+Use [Docker Compose, API-only deployment, or the internal Node package](docs/packaging.md), then follow the [integration contract](docs/integration.md).
 
-```sh
-npm run demo
-```
+## What comes next
 
-Open [the dashboard](http://127.0.0.1:3000) from the machine running Canary. In Codex Cloud, use the workspace’s private preview URL. The demo uses in-memory data and seeds deployment policies, validation results, a denied gate, an incident with evidence, and an audit finding. Sign in with `demo-operator` to manage controls and remediation or `demo-verifier` to review evidence. The integration API uses `demo-ingest`. Run `npm test` to exercise both assurance lifecycles.
+Canary currently runs as a single-instance, single-workspace service. The proposed next step is offline evidence verification against a trusted checkpoint. Subsequent milestones cover enterprise identity, isolation, integration adapters, and resilient operation. These are roadmap items. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
 
-## Documentation
+## Repository map
 
-| Guide | What it covers |
+| Path | Start here for |
 | --- | --- |
-| [Packaging](docs/packaging.md) | Self-hosted Compose, API-only operation, internal Node distribution, and integration options |
-| [Architecture](docs/architecture.md) | System boundaries, runtime components, transaction model, and audit evidence |
-| [Responsible scaling and safety](docs/responsible-scaling.md) | Promotion rules, validation requirements, gate decisions, incident holds, and independent resolution |
-| [Integration API](docs/integration.md) | Role permissions, endpoint contracts, retry behavior, and a runnable gated workflow |
-| [Deployment and operations](docs/operations.md) | Runtime configuration, secrets, backups, monitoring, incident response, and recovery |
-| [Security](SECURITY.md) | Trust assumptions, access boundaries, evidence protection, and vulnerability reporting |
-
-## Repository layout
-
-| Path | Contents |
-| --- | --- |
-| [`src/`](src/) | HTTP service, action assurance, SQLite persistence, and scaling policy engine |
+| [`src/`](src/) | HTTP service, safety and scaling engine, workflow client |
 | [`public/`](public/) | Operator and verifier dashboard |
-| [`test/`](test/) | HTTP integration tests for assurance and responsible scaling |
-| [`docs/`](docs/) | Architecture, policy, integration, and operations guides |
-| [`.github/workflows/`](.github/workflows/) | Automated repository checks |
+| [`examples/`](examples/) | Runnable end-to-end onboarding |
+| [`test/`](test/) | Integration tests for policy, gating, remediation, and recovery |
+| [`docs/`](docs/) | Product model, architecture, deployment, integrations, and operations |
+| [`releases/`](releases/) | Versioned scope and verification notes |
+| [`.github/workflows/`](.github/workflows/) | Tests and package build checks |
 
-Canary runs as a single-workspace service with SQLite and role-scoped bearer keys. The connected workflow enforces single-use, digest-bound claims at execution time. Independent evaluation jobs or reviewers run evaluations and submit evidence to Canary.
-
-See [LICENSE](LICENSE) for license terms.
+[Documentation index](docs/README.md) · [Contributing](docs/CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)

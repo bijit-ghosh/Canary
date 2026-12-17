@@ -9,14 +9,18 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "demo": "node src/server.js --demo"
+    "demo": "node src/server.js --demo",
+    "quickstart": "node examples/quickstart.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
     "src/",
     "public/",
     "docs/",
-    "SECURITY.md"
+    "SECURITY.md",
+    "examples/",
+    "releases/",
+    "ROADMAP.md"
   ],
   "exports": {
     "./client": "./src/client.js"

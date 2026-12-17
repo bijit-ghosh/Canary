@@ -1,0 +1,13 @@
+# Current status
+
+Canary is packaged for a controlled pilot on one workspace. The scope is a single instance with SQLite, role-based API keys, and a trusted workflow adapter. Organizations should evaluate their own deployment, evaluator, and permissions before enabling real side effects.
+
+| Area | Current implementation and verification |
+| --- | --- |
+| Core assurance | HTTP integration tests cover admission, control failure, digest and claim handling, expiry, incident containment, and independent verification. |
+| Operations | The dashboard surfaces deployment readiness, expiring checks, triage, and triggering evidence. An earlier headless browser smoke check exercised those paths. |
+| Packaging | The Compose pilot has been exercised with a persistent volume, dashboard-disabled configuration, and export-only audit credential. The tarball’s Node client has exercised the live service. |
+| Demonstration | The synthetic quickstart runs locally and exercises block, allow, hold, verified recovery and journal export. |
+| Production evaluation | Real workload coverage, high availability, tenant isolation within one service, and enterprise identity remain to be demonstrated or built as outlined in the roadmap. |
+
+A pilot is ready to expand once operators can establish upstream enforcement coverage, maintain fresh independent evaluations, recover from an incident, and demonstrate backup restoration with journal checkpoints. See the [operations guide](operations.md) and [roadmap](../ROADMAP.md).

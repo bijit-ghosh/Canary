@@ -18,5 +18,6 @@ jobs:
           node-version: '24'
       - run: node --check public/app.js
       - run: npm test
+      - run: npm run quickstart
       - run: npm pack --dry-run
       - run: docker build -t canary-assurance:ci .
