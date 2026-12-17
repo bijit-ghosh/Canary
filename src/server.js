@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
+import { complianceRegister } from './compliance.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
@@ -95,6 +96,7 @@ transaction(() => {
   }
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest });
+const compliance = complianceRegister({ db, sql, field, fail, now, record });
 const requireGate = !demo;
 
 function configure(body) {
@@ -279,11 +281,16 @@ const server = createServer(async (request, response) => {
       response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
       return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
     }
+    if (request.method === 'GET' && path === '/api/compliance/requirements') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, { requirements: compliance.dashboard() });
+    }
     if (request.method === 'GET' && path === '/api/dashboard') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, {
         role,
         ...safety.dashboard(),
+        compliance: compliance.dashboard(),
         controls: sql('SELECT * FROM controls ORDER BY action').all(),
         events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
         findings: sql(`SELECT findings.*, events.workflow, events.action, events.reason
@@ -291,6 +298,8 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/compliance/requirements': ['operator', body => ({ data: compliance.requirement(body) })],
+      '/api/compliance/assessments': ['verifier', body => ({ data: compliance.assess(body) })],
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
       '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
@@ -335,6 +344,9 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
     const held = safety.policy({ ...deployment, deployment: 'support-demo-canary' });
     safety.validation({ deployment: held.deployment, version: held.version, check: 'capability',
       verdict: 'fail', evidence: 'Demo: refund retry bypassed the expected duplicate check' });
+    compliance.requirement({ framework: 'Internal assurance', reference: 'ACT-01',
+      title: 'Refunds require independently verified authorization', owner: 'Support operations',
+      deployment: deployment.deployment, action: 'issue_refund', cadenceDays: 30 });
   });
 }
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');

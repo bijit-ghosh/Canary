@@ -1,25 +1,21 @@
-# Canary roadmap
+# Canary’s five-year direction
 
-Canary’s current baseline is a self-hosted, single-workspace assurance platform. The sequence below describes proposed work. It does not imply delivery dates or release commitments. See [current status](docs/status.md) for the verified scope.
+Canary’s product objective is to make assurance, risk treatment, compliance evidence, and control verification part of how enterprises operate autonomous systems. The horizons below are proposed sequencing from the current release baseline. Delivery depends on pilot results, customer needs, and the operating environment. [Current status](docs/status.md)
 
-## Delivered foundation
+## Foundation shipped
 
-The packaged pilot now includes [offline evidence verification against externally stored checkpoints](docs/evidence-verification.md).
+A self-hosted, single-workspace service connects scoped responsible scaling policies, admission gates and execution claims, independent validation, incident holds, remediation, and checkpoint-verifiable audit evidence. The [compliance evidence register](docs/compliance.md) maps an enterprise requirement to a deployment and action control, records independent assessments, and surfaces when they become stale.
 
-## Expand an enterprise pilot
+## Proposed horizons
 
-| Milestone | Exit condition |
-| --- | --- |
-| Managed identity and least privilege | Operators, evaluators, auditors, and workflow adapters have independently attributable identities, scoped access, and rotation procedures. |
-| Evaluation and incident integrations | Reference adapters demonstrate evidence intake and case synchronization with clear retry, ownership, and trust semantics. |
-| Pilot measures | A real workflow can calculate enforcement coverage, containment time, verified resolution time, and recurring failures from Canary and upstream records. |
+| Horizon | Challenge | Capability to build | Acceptance evidence |
+| --- | --- | --- | --- |
+| Year 1 · Prove the control loop | Enterprise teams lack coverage data and depend on shared keys and manual workflows. | Named identities, scoped service principals, a control inventory with ownership, incident and validation connectors, and pilot reporting. | A pilot traces governed actions from the actual tool boundary to admission, outcome, and independent review. It can quantify missing telemetry and test key revocation. |
+| Year 2 · Scale risk and compliance operations | Control changes and overlapping obligations create duplicate review work and stale evidence. | Federated catalogs and control mappings, risk registers, approval-backed exceptions with expiry, and automated evidence refresh. | A policy or control change flags impacted requirements. An expired exception loses effect automatically. Reviewers can retrieve the historical assessment basis and corrective actions. |
+| Year 3 · Govern delegated and evolving workflows | Agent-to-agent handoffs and workflows spanning multiple providers obscure accountability and cumulative impact. | Delegation-aware identity, budget and scope limits across workflow hops, control simulation before release, and cross-workspace isolation. | Test cases demonstrate that delegated actions inherit bounded authority, policy changes can be replayed against historical traces, and tenants cannot access each other’s state. |
+| Year 4 · Establish resilient, portable assurance | Operational incidents and third-party changes can interrupt enforcement or weaken audit continuity. | Tested recovery objectives, policy distribution with fail-closed adapters, signed evidence ingestion, interoperable export, and supplier assurance workflows. | Recovery exercises verify that admission remains controlled during outages and that an independent verifier can authenticate evidence across system boundaries. |
+| Year 5 · Verify adaptive operations | Model and tool behavior changes over time, including when policies and evaluations lag behind deployment changes. | Continuous drift evaluation, risk-based reassessment, governed scaling and rollback, and independently reviewable assurance cases that link claims, controls, tests, and exceptions. | Pilots demonstrate that detected changes prompt reassessment, high-impact actions stay within authorized bounds, and reviewers can reconstruct the evidence behind a decision. |
 
-## Support broader deployment
+Track enforcement coverage, current evidence coverage, time to containment, time to verified resolution, recurring failures, stale exceptions, and recovery outcomes. Establish a baseline in each pilot before setting targets. [Platform measures](docs/platform.md#measures-for-a-pilot)
 
-| Milestone | Exit condition |
-| --- | --- |
-| Workspace isolation | Data, policy, keys, and journal queries are partitioned and exercised with cross-workspace isolation tests. |
-| Resilient operation | Recovery and fail-closed execution are tested against an agreed service and data recovery objective. |
-| Enterprise evidence exchange | Evidence producers, archived checkpoints, and downstream audit consumers can be authenticated and verified within their documented trust boundaries. |
-
-[Platform approach](docs/platform.md) · [Architecture](docs/architecture.md) · [Contributing](docs/CONTRIBUTING.md)
+[Architecture](docs/architecture.md) · [Contributing](docs/CONTRIBUTING.md)

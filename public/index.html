@@ -43,6 +43,23 @@
         </form>
         <div id="validations"></div>
       </section>
+      <section class="panel">
+        <h2>Compliance register</h2>
+        <details id="compliance-editor" hidden>
+          <summary>Publish a requirement mapping</summary>
+          <form id="compliance-requirement">
+            <label>Framework or policy <input name="framework" maxlength="120" required></label>
+            <label>Requirement reference <input name="reference" maxlength="120" required></label>
+            <label>Requirement title <input name="title" maxlength="240" required></label>
+            <label>Control owner <input name="owner" maxlength="120" required></label>
+            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+            <label>Action control <input name="action" maxlength="120" required></label>
+            <label>Evidence cadence (days) <input type="number" name="cadenceDays" value="30" min="1" max="365" required></label>
+            <button>Publish mapping</button>
+          </form>
+        </details>
+        <div id="compliance"></div>
+      </section>
       <section class="panel"><h2>Incidents</h2><div id="incidents"></div></section>
       <section class="panel"><h2>Execution gates</h2><div id="gates"></div></section>
       <section class="panel"><h2>Findings</h2><div id="findings"></div></section>

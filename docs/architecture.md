@@ -23,8 +23,10 @@ flowchart LR
     V[Independent verifier and evaluation jobs] -->|Validation evidence and reviews| API
     API --> S[Scaling policy and safety engine]
     API --> A[Action assessment and findings]
+    API --> C[Compliance register and independent review]
     S --> DB[(SQLite state and evidence journal)]
     A --> DB
+    C --> DB
     API -->|Status and evidence export| D[Assurance dashboard]
 ```
 
@@ -59,6 +61,7 @@ The supported deployment unit is a single process or container. The bundled fron
 | Safety incident | At most one active incident per deployment. Further invalid signals are recorded against the active incident. |
 | Incident triage | Operator-assigned owner and severity, with changes recorded in the journal. |
 | Incident signal | Incident ID links to the triggering validation or reported action ID. The evidence endpoint joins the immutable source record. |
+| Compliance mapping and assessment | Requirement, deployment and action identify a versioned mapping. Independent assessments bind the current mapping, policy and control versions to action evidence, review rationale and expiry. |
 | Journal | Ordered role-attributed changes and decisions. Each record includes the prior entry hash. |
 
 Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. Canary serializes competing claims in the same SQLite write transaction that checks current policy, approvals, validations, incident holds, and control versions. The unique event ID allows one successful claim. Rejected claims and conflicting reports are journaled. A delayed report is compared with the scope, digest, and start window of its immutable claim. Later policy changes do not alter the historical admission. The adapter owns execution idempotency and enforces the claim at the side-effect boundary. A claim authorizes one dispatch and cannot prove whether the side effect occurred.
@@ -68,6 +71,10 @@ Writes and their evidence entries run in one SQLite transaction. Duplicate execu
 The dashboard computes readiness on request from the same validation checks used for admission. It reports concurrent deployment blockers, the active incident ID, and the next expiry among currently passing checks. A validation enters its warning window during the last quarter of its lifetime, capped at 15 minutes. Expiring validations still satisfy the gate until their deadline.
 
 Incident triage and signals are persisted alongside existing incident rows. New signals link directly to validation and event records, including additional signals on an incident already in progress. Older incidents retain their recorded reason and can be triaged. Incidents created before structured signals were introduced may have an empty evidence view. The dashboard’s evidence endpoint is available only to operators and verifiers.
+
+## Compliance evidence read model
+
+The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
 
 ## Evidence export and verification
 

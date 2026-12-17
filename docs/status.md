@@ -7,6 +7,7 @@ Canary is packaged for a controlled pilot on one workspace. The scope is a singl
 | Core assurance | HTTP integration tests cover admission, control failure, digest and claim handling, expiry, incident containment, and independent verification. |
 | Operations | The dashboard surfaces deployment readiness, expiring checks, triage, and triggering evidence. An earlier headless browser smoke check exercised those paths. |
 | Packaging | The Compose pilot has been exercised with a persistent volume, dashboard-disabled configuration, and export-only audit credential. The tarball’s Node client has exercised the live service. |
+| Compliance mapping | Role-separated assessments link current requirements, policies and action controls to execution evidence. Integration tests cover expiry, revision changes and journal integrity. |
 | Audit verification | The offline verifier detects changed entries, broken chains, and truncation before an external checkpoint. |
 | Demonstration | The synthetic quickstart runs locally and exercises block, allow, hold, verified recovery and journal export. |
 | Production evaluation | Real workload coverage, high availability, tenant isolation within one service, and enterprise identity remain to be demonstrated or built as outlined in the roadmap. |

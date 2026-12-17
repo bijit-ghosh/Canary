@@ -47,3 +47,7 @@ select { font: inherit; border-radius: 7px; background: #151914; color: inherit;
 .incident-tools form { margin-top: .55rem; }
 #policies a { color: #e9ee8a; }
 .finding:target { border-color: #e9ee8a; }
+#compliance-editor { margin: .8rem 0; }
+#compliance-editor summary { cursor: pointer; }
+#compliance-requirement { margin-top: .65rem; }
+#compliance a { color: #e9ee8a; }

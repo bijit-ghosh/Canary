@@ -14,6 +14,7 @@ Canary helps enterprises control what autonomous systems can do, remediate risks
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
 | Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
 | Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
+| Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
 | Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
 | Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
 

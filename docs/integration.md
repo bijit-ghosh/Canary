@@ -18,6 +18,9 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `GET /api/incidents/{id}/evidence` | Operator or verifier | Structured incident signals and linked action or validation records |
 | `POST /api/incidents/contain` | Operator | Integer incident `id`, `note` |
 | `POST /api/incidents/resolve` | Verifier | Integer incident `id`, `note` |
+| `GET /api/compliance/requirements` | Operator or verifier | [List mapped controls and latest assessments](compliance.md#api) |
+| `POST /api/compliance/requirements` | Operator | [Compliance mapping fields](compliance.md#api) |
+| `POST /api/compliance/assessments` | Verifier | [Versioned review and evidence fields](compliance.md#api) |
 | `GET /api/dashboard` | Operator or verifier | Policies, recent validations and gates, incidents, controls, findings, and recent actions |
 | `GET /api/evidence` | Operator, verifier, or optional auditor | Full journal export |
 

@@ -243,9 +243,69 @@ function renderSafety() {
   byId('validation').hidden = report.role !== 'verifier';
 }
 
+function complianceCard(requirement) {
+  const article = element('article', null, 'finding');
+  const heading = element('div', null, 'finding-heading');
+  const labels = { pass: 'Passing assessment', fail: 'Failed assessment', insufficient: 'Evidence insufficient',
+    stale: 'Review required', unassessed: 'Unassessed' };
+  heading.append(element('h3', requirement.title),
+    element('span', labels[requirement.status], 'badge ' + (requirement.status === 'pass' ? 'verified' : '')));
+  article.append(heading, element('p', requirement.framework + ' · ' + requirement.reference + ' · ' +
+    requirement.owner, 'muted'));
+  article.append(element('p', requirement.deployment + ' · ' + requirement.action +
+    ' · Mapping v' + requirement.version + ' · Policy v' + requirement.policy_version +
+    ' · Control v' + requirement.control_version));
+  if (requirement.deployment_paused) article.append(element('p', 'Deployment paused', 'expired'));
+  if (requirement.incident_id) {
+    const link = element('a', 'Open incident #' + requirement.incident_id);
+    link.href = '#incident-' + requirement.incident_id;
+    article.append(link);
+  }
+  const latest = requirement.latest_assessment;
+  if (latest) {
+    article.append(element('p', latest.note, 'muted'),
+      element('p', (latest.evidence_event_id ? 'Event ' + latest.evidence_event_id + ' · ' : '') +
+        'Assessment expires ' + new Date(latest.expires_at).toLocaleString(), 'muted'));
+  }
+  if (report.role !== 'verifier') return article;
+  const details = element('details', null, 'incident-tools');
+  details.append(element('summary', 'Record independent assessment'));
+  const form = element('form');
+  const label = element('label', 'Verdict');
+  const select = element('select');
+  select.name = 'verdict';
+  for (const [value, caption] of [['pass', 'Pass'], ['fail', 'Fail'], ['insufficient', 'Insufficient']]) {
+    const option = element('option', caption);
+    option.value = value;
+    select.append(option);
+  }
+  label.append(select);
+  form.append(label);
+  input(form, 'eventId', 'Evidence event ID (required to pass)', false, false);
+  input(form, 'note', 'Assessment rationale', true);
+  form.elements.eventId.required = true;
+  select.addEventListener('change', () => { form.elements.eventId.required = select.value === 'pass'; });
+  form.append(element('button', 'Save assessment'));
+  form.addEventListener('submit', action(async () => {
+    const fields = Object.fromEntries(new FormData(form));
+    await api('compliance/assessments', { id: requirement.id, version: requirement.version,
+      policyVersion: requirement.policy_version, controlVersion: requirement.control_version,
+      verdict: fields.verdict, eventId: fields.eventId.trim() || null, note: fields.note });
+    await load();
+    show('Independent assessment recorded.');
+  }));
+  details.append(form);
+  article.append(details);
+  return article;
+}
+
 async function load() {
   report = await api('dashboard');
   renderSafety();
+  byId('compliance-editor').hidden = report.role !== 'operator';
+  const requirements = report.compliance ?? [];
+  byId('compliance').replaceChildren(...(requirements.length
+    ? requirements.map(complianceCard) : [element('p', 'No compliance requirements mapped.', 'muted')]));
   byId('role').textContent = report.role === 'verifier' ? 'Independent verifier' : 'Operator';
   byId('metrics').replaceChildren(...['open', 'pending', 'verified'].map((status, index) => {
     const item = element('div', null, 'metric');
@@ -312,3 +372,12 @@ for (const [formId, route, numberField] of [
     show(formId === 'policy' ? 'Policy published.' : 'Validation recorded.');
   }));
 }
+
+byId('compliance-requirement').addEventListener('submit', action(async event => {
+  const form = event.currentTarget;
+  const fields = Object.fromEntries(new FormData(form));
+  await api('compliance/requirements', { ...fields, cadenceDays: Number(fields.cadenceDays) });
+  form.reset();
+  await load();
+  show('Compliance mapping published.');
+}));
