@@ -302,6 +302,16 @@ function complianceCard(requirement) {
 async function load() {
   report = await api('dashboard');
   renderSafety();
+  const setup = byId('pilot-setup');
+  const profileSelect = byId('pilot-install').elements.profile;
+  const selected = profileSelect.value;
+  setup.hidden = report.role !== 'operator' || !report.pilot_profiles?.length;
+  profileSelect.replaceChildren(...(report.pilot_profiles ?? []).map(profile => {
+    const option = element('option', profile.name);
+    option.value = profile.id;
+    return option;
+  }));
+  if (report.pilot_profiles?.some(profile => profile.id === selected)) profileSelect.value = selected;
   byId('compliance-editor').hidden = report.role !== 'operator';
   const requirements = report.compliance ?? [];
   byId('compliance').replaceChildren(...(requirements.length
@@ -380,4 +390,16 @@ byId('compliance-requirement').addEventListener('submit', action(async event => 
   form.reset();
   await load();
   show('Compliance mapping published.');
+}));
+
+byId('pilot-install').addEventListener('submit', action(async event => {
+  const form = event.currentTarget;
+  const result = await api('pilots/install', Object.fromEntries(new FormData(form)));
+  await load();
+  const actions = element('ul');
+  for (const entry of result.actions) actions.append(element('li', entry.action));
+  byId('pilot-result').replaceChildren(
+    element('p', result.replay ? 'Existing installation found.' : 'Pilot installed in paused sandbox.'),
+    actions,
+  );
 }));

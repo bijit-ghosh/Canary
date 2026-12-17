@@ -4,7 +4,7 @@
 
 Canary helps enterprises control what autonomous systems can do, remediate risks when a control fails, and verify fixes with independent evidence. It works through a trusted integration across models, infrastructure, and harnesses.
 
-[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v0.1.0/README.md) · [Roadmap](ROADMAP.md)
+[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v0.2.0/README.md) · [Roadmap](ROADMAP.md)
 
 ## What Canary does today
 
@@ -41,6 +41,8 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 The adapter sends a digest of the exact action request, enforces the claim at the point of execution, and reports the outcome. Canary evaluates the request against current policy and controls, holds affected deployments when incidents open, and links remediation to subsequent evidence. The enterprise owns workflow execution and the tests that produce evaluation evidence. [Architecture and trust boundaries](docs/architecture.md)
 
 ## Adopt it in stages
+
+The [0.2.0 regulated-sector pilot](releases/v0.2.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
 
 1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
 2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.

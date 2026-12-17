@@ -41,7 +41,7 @@ Teams can begin by validating a single sandbox workflow, add enforcement at that
 
 ### Node client
 
-Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-0.1.0.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
+Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-0.2.0.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
 
 ```js
 import { createCanaryClient } from 'canary-assurance/client';

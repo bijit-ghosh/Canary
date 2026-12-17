@@ -20,6 +20,20 @@
     <section id="dashboard" hidden aria-label="Assurance dashboard">
       <div class="toolbar"><p id="role"></p><button id="refresh">Refresh</button><button id="export">Export evidence</button></div>
       <div class="metrics" id="metrics"></div>
+      <section class="panel" id="pilot-setup" hidden>
+        <h2>Start a sector pilot</h2>
+        <form id="pilot-install">
+          <label>Control baseline <select name="profile" required></select></label>
+          <label>Deployment ID <input name="deployment" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" required></label>
+          <label>Model revision <input name="model" maxlength="120" required></label>
+          <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
+          <label>Harness <input name="harness" maxlength="120" required></label>
+          <label>Workflow <input name="workflow" maxlength="120" required></label>
+          <label>Control owner <input name="owner" maxlength="120" required></label>
+          <button>Install paused pilot</button>
+        </form>
+        <div id="pilot-result" aria-live="polite"></div>
+      </section>
       <section class="panel">
         <h2>Responsible scaling</h2><div id="policies"></div>
         <form id="policy" hidden>

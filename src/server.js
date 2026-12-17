@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
+import { pilotInstaller } from './pilot.js';
 import { complianceRegister } from './compliance.js';
 import { safetyEngine } from './safety.js';
 
@@ -110,6 +111,8 @@ function configure(body) {
   record('operator', 'control.configured', control);
   return control;
 }
+
+const pilot = pilotInstaller({ db, sql, field, fail, record, safety, configure, compliance });
 
 function approve(body) {
   const id = field(body, 'id');
@@ -281,6 +284,10 @@ const server = createServer(async (request, response) => {
       response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
       return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
     }
+    if (request.method === 'GET' && path === '/api/pilots/profiles') {
+      if (role !== 'operator') fail(403, 'An operator key is required.');
+      return send(200, { profiles: pilot.catalog() });
+    }
     if (request.method === 'GET' && path === '/api/compliance/requirements') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, { requirements: compliance.dashboard() });
@@ -291,6 +298,7 @@ const server = createServer(async (request, response) => {
         role,
         ...safety.dashboard(),
         compliance: compliance.dashboard(),
+        ...(role === 'operator' ? { pilot_profiles: pilot.catalog() } : {}),
         controls: sql('SELECT * FROM controls ORDER BY action').all(),
         events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
         findings: sql(`SELECT findings.*, events.workflow, events.action, events.reason
@@ -300,6 +308,7 @@ const server = createServer(async (request, response) => {
     const routes = {
       '/api/compliance/requirements': ['operator', body => ({ data: compliance.requirement(body) })],
       '/api/compliance/assessments': ['verifier', body => ({ data: compliance.assess(body) })],
+      '/api/pilots/install': ['operator', body => ({ data: pilot.install(body) })],
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
       '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],

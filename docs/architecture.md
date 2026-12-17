@@ -72,6 +72,10 @@ The dashboard computes readiness on request from the same validation checks used
 
 Incident triage and signals are persisted alongside existing incident rows. New signals link directly to validation and event records, including additional signals on an incident already in progress. Older incidents retain their recorded reason and can be triaged. Incidents created before structured signals were introduced may have an empty evidence view. The dashboard’s evidence endpoint is available only to operators and verifiers.
 
+## Sector pilot provisioning
+
+The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox policy, namespaced approval-required controls, and compliance mappings through the same core services used by individual operator actions. The policy, mappings, controls, and audit record are committed in one transaction. An installation key is the deployment ID. An identical retry returns the first manifest without overwriting the live deployment.
+
 ## Compliance evidence read model
 
 The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.

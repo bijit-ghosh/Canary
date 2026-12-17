@@ -2,6 +2,7 @@
 
 | Version | Scope |
 | --- | --- |
+| [0.2.0](v0.2.0/README.md) | Regulated-sector pilot baselines, versioned compliance evidence, and offline evidence verification |
 | [0.1.0](v0.1.0/README.md) | Self-hosted pilot baseline with versioned policy, single-use execution claims, incident operations, dashboard and API-only packaging |
 
 Each release note identifies the supported scope, verification evidence, and installation path. Build the container or internal Node artifact from the repository revision selected for your deployment.

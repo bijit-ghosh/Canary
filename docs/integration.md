@@ -4,6 +4,8 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 
 | Method and path | Role | Request |
 | --- | --- | --- |
+| `GET /api/pilots/profiles` | Operator | [Sector baseline catalog](regulated-pilot.md#install) |
+| `POST /api/pilots/install` | Operator | [Scoped paused-sandbox install](regulated-pilot.md#install) |
 | `POST /api/policies` | Operator | `deployment`, `model`, `infrastructure`, `harness`, `workflow`, `tier`, integer `maxAgeMinutes`, boolean `paused` |
 | `POST /api/validations` | Verifier | `deployment`, integer policy `version`, `check` (`capability`, `safety`, `operational`), `verdict` (`pass`, `fail`), `evidence` |
 | `POST /api/controls` | Operator | `action`, boolean `requireApproval` |
