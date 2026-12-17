@@ -1,0 +1,55 @@
+# Architecture
+
+Canary joins pre-execution admission and post-execution assurance in one service. The deployment policy controls whether a workflow may start an action. The assurance workflow records what actually ran, opens findings, and links remediation to fresh verification.
+
+```mermaid
+flowchart LR
+    W[Agent workflow and tool adapter] -->|Request admission| API[Canary HTTP API]
+    API -->|Allow or deny with evidence| W
+    W -->|Report execution outcome| API
+    O[Operator] -->|Policy, approvals, containment| API
+    V[Independent verifier and evaluation jobs] -->|Validation evidence and reviews| API
+    API --> S[Scaling policy and safety engine]
+    API --> A[Action assessment and findings]
+    S --> DB[(SQLite state and evidence journal)]
+    A --> DB
+    API -->|Status and evidence export| D[Assurance dashboard]
+```
+
+## Responsibility and trust boundaries
+
+| Component | Owns |
+| --- | --- |
+| Workflow adapter | Stable action-attempt IDs, actual runtime metadata, enforcement at the side-effect boundary, execution idempotency, and durable outcome delivery |
+| Evaluation producer and verifier | Test design and execution, evidence references, verdict integrity, and independent review |
+| HTTP service | Bearer role checks, bounded JSON input, dispatch, action assessment, and evidence export |
+| Scaling engine | Deployment policy versions, validation freshness, admission decisions, pauses, incident holds, and recovery criteria |
+| SQLite | Current state, decision history, associations across workflow stages, and the hash-chained journal |
+| Dashboard | Operator and verifier workflows using the same HTTP API as integrations |
+
+The model and its generated text are outside the authority boundary. Only trusted workflow code should receive the ingestion key. Model, infrastructure, harness, and workflow are integration assertions. Canary checks them against the registered scope and associated gate record.
+
+## Data and consistency
+
+| Record | Identity and relationships |
+| --- | --- |
+| Deployment policy | Deployment ID binds immutable model revision, infrastructure, harness, and workflow. Publication increments the version. |
+| Action control | Exact action name identifies the current approval requirement and version. Changes are recorded in the journal. |
+| Validation | Deployment, policy version, check, verdict, evidence reference, and intake timestamp. Latest submission for a check governs readiness. |
+| Approval | Reserved event ID binds workflow, action, approval reference, and timestamp. |
+| Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, decision, and expiration. |
+| Action event and finding | Event ID correlates reported outcome, gate, assessment and any finding. A finding can link a later retest event. |
+| Safety incident | At most one active incident per deployment. Further invalid signals are journaled against the active incident. |
+| Journal | Ordered role-attributed changes and decisions. Each record includes the prior entry hash. |
+
+Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. The gate decision has its own lifetime and is an admission record. Execution idempotency belongs to the adapter.
+
+## Evidence export and verification
+
+Export from the dashboard or use `GET /api/evidence` with an operator or verifier key. For format 1, start with a 64-character zero hash and require sequence numbers starting at 1. For each entry, verify that `previous_hash` equals the preceding hash. Compute SHA-256 over the UTF-8 JSON serialization of the entry fields in this order: `seq`, `at`, `actor`, `kind`, `data`, `previous_hash`. Preserve `data` as its original JSON string. Compare the result with `hash`.
+
+Store the trusted terminal sequence and hash outside the application database and compare against that checkpoint on future exports. This detects rewrites or truncation through the checkpoint. A hash chain alone provides integrity checking relative to a trusted checkpoint.
+
+## Capacity and deployment model
+
+The supported topology is one service instance with a durable SQLite volume. Dashboard action, validation, and gate tables show up to the latest 100 records per category. Evidence export includes the full journal. Plan for journal growth and whole-export size. Multi-workspace data isolation, per-user identity, and multi-instance availability require further architecture work. See [operations](operations.md).

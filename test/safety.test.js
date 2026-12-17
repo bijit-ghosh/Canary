@@ -10,7 +10,7 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
     CANARY_VERIFIER_KEY: 'verifier-test-key-0123456789',
     CANARY_INGEST_KEY: 'ingest-test-key-0123456789',
   });
-  const { server } = await import('./server.js');
+  const { server } = await import('../src/server.js');
   if (!server.listening) await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port + '/api/';

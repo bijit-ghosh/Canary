@@ -224,7 +224,7 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && assets.has(path)) {
       const [type, file] = assets.get(path);
       response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
-      return response.end(readFileSync(new URL('./public/' + file, import.meta.url)));
+      return response.end(readFileSync(new URL('../public/' + file, import.meta.url)));
     }
     const key = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1] ?? '';
     const digest = tokenDigest(key);

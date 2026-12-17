@@ -8,7 +8,7 @@ test('assurance lifecycle and evidence chain', async t => {
   Object.assign(process.env, { CANARY_DEMO: '1', CANARY_DB: ':memory:', PORT: '0',
     HOST: '127.0.0.1', CANARY_INGEST_KEY: 'demo-ingest',
     CANARY_OPERATOR_KEY: 'demo-operator', CANARY_VERIFIER_KEY: 'demo-verifier' });
-  const { server } = await import('./server.js');
+  const { server } = await import('../src/server.js');
   if (!server.listening) await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;

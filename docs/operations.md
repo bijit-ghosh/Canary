@@ -1,0 +1,39 @@
+# Deployment and operations
+
+## Configure
+
+Run `npm start` on Node.js 24 or later. Supply the service settings from the deployment environment or secret manager.
+
+| Setting | Live configuration |
+| --- | --- |
+| `CANARY_DEMO` | Omit for live operation. Set to `1` for seeded local demos with demo credentials. |
+| `CANARY_OPERATOR_KEY` | Random operator bearer key, at least 24 characters |
+| `CANARY_VERIFIER_KEY` | Distinct random verifier key, held independently |
+| `CANARY_INGEST_KEY` | Distinct random key for trusted workflow adapters |
+| `CANARY_DB` | SQLite path on a durable volume, default `canary.sqlite` relative to the working directory |
+| `HOST` | Bind address, default `127.0.0.1` |
+| `PORT` | Service port, default `3000` |
+
+Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Use a proxy or private network for rate limits and ingress restrictions.
+
+## Launch and operate
+
+1. Run `npm test` on the release commit. Back up the existing SQLite database before an upgrade and test the new build with a restored copy.
+2. Check that the dashboard loads and that an authenticated operator can read `GET /api/dashboard`. A successful static page check confirms the listener. The authenticated check also exercises database reads.
+3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise one allowed and one denied gate, then confirm telemetry and evidence export using a sandbox workflow.
+4. Track API availability and latency at the proxy. Track gate denials, outcome delivery lag and missing validation refreshes at the workflow integration. Assign an owner to each active incident and monitor the dashboard or poll its API. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
+5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep external journal checkpoints and protect backups and exports as audit evidence.
+
+## Incident runbook
+
+1. Identify the deployment, triggering validation or execution, and affected action IDs. Preserve the evidence export and upstream workflow logs.
+2. Stop affected workflow execution at the tool boundary if an action may still be in flight. Canary holds new admission for an active incident. A separate manual pause can keep that hold in place through recovery.
+3. Investigate, perform corrective action, and record containment with the operator key. Link the relevant change and impact assessment in the notes.
+4. Have a verifier independently run the required checks and record fresh evidence for the current version after containment. Resolve the incident only after the evidence passes.
+5. If the deployment was manually paused, publish a resumed policy and validate its new version. Check a sandbox or limited-scope action before restoring normal traffic. Review any action findings and close each with a passing retest.
+
+## Restore and rotate
+
+For a restore, pause upstream execution, restore the last verified consistent backup on a clean volume, and compare the journal with an external checkpoint. Reconcile gates and outcomes issued after the restored backup against trusted workflow records before resuming. Keep that interval blocked if authorization or delivery state is uncertain.
+
+To rotate a role key, inject its replacement, restart Canary, and update the callers assigned that role. Coordinate ingestion key changes with an upstream hold or durable outcome buffering. For suspected exposure, revoke access by rotating promptly and inspect role-attributed entries and upstream logs for the affected window.
