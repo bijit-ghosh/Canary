@@ -9,6 +9,7 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
     CANARY_OPERATOR_KEY: 'operator-test-key-0123456789',
     CANARY_VERIFIER_KEY: 'verifier-test-key-0123456789',
     CANARY_INGEST_KEY: 'ingest-test-key-0123456789',
+    CANARY_AUDITOR_KEY: 'auditor-test-key-0123456789',
   });
   const { server } = await import('../src/server.js');
   if (!server.listening) await once(server, 'listening');
@@ -25,6 +26,13 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
     assert.equal(response.status, status, JSON.stringify(result));
     return result;
   }
+
+  const health = await fetch(new URL('/healthz', base));
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+  await api('evidence', 'auditor');
+  await api('dashboard', 'auditor', null, 403);
+  await api('incidents/1/evidence', 'auditor', null, 403);
 
   const scope = { deployment: 'release-1', model: 'model@1', infrastructure: 'cloud', harness: 'runner', workflow: 'billing' };
   const policy = { ...scope, tier: 'sandbox', maxAgeMinutes: 1, paused: false };

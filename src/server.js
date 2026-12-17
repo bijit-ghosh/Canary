@@ -4,14 +4,18 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { safetyEngine } from './safety.js';
 
-const demo = process.env.CANARY_DEMO === '1';
+const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
+const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
 const roles = ['ingest', 'operator', 'verifier'];
 const credentials = roles.map(role => [
   role, process.env['CANARY_' + role.toUpperCase() + '_KEY'] ?? (demo ? 'demo-' + role : ''),
 ]);
+if (process.env.CANARY_AUDITOR_KEY) {
+  credentials.push(['auditor', process.env.CANARY_AUDITOR_KEY]);
+}
 if (credentials.some(([, key]) => key.length < (demo ? 1 : 24)) ||
-    new Set(credentials.map(([, key]) => key)).size !== roles.length) {
-  throw new Error('Set three distinct CANARY role keys, each at least 24 characters.');
+    new Set(credentials.map(([, key]) => key)).size !== credentials.length) {
+  throw new Error('Set distinct CANARY role keys, each at least 24 characters.');
 }
 const hash = value => createHash('sha256').update(value).digest('hex');
 const tokenDigest = value => Buffer.from(hash(value), 'hex');
@@ -241,7 +245,12 @@ const server = createServer(async (request, response) => {
   };
   try {
     const path = new URL(request.url, 'http://localhost').pathname;
+    if (request.method === 'GET' && path === '/healthz') {
+      sql('SELECT 1 FROM journal LIMIT 1').get();
+      return send(200, { status: 'ok' });
+    }
     if (request.method === 'GET' && assets.has(path)) {
+      if (!dashboardEnabled) fail(404, 'Dashboard is disabled.');
       const [type, file] = assets.get(path);
       response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       return response.end(readFileSync(new URL('../public/' + file, import.meta.url)));
@@ -259,17 +268,18 @@ const server = createServer(async (request, response) => {
     }
     const incidentPath = path.match(/^\/api\/incidents\/([1-9][0-9]*)\/evidence$/);
     if (request.method === 'GET' && incidentPath) {
-      if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const id = Number(incidentPath[1]);
       if (!Number.isSafeInteger(id)) fail(400, 'Use a positive numeric incident ID.');
       return send(200, safety.incidentEvidence(id));
     }
-    if (request.method === 'GET' && ['/api/dashboard', '/api/evidence'].includes(path)) {
-      if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
-      if (path === '/api/evidence') {
-        response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
-        return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
-      }
+    if (request.method === 'GET' && path === '/api/evidence') {
+      if (role === 'ingest') fail(403, 'An operator, verifier, or auditor key is required.');
+      response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
+      return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
+    }
+    if (request.method === 'GET' && path === '/api/dashboard') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, {
         role,
         ...safety.dashboard(),

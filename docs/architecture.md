@@ -30,6 +30,10 @@ flowchart LR
 
 The model and its generated text are outside the authority boundary. Only trusted workflow code should receive the ingestion key. Model, infrastructure, harness, and workflow are integration assertions. Canary checks them against the registered scope and associated gate record.
 
+## Modular deployment boundary
+
+The supported deployment unit is a single process or container. The bundled frontend is an API client that can be disabled independently. Workflow enforcement, evaluation, and evidence collection integrate through role-scoped HTTP interfaces. The optional Node client supplies digest and gate/claim handling and can be installed from the internal tarball. Evaluation criteria, dispatch and outcome delivery stay in their respective enterprise systems. An auditor-only credential supports journal export without operational privileges. See the [packaging guide](packaging.md) for supported deployment options.
+
 ## Data and consistency
 
 | Record | Identity and relationships |
@@ -56,7 +60,7 @@ Incident triage and signals are persisted alongside existing incident rows. New 
 
 ## Evidence export and verification
 
-Export from the dashboard or use `GET /api/evidence` with an operator or verifier key. For format 1, start with a 64-character zero hash and require sequence numbers starting at 1. For each entry, verify that `previous_hash` equals the preceding hash. Compute SHA-256 over the UTF-8 JSON serialization of the entry fields in this order: `seq`, `at`, `actor`, `kind`, `data`, `previous_hash`. Preserve `data` as its original JSON string. Compare the result with `hash`.
+Export from the dashboard or use `GET /api/evidence` with an operator, verifier, or auditor key. For format 1, start with a 64-character zero hash and require sequence numbers starting at 1. For each entry, verify that `previous_hash` equals the preceding hash. Compute SHA-256 over the UTF-8 JSON serialization of the entry fields in this order: `seq`, `at`, `actor`, `kind`, `data`, `previous_hash`. Preserve `data` as its original JSON string. Compare the result with `hash`.
 
 Store the trusted terminal sequence and hash outside the application database and compare against that checkpoint on future exports. This detects rewrites or truncation through the checkpoint. A hash chain alone provides integrity checking relative to a trusted checkpoint.
 

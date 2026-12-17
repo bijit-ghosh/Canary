@@ -1,0 +1,22 @@
+services:
+  canary:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3000'
+      CANARY_DB: /data/canary.sqlite
+      CANARY_DEMO: '0'
+    ports:
+      - '127.0.0.1:${CANARY_PUBLISH_PORT:-3000}:3000'
+    volumes:
+      - canary-data:/data
+
+volumes:
+  canary-data:

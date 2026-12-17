@@ -10,6 +10,8 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_OPERATOR_KEY` | Random operator bearer key, at least 24 characters |
 | `CANARY_VERIFIER_KEY` | Distinct random verifier key, held independently |
 | `CANARY_INGEST_KEY` | Distinct random key for trusted workflow adapters |
+| `CANARY_AUDITOR_KEY` | Optional distinct evidence-export-only key |
+| `CANARY_DASHBOARD` | Set to `0` to disable dashboard assets while keeping authorized APIs |
 | `CANARY_DB` | SQLite path on a durable volume, default `canary.sqlite` relative to the working directory |
 | `HOST` | Bind address, default `127.0.0.1` |
 | `PORT` | Service port, default `3000` |
@@ -19,7 +21,7 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 ## Launch and operate
 
 1. Run `npm test` on the release commit. Back up the existing SQLite database before an upgrade and test the new build with a restored copy.
-2. Check that the dashboard loads and that an authenticated operator can read `GET /api/dashboard`. A successful static page check confirms the listener. The authenticated check also exercises database reads.
+2. Check `GET /healthz` for process and SQLite readiness. If the dashboard is enabled, open it from the machine running Canary, over your HTTPS ingress, or through the authenticated Cloud preview. An authenticated operator can read `GET /api/dashboard` in either mode.
 3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise an allowed gate and claim, a denied gate, and a rejected duplicate claim, then confirm telemetry and evidence export using a sandbox workflow.
 4. Track API availability and latency at the proxy. Track gate denials and outcome delivery lag at the workflow integration. Use the deployment dashboard or poll its API for missing and expiring checks, simultaneous blockers, and active incident ownership. Refresh the dashboard to update its readiness snapshot. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
 5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep external journal checkpoints and protect backups and exports as audit evidence.

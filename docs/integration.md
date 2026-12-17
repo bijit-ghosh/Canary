@@ -19,7 +19,7 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/incidents/contain` | Operator | Integer incident `id`, `note` |
 | `POST /api/incidents/resolve` | Verifier | Integer incident `id`, `note` |
 | `GET /api/dashboard` | Operator or verifier | Policies, recent validations and gates, incidents, controls, findings, and recent actions |
-| `GET /api/evidence` | Operator or verifier | Full journal export |
+| `GET /api/evidence` | Operator, verifier, or optional auditor | Full journal export |
 
 ## Admission and delivery
 
@@ -40,7 +40,7 @@ Incidents include current `owner` and `severity` values, which are null before t
 
 ## Try a gated workflow
 
-Start Canary with `CANARY_DEMO=1 npm start`. Run this example in another terminal. It registers a new deployment, records an independent validation, and gates a harmless local action.
+Start Canary with `npm run demo`. Run this example in another terminal. It registers a new deployment, records an independent validation, and gates a harmless local action.
 
 ```sh
 node --input-type=module <<'JS'

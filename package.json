@@ -3,6 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "scripts": { "start": "node src/server.js", "test": "node --test" }
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test",
+    "demo": "node src/server.js --demo"
+  },
+  "description": "Independent assurance for autonomous actions",
+  "files": [
+    "src/",
+    "public/",
+    "docs/",
+    "SECURITY.md"
+  ],
+  "exports": {
+    "./client": "./src/client.js"
+  }
 }
