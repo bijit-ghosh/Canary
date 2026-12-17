@@ -102,8 +102,53 @@ function findingCard(finding) {
   return card;
 }
 
+function incidentCard(incident) {
+  const card = element('article', null, 'finding');
+  const heading = element('div', null, 'finding-heading');
+  heading.append(element('h3', incident.deployment), element('span', incident.status, 'badge ' + incident.status));
+  card.append(heading, element('p', incident.reason));
+  if (incident.response) card.append(element('p', JSON.parse(incident.response).note));
+  if (incident.resolution) card.append(element('p', incident.resolution));
+  const contain = report.role === 'operator' && incident.status === 'open';
+  const resolve = report.role === 'verifier' && incident.status === 'contained';
+  if (!contain && !resolve) return card;
+  const form = element('form');
+  input(form, 'note', contain ? 'Containment and remediation performed' : 'Independent resolution notes', true);
+  form.append(element('button', contain ? 'Record containment' : 'Verify and resolve'));
+  form.addEventListener('submit', action(async () => {
+    await api('incidents/' + (contain ? 'contain' : 'resolve'), {
+      id: incident.id, note: new FormData(form).get('note'),
+    });
+    await load();
+    show('Incident updated.');
+  }));
+  card.append(form);
+  return card;
+}
+
+function renderSafety() {
+  table('policies', ['Deployment', 'Model', 'Tier', 'Version', 'Required checks', 'Readiness'],
+    report.policies.map(policy => [
+      policy.deployment, JSON.parse(policy.scope).model, policy.tier, policy.version,
+      policy.required_checks.join(', '), policy.readiness,
+    ]), 'No deployment policies.');
+  table('validations', ['Deployment', 'Version', 'Check', 'Result', 'Evidence', 'Recorded'],
+    report.validations.map(validation => [
+      validation.deployment, validation.version, validation.check_name, validation.verdict,
+      validation.evidence, new Date(validation.at).toLocaleString(),
+    ]), 'No validations recorded.');
+  table('gates', ['Event', 'Deployment', 'Decision', 'Reason', 'Recorded'], report.gates.map(gate => [
+    gate.event_id, gate.deployment, gate.decision, gate.reason, new Date(gate.at).toLocaleString(),
+  ]), 'No gate decisions.');
+  byId('incidents').replaceChildren(...(report.incidents.length
+    ? report.incidents.map(incidentCard) : [element('p', 'No safety incidents.', 'muted')]));
+  byId('policy').hidden = report.role !== 'operator';
+  byId('validation').hidden = report.role !== 'verifier';
+}
+
 async function load() {
   report = await api('dashboard');
+  renderSafety();
   byId('role').textContent = report.role === 'verifier' ? 'Independent verifier' : 'Operator';
   byId('metrics').replaceChildren(...['open', 'pending', 'verified'].map((status, index) => {
     const item = element('div', null, 'metric');
@@ -154,5 +199,19 @@ for (const [formId, route] of [['control', 'controls'], ['approval', 'approvals'
     form.reset();
     await load();
     show(formId === 'control' ? 'Control saved.' : 'Approval recorded.');
+  }));
+}
+
+for (const [formId, route, numberField] of [
+  ['policy', 'policies', 'maxAgeMinutes'], ['validation', 'validations', 'version'],
+]) {
+  byId(formId).addEventListener('submit', action(async event => {
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    fields[numberField] = Number(fields[numberField]);
+    if (formId === 'policy') fields.paused = form.elements.paused.checked;
+    await api(route, fields);
+    await load();
+    show(formId === 'policy' ? 'Policy published.' : 'Validation recorded.');
   }));
 }

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1';
 const roles = ['ingest', 'operator', 'verifier'];
@@ -75,6 +76,9 @@ function field(body, key, max = 120) {
   return value.trim();
 }
 
+const safety = safetyEngine({ db, sql, field, fail, now, record });
+const requireGate = !demo;
+
 function configure(body) {
   const action = field(body, 'action');
   if (typeof body.requireApproval !== 'boolean') fail(400, 'requireApproval must be a boolean.');
@@ -113,6 +117,10 @@ function ingest(body) {
       !Number.isFinite(Date.parse(event.occurredAt))) fail(400, 'Use an ISO timestamp with a timezone.');
   event.occurredAt = new Date(event.occurredAt).toISOString();
   event.approvalRef = body.approvalRef == null ? null : field(body, 'approvalRef');
+  if (body.deployment != null) {
+    event.deployment = field(body, 'deployment');
+    event.tier = field(body, 'tier');
+  }
   const payload = JSON.stringify(event);
   const existing = sql('SELECT * FROM events WHERE id = ?').get(event.id);
   if (existing) {
@@ -125,10 +133,11 @@ function ingest(body) {
   const approvalValid = approval && approval.reference === event.approvalRef &&
     approval.workflow === event.workflow && approval.action === event.action &&
     approval.approved_at <= event.occurredAt;
-  const reason = event.outcome === 'failed' ? 'Action reported failure'
+  const executionIssue = safety.checkExecution(event, control, requireGate);
+  const reason = executionIssue ?? (event.outcome === 'failed' ? 'Action reported failure'
     : !control ? 'No control configured'
     : control.require_approval && !approvalValid ? 'Missing or invalid prior approval'
-    : 'Configured checks passed';
+    : 'Configured checks passed');
   const result = reason === 'Configured checks passed' ? 'passed'
     : reason === 'No control configured' ? 'unassessed' : 'failed';
   const row = sql('INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
@@ -166,6 +175,7 @@ function updateFinding(body, operation) {
       if (!retest || retest.result !== 'passed' || !sameStack ||
           retest.workflow !== original.workflow || retest.action !== original.action ||
           retest.control_version !== control?.version ||
+          originalPayload.deployment !== retestPayload?.deployment ||
           retest.received_at <= finding.submitted_at || retestPayload.occurredAt <= finding.submitted_at) {
         fail(409, 'Provide a passing retest from the same workflow, action and stack after remediation, using the current control.');
       }
@@ -220,6 +230,13 @@ const server = createServer(async (request, response) => {
     const digest = tokenDigest(key);
     const role = credentials.find(([, secret]) => timingSafeEqual(digest, tokenDigest(secret)))?.[0];
     if (!role) fail(401, 'A valid Canary access key is required.');
+    if (request.method === 'GET' && path.startsWith('/api/gates/')) {
+      if (role !== 'ingest') fail(403, 'An ingestion key is required.');
+      let id;
+      try { id = decodeURIComponent(path.slice('/api/gates/'.length)); }
+      catch { fail(400, 'Invalid gate ID.'); }
+      return send(200, safety.gateStatus(field({ id }, 'id')));
+    }
     if (request.method === 'GET' && ['/api/dashboard', '/api/evidence'].includes(path)) {
       if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
       if (path === '/api/evidence') {
@@ -228,6 +245,7 @@ const server = createServer(async (request, response) => {
       }
       return send(200, {
         role,
+        ...safety.dashboard(),
         controls: sql('SELECT * FROM controls ORDER BY action').all(),
         events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
         findings: sql(`SELECT findings.*, events.workflow, events.action, events.reason
@@ -235,6 +253,11 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
+      '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
+      '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
+      '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],
+      '/api/incidents/resolve': ['verifier', body => ({ data: safety.incidentResponse(body, 'verifier') })],
       '/api/events': ['ingest', ingest],
       '/api/approvals': ['operator', body => ({ data: approve(body) })],
       '/api/controls': ['operator', body => ({ data: configure(body) })],
@@ -262,6 +285,13 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
       agent: 'Support agent', occurredAt: now(), workflow: 'Customer support', outcome: 'succeeded' };
     ingest({ ...sample, id: 'sample-refund', action: 'issue_refund' });
     ingest({ ...sample, id: 'sample-ticket', action: 'classify_ticket' });
+    const deployment = { deployment: 'support-demo', model: sample.model,
+      infrastructure: sample.infrastructure, harness: sample.harness, workflow: sample.workflow,
+      tier: 'sandbox', maxAgeMinutes: 60, paused: false };
+    safety.policy(deployment);
+    safety.validation({ deployment: deployment.deployment, version: 1, check: 'capability',
+      verdict: 'pass', evidence: 'Demo: support automation capability review' });
+    safety.gate({ ...deployment, id: 'sample-refund-gate', action: 'issue_refund' });
   });
 }
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');

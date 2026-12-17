@@ -35,3 +35,5 @@ th,td { padding: .65rem; border-bottom: 1px solid #3a4136; overflow-wrap: anywhe
 th { color: #b5bfae; }
 .error { color: #ffc5b5; }
 :focus-visible { outline: 2px solid #e9ee8a; outline-offset: 3px; }
+select { font: inherit; border-radius: 7px; background: #151914; color: inherit; border: 1px solid #65705d; padding: .5rem; }
+#policy,#validation { margin: 1rem 0; }

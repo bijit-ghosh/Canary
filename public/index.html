@@ -20,6 +20,31 @@
     <section id="dashboard" hidden aria-label="Assurance dashboard">
       <div class="toolbar"><p id="role"></p><button id="refresh">Refresh</button><button id="export">Export evidence</button></div>
       <div class="metrics" id="metrics"></div>
+      <section class="panel">
+        <h2>Responsible scaling</h2><div id="policies"></div>
+        <form id="policy" hidden>
+          <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+          <label>Model and revision <input name="model" maxlength="120" required></label>
+          <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
+          <label>Harness <input name="harness" maxlength="120" required></label>
+          <label>Workflow <input name="workflow" maxlength="120" required></label>
+          <label>Scaling tier <select name="tier"><option>sandbox</option><option>limited</option><option>production</option></select></label>
+          <label>Validation lifetime (minutes) <input type="number" name="maxAgeMinutes" min="1" max="1440" value="60" required></label>
+          <label class="check"><input type="checkbox" name="paused"> Pause execution</label>
+          <button>Publish policy</button>
+        </form>
+        <form id="validation" hidden>
+          <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+          <label>Policy version <input type="number" name="version" min="1" required></label>
+          <label>Safety check <select name="check"><option>capability</option><option>safety</option><option>operational</option></select></label>
+          <label>Result <select name="verdict"><option>pass</option><option>fail</option></select></label>
+          <label>Evidence reference or notes <textarea name="evidence" maxlength="2000" required></textarea></label>
+          <button>Record validation</button>
+        </form>
+        <div id="validations"></div>
+      </section>
+      <section class="panel"><h2>Incidents</h2><div id="incidents"></div></section>
+      <section class="panel"><h2>Execution gates</h2><div id="gates"></div></section>
       <section class="panel"><h2>Findings</h2><div id="findings"></div></section>
       <section class="panel"><h2>Controls</h2><div id="controls"></div>
         <form id="control" hidden>

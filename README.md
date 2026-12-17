@@ -17,7 +17,7 @@ For persistent use, omit `CANARY_DEMO` and supply distinct, randomly generated `
 
 ## Connect a workflow
 
-Send one event per executed action from the workflow's logging or instrumentation layer. The integration supplies model, infrastructure, and harness names. No model-provider or orchestration SDK is required. Use a unique ID for each action attempt and reuse it for delivery retries. Identical retries return the original assessment and conflicting reuse returns HTTP 409.
+In live mode, request a gate decision before each action and send one event per executed action. The demo also supports audit-only events for trying the original assurance workflow. The integration supplies model, infrastructure, and harness names. No model-provider or orchestration SDK is required. Use a unique ID for each action attempt and reuse it for delivery retries. Identical retries return the original assessment and conflicting reuse returns HTTP 409.
 
 ```sh
 curl -X POST http://127.0.0.1:3000/api/events \
@@ -36,7 +36,28 @@ curl -X POST http://127.0.0.1:3000/api/events \
   }'
 ```
 
-Use the actual occurrence time and report the outcome as `succeeded` or `failed`. For approval-controlled actions, reserve the event ID and record approval before execution. Include the approval reference in the resulting event as `approvalRef`.
+The sample above uses the demo’s audit-only mode. For a gated workflow, include the deployment and tier from the gate request in the resulting event. Set `occurredAt` to when the attempted action began and report the outcome as `succeeded` or `failed`. For approval-controlled actions, reserve the event ID and record approval before execution. Include the approval reference in the resulting event as `approvalRef`.
+
+## Responsible scaling and proactive safety
+
+Register a deployment with an immutable scope covering model revision, infrastructure, harness, and workflow. Start in sandbox and promote one tier at a time. Promotion requires fresh passing evidence for the current tier. Each published policy version, including a promotion, requires new evidence before it admits actions.
+
+| Tier | Required passing evidence |
+| --- | --- |
+| Sandbox | Capability evaluation |
+| Limited | Capability evaluation and safety evaluation |
+| Production | Capability evaluation, safety evaluation, and operational readiness |
+
+Set an evidence lifetime from 1 to 1440 minutes. Independent validation jobs or reviewers submit test verdicts and evidence references using the verifier credential. Canary checks freshness on every gate decision. Integrations supply the evaluation results and schedule repeat evaluations before the evidence expires.
+
+### Execute through the gate
+
+1. Configure the action control and record any required approval against the reserved event ID.
+2. Call `POST /api/gates` with `id`, `deployment`, `tier`, `workflow`, `action`, `model`, `infrastructure`, `harness`, and any `approvalRef`. Check both the HTTP response and `decision`. Policy denials return a recorded `deny` decision. Missing policy, missing controls, stale validation, a pause, and an active incident all block admission.
+3. Execute only on a fresh `allow`, before `expires_at`. Each decision admits at most one attempt for the reserved ID. Use workflow-side idempotency and admission checks at the point of execution. Treat a timeout or duplicate gate request as blocked. The historical decision is available at `GET /api/gates/{id}` for reconciliation.
+4. Send the outcome with the same ID and matching scope. Canary flags reported executions that bypass the gate or no longer match the active policy.
+
+Failed validations and reported failed or invalid gated executions raise incidents and hold the deployment. An operator records containment and corrective action. To clear the hold, a verifier records fresh passing validations after containment and verifies the incident response. A policy pause remains active until the operator publishes a resumed policy.
 
 ## Assurance workflow
 
@@ -50,6 +71,12 @@ All API calls use JSON and an `Authorization: Bearer <key>` header.
 
 | Method and path | Role | Body |
 | --- | --- | --- |
+| POST /api/policies | Operator | `deployment`, scope fields, `tier`, `maxAgeMinutes`, boolean `paused` |
+| POST /api/validations | Verifier | `deployment`, policy `version`, `check` (`capability`, `safety`, or `operational`), `verdict`, `evidence` |
+| POST /api/gates | Ingest | Gate request fields listed above |
+| GET /api/gates/{id} | Ingest | |
+| POST /api/incidents/contain | Operator | Numeric incident `id`, `note` |
+| POST /api/incidents/resolve | Verifier | Numeric incident `id`, `note` |
 | POST /api/controls | Operator | `action`, boolean `requireApproval` |
 | POST /api/approvals | Operator | Event `id`, `workflow`, `action`, `reference` |
 | POST /api/events | Ingest | Event fields shown above, optional `approvalRef` |
@@ -60,6 +87,6 @@ All API calls use JSON and an `Authorization: Bearer <key>` header.
 
 ## Evidence and operating scope
 
-Canary is a single-workspace service with role-scoped keys. The assurance trail identifies the role used for each action. Its coverage depends on actions being delivered by a trusted integration, and its checks use the supplied runtime metadata. Canary checks evidence after execution. An execution gate belongs in the upstream workflow.
+Canary is a single-workspace service with role-scoped keys. The assurance trail identifies the role used for each action. Its coverage depends on actions being delivered by a trusted integration, and its checks use the supplied runtime metadata. The workflow integrator enforces admission by calling Canary before executing and treating every result other than a current explicit allow as a block. Canary audits reported execution after the action and checks it against the recorded admission.
 
 Evidence exports use a SHA-256 hash chain. To verify an export, start with a 64-character zero hash and check consecutive sequence numbers. Compute each hash from the UTF-8 JSON serialization of the entry fields in this order: `seq`, `at`, `actor`, `kind`, `data`, `previous_hash`. Preserve `data` as a JSON string. Compare each `previous_hash` with the preceding hash. Keep the latest trusted hash outside the database to detect a rewritten or truncated history.
