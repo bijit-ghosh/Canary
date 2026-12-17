@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canary · Assurance</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header><a href="/" class="brand"><span aria-hidden="true">◆</span> Canary</a><button id="logout" hidden>Sign out</button></header>
+  <main>
+    <h1>Autonomous action assurance</h1>
+    <p class="intro">Audit agent actions, remediate risks, and verify controls with evidence.</p>
+    <p id="message" role="status" aria-live="polite"></p>
+    <form id="login" class="panel">
+      <label>Canary access key <input name="key" type="password" required autocomplete="off"></label>
+      <button>Sign in</button>
+    </form>
+    <section id="dashboard" hidden aria-label="Assurance dashboard">
+      <div class="toolbar"><p id="role"></p><button id="refresh">Refresh</button><button id="export">Export evidence</button></div>
+      <div class="metrics" id="metrics"></div>
+      <section class="panel"><h2>Findings</h2><div id="findings"></div></section>
+      <section class="panel"><h2>Controls</h2><div id="controls"></div>
+        <form id="control" hidden>
+          <label>Action name <input name="action" maxlength="120" required></label>
+          <label class="check"><input type="checkbox" name="approval"> Require verified approval</label>
+          <button>Save control</button>
+        </form>
+        <form id="approval" hidden>
+          <label>Event ID to approve <input name="id" maxlength="120" required></label>
+          <label>Workflow <input name="workflow" maxlength="120" required></label>
+          <label>Action <input name="action" maxlength="120" required></label>
+          <label>Approval reference <input name="reference" maxlength="120" required></label>
+          <button>Record approval</button>
+        </form>
+      </section>
+      <section class="panel"><h2>Recent actions</h2><div id="events"></div></section>
+    </section>
+  </main>
+</body>
+</html>

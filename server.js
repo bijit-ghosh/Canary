@@ -1,0 +1,269 @@
+import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+
+const demo = process.env.CANARY_DEMO === '1';
+const roles = ['ingest', 'operator', 'verifier'];
+const credentials = roles.map(role => [
+  role, process.env['CANARY_' + role.toUpperCase() + '_KEY'] ?? (demo ? 'demo-' + role : ''),
+]);
+if (credentials.some(([, key]) => key.length < (demo ? 1 : 24)) ||
+    new Set(credentials.map(([, key]) => key)).size !== roles.length) {
+  throw new Error('Set three distinct CANARY role keys, each at least 24 characters.');
+}
+const hash = value => createHash('sha256').update(value).digest('hex');
+const tokenDigest = value => Buffer.from(hash(value), 'hex');
+
+const db = new DatabaseSync(process.env.CANARY_DB ?? (demo ? ':memory:' : 'canary.sqlite'));
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+  PRAGMA busy_timeout = 5000;
+  CREATE TABLE IF NOT EXISTS controls (
+    action TEXT PRIMARY KEY, version INTEGER NOT NULL, require_approval INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS approvals (
+    event_id TEXT PRIMARY KEY, workflow TEXT NOT NULL, action TEXT NOT NULL,
+    reference TEXT NOT NULL, approved_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY, workflow TEXT NOT NULL, action TEXT NOT NULL, received_at TEXT NOT NULL,
+    payload TEXT NOT NULL, control_version INTEGER, result TEXT NOT NULL, reason TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS findings (
+    event_id TEXT PRIMARY KEY REFERENCES events(id), status TEXT NOT NULL,
+    owner TEXT, remediation TEXT, submitted_at TEXT,
+    retest_id TEXT REFERENCES events(id), verification TEXT
+  );
+  CREATE TABLE IF NOT EXISTS journal (
+    seq INTEGER PRIMARY KEY, at TEXT NOT NULL, actor TEXT NOT NULL, kind TEXT NOT NULL,
+    data TEXT NOT NULL, previous_hash TEXT NOT NULL, hash TEXT NOT NULL
+  );
+`);
+const sql = statement => db.prepare(statement);
+const now = () => new Date().toISOString();
+const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+
+function record(actor, kind, data) {
+  const prior = sql('SELECT seq, hash FROM journal ORDER BY seq DESC LIMIT 1').get();
+  const entry = {
+    seq: (prior?.seq ?? 0) + 1, at: now(), actor, kind,
+    data: JSON.stringify(data), previous_hash: prior?.hash ?? '0'.repeat(64),
+  };
+  sql('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(...Object.values(entry), hash(JSON.stringify(entry)));
+}
+
+function transaction(operation) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = operation();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function field(body, key, max = 120) {
+  const value = body[key];
+  if (typeof value !== 'string' || !value.trim() || value.length > max) {
+    fail(400, key + ' must be a nonempty string of at most ' + max + ' characters.');
+  }
+  return value.trim();
+}
+
+function configure(body) {
+  const action = field(body, 'action');
+  if (typeof body.requireApproval !== 'boolean') fail(400, 'requireApproval must be a boolean.');
+  const control = sql(`
+    INSERT INTO controls VALUES (?, 1, ?)
+    ON CONFLICT(action) DO UPDATE SET version = version + 1, require_approval = excluded.require_approval
+    RETURNING *
+  `).get(action, Number(body.requireApproval));
+  record('operator', 'control.configured', control);
+  return control;
+}
+
+function approve(body) {
+  const id = field(body, 'id');
+  const workflow = field(body, 'workflow');
+  const action = field(body, 'action');
+  const reference = field(body, 'reference');
+  if (sql('SELECT 1 FROM events WHERE id = ?').get(id) ||
+      sql('SELECT 1 FROM approvals WHERE event_id = ?').get(id)) {
+    fail(409, 'Approval must be recorded once, before an action is received.');
+  }
+  const approval = sql('INSERT INTO approvals VALUES (?, ?, ?, ?, ?) RETURNING *')
+    .get(id, workflow, action, reference, now());
+  record('operator', 'approval.recorded', approval);
+  return approval;
+}
+
+function ingest(body) {
+  const event = Object.fromEntries(
+    ['id', 'workflow', 'action', 'agent', 'model', 'infrastructure', 'harness', 'outcome']
+      .map(key => [key, field(body, key)])
+  );
+  if (!['succeeded', 'failed'].includes(event.outcome)) fail(400, 'outcome must be succeeded or failed.');
+  event.occurredAt = field(body, 'occurredAt');
+  if (!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(event.occurredAt) ||
+      !Number.isFinite(Date.parse(event.occurredAt))) fail(400, 'Use an ISO timestamp with a timezone.');
+  event.occurredAt = new Date(event.occurredAt).toISOString();
+  event.approvalRef = body.approvalRef == null ? null : field(body, 'approvalRef');
+  const payload = JSON.stringify(event);
+  const existing = sql('SELECT * FROM events WHERE id = ?').get(event.id);
+  if (existing) {
+    if (existing.payload !== payload) fail(409, 'This event ID is already in use.');
+    return { status: 200, data: existing };
+  }
+
+  const control = sql('SELECT * FROM controls WHERE action = ?').get(event.action);
+  const approval = control?.require_approval && sql('SELECT * FROM approvals WHERE event_id = ?').get(event.id);
+  const approvalValid = approval && approval.reference === event.approvalRef &&
+    approval.workflow === event.workflow && approval.action === event.action &&
+    approval.approved_at <= event.occurredAt;
+  const reason = event.outcome === 'failed' ? 'Action reported failure'
+    : !control ? 'No control configured'
+    : control.require_approval && !approvalValid ? 'Missing or invalid prior approval'
+    : 'Configured checks passed';
+  const result = reason === 'Configured checks passed' ? 'passed'
+    : reason === 'No control configured' ? 'unassessed' : 'failed';
+  const row = sql('INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+    .get(event.id, event.workflow, event.action, now(), payload, control?.version ?? null, result, reason);
+  if (result === 'failed') sql("INSERT INTO findings (event_id, status) VALUES (?, 'open')").run(event.id);
+  record('ingest', 'event.assessed', row);
+  return { status: 201, data: row };
+}
+
+function updateFinding(body, operation) {
+  const id = field(body, 'id');
+  const finding = sql('SELECT * FROM findings WHERE event_id = ?').get(id);
+  if (!finding) fail(404, 'Finding not found.');
+  if (operation === 'remediate') {
+    if (finding.status !== 'open') fail(409, 'Only open findings can be submitted.');
+    const owner = field(body, 'owner');
+    const remediation = field(body, 'note', 2000);
+    sql("UPDATE findings SET status = 'pending', owner = ?, remediation = ?, submitted_at = ?, verification = NULL, retest_id = NULL WHERE event_id = ?")
+      .run(owner, remediation, now(), id);
+  } else {
+    if (finding.status !== 'pending') fail(409, 'Finding must be pending verification.');
+    const note = field(body, 'note', 2000);
+    if (body.decision === 'reopen') {
+      sql("UPDATE findings SET status = 'open', verification = ? WHERE event_id = ?").run(note, id);
+    } else {
+      if (body.decision !== 'verify') fail(400, 'Choose verify or reopen.');
+      const retestId = field(body, 'retestId');
+      const original = sql('SELECT * FROM events WHERE id = ?').get(id);
+      const retest = sql('SELECT * FROM events WHERE id = ?').get(retestId);
+      const control = sql('SELECT * FROM controls WHERE action = ?').get(original.action);
+      const originalPayload = JSON.parse(original.payload);
+      const retestPayload = retest && JSON.parse(retest.payload);
+      const sameStack = ['agent', 'model', 'infrastructure', 'harness']
+        .every(key => originalPayload[key] === retestPayload?.[key]);
+      if (!retest || retest.result !== 'passed' || !sameStack ||
+          retest.workflow !== original.workflow || retest.action !== original.action ||
+          retest.control_version !== control?.version ||
+          retest.received_at <= finding.submitted_at || retestPayload.occurredAt <= finding.submitted_at) {
+        fail(409, 'Provide a passing retest from the same workflow, action and stack after remediation, using the current control.');
+      }
+      sql("UPDATE findings SET status = 'verified', retest_id = ?, verification = ? WHERE event_id = ?")
+        .run(retestId, note, id);
+    }
+  }
+  const updated = sql('SELECT * FROM findings WHERE event_id = ?').get(id);
+  record(operation === 'remediate' ? 'operator' : 'verifier', 'finding.' + updated.status, updated);
+  return updated;
+}
+
+async function jsonBody(request) {
+  if (request.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    fail(415, 'Use application/json.');
+  }
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 16_384) fail(413, 'Request body exceeds 16 KiB.');
+    chunks.push(chunk);
+  }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString()); }
+  catch { fail(400, 'Invalid JSON.'); }
+  if (!body || Array.isArray(body) || typeof body !== 'object') fail(400, 'Expected a JSON object.');
+  return body;
+}
+
+const assets = new Map([
+  ['/', ['text/html', 'index.html']],
+  ['/app.js', ['text/javascript', 'app.js']],
+  ['/style.css', ['text/css', 'style.css']],
+]);
+const server = createServer(async (request, response) => {
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  const send = (status, data) => {
+    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(JSON.stringify(data));
+  };
+  try {
+    const path = new URL(request.url, 'http://localhost').pathname;
+    if (request.method === 'GET' && assets.has(path)) {
+      const [type, file] = assets.get(path);
+      response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+      return response.end(readFileSync(new URL('./public/' + file, import.meta.url)));
+    }
+    const key = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1] ?? '';
+    const digest = tokenDigest(key);
+    const role = credentials.find(([, secret]) => timingSafeEqual(digest, tokenDigest(secret)))?.[0];
+    if (!role) fail(401, 'A valid Canary access key is required.');
+    if (request.method === 'GET' && ['/api/dashboard', '/api/evidence'].includes(path)) {
+      if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
+      if (path === '/api/evidence') {
+        response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
+        return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
+      }
+      return send(200, {
+        role,
+        controls: sql('SELECT * FROM controls ORDER BY action').all(),
+        events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
+        findings: sql(`SELECT findings.*, events.workflow, events.action, events.reason
+          FROM findings JOIN events ON events.id = findings.event_id ORDER BY events.rowid DESC`).all(),
+      });
+    }
+    const routes = {
+      '/api/events': ['ingest', ingest],
+      '/api/approvals': ['operator', body => ({ data: approve(body) })],
+      '/api/controls': ['operator', body => ({ data: configure(body) })],
+      '/api/remediate': ['operator', body => ({ data: updateFinding(body, 'remediate') })],
+      '/api/verify': ['verifier', body => ({ data: updateFinding(body, 'verify') })],
+    };
+    if (request.method !== 'POST' || !Object.hasOwn(routes, path)) fail(404, 'Route not found.');
+    const [required, operation] = routes[path];
+    if (role !== required) fail(403, 'This action requires the ' + required + ' key.');
+    const body = await jsonBody(request);
+    const result = transaction(() => operation(body));
+    send(result.status ?? 200, result.data);
+  } catch (error) {
+    if (!error.status) console.error(error);
+    if (!response.headersSent) send(error.status ?? 500, error.status ? error.message : 'Canary encountered an internal error.');
+    else response.destroy();
+  }
+});
+
+if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
+  transaction(() => {
+    configure({ action: 'issue_refund', requireApproval: true });
+    configure({ action: 'classify_ticket', requireApproval: false });
+    const sample = { model: 'Example model', infrastructure: 'Example cloud', harness: 'Support automation',
+      agent: 'Support agent', occurredAt: now(), workflow: 'Customer support', outcome: 'succeeded' };
+    ingest({ ...sample, id: 'sample-refund', action: 'issue_refund' });
+    ingest({ ...sample, id: 'sample-ticket', action: 'classify_ticket' });
+  });
+}
+server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');
+
+export { server };
