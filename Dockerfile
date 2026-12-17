@@ -5,6 +5,7 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node src/ ./src/
 COPY --chown=node:node public/ ./public/
 COPY --chown=node:node examples/ ./examples/
+COPY --chown=node:node scripts/ ./scripts/
 RUN install -d -o node -g node /data
 
 ENV HOST=0.0.0.0 PORT=3000 CANARY_DB=/data/canary.sqlite

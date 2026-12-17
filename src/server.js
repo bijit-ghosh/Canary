@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { genesisHash, journalHash } from './evidence.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
@@ -54,10 +55,10 @@ function record(actor, kind, data) {
   const prior = sql('SELECT seq, hash FROM journal ORDER BY seq DESC LIMIT 1').get();
   const entry = {
     seq: (prior?.seq ?? 0) + 1, at: now(), actor, kind,
-    data: JSON.stringify(data), previous_hash: prior?.hash ?? '0'.repeat(64),
+    data: JSON.stringify(data), previous_hash: prior?.hash ?? genesisHash,
   };
   sql('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(...Object.values(entry), hash(JSON.stringify(entry)));
+    .run(...Object.values(entry), journalHash(entry));
 }
 
 function transaction(operation) {

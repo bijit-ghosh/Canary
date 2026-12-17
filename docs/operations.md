@@ -24,7 +24,7 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 2. Check `GET /healthz` for process and SQLite readiness. If the dashboard is enabled, open it from the machine running Canary, over your HTTPS ingress, or through the authenticated Cloud preview. An authenticated operator can read `GET /api/dashboard` in either mode.
 3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise an allowed gate and claim, a denied gate, and a rejected duplicate claim, then confirm telemetry and evidence export using a sandbox workflow.
 4. Track API availability and latency at the proxy. Track gate denials and outcome delivery lag at the workflow integration. Use the deployment dashboard or poll its API for missing and expiring checks, simultaneous blockers, and active incident ownership. Refresh the dashboard to update its readiness snapshot. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
-5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep external journal checkpoints and protect backups and exports as audit evidence.
+5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep journal checkpoints under separate audit ownership. Use the [offline evidence verifier](evidence-verification.md) to compare exports against them and protect backups and exports as audit evidence.
 
 ## Upgrade from gate-only integrations
 

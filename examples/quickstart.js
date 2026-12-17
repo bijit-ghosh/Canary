@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout } from 'node:timers/promises';
+import { verifyEvidence } from '../src/evidence.js';
 import { createCanaryClient, digestAction } from '../src/client.js';
 
 Object.assign(process.env, {
@@ -85,12 +86,13 @@ try {
   await api('incidents/resolve', 'verifier', { id: incident.id, note: 'Reviewed the passing retest.' });
   await runAction();
 
-  const { entries } = await verifier.exportEvidence();
-  const records = entries.map(entry => entry.kind);
+  const evidence = await verifier.exportEvidence();
+  const verified = verifyEvidence(evidence);
+  const records = evidence.entries.map(entry => entry.kind);
   for (const kind of ['gate.decision', 'execution.claimed', 'incident.triaged', 'incident.resolved']) {
     if (!records.includes(kind)) throw new Error('Missing evidence entry ' + kind);
   }
-  console.log('Exported ' + entries.length + ' journal entries from the in-memory demo.');
+  console.log('Exported and checked ' + verified.entries + ' journal entries from the in-memory demo.');
 } finally {
   await new Promise(resolve => server.close(resolve));
 }

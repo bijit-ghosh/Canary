@@ -2,6 +2,17 @@
 
 Canary joins pre-execution admission, a single-use execution claim, and post-execution assurance in one service. The deployment policy controls whether a workflow may start an action. The assurance workflow records what actually ran, opens findings, and links remediation to fresh verification.
 
+![Animated Canary architecture with purple model providers, teal enterprise systems, gold Canary components, and the end-to-end blue flow.](assets/canary-architecture.gif)
+
+| Lane | Role in the action lifecycle |
+| --- | --- |
+| **Purple · Model providers** | Hosted models such as OpenAI, Anthropic, or Gemini, plus self-hosted models, generate intent through the enterprise workflow. The examples represent upstream runtimes. |
+| **Teal · Enterprise systems** | The workflow adapter freezes the exact action bytes, enforces the claim, and dispatches to a SaaS application, internal API, or worker. Operators and independent reviewers own remediation and validation. |
+| **Gold · Canary platform** | One service binds policy, scope, approvals, validation, claim, outcome assessment, incident holds, and journal records. |
+| **Blue · End-to-end flow** | Intent → gate and claim → execution and outcome → containment → independent verification → audit export. |
+
+### Static topology
+
 ```mermaid
 flowchart LR
     W[Agent workflow and tool adapter] -->|Request admission| API[Canary HTTP API]
@@ -60,9 +71,7 @@ Incident triage and signals are persisted alongside existing incident rows. New 
 
 ## Evidence export and verification
 
-Export from the dashboard or use `GET /api/evidence` with an operator, verifier, or auditor key. For format 1, start with a 64-character zero hash and require sequence numbers starting at 1. For each entry, verify that `previous_hash` equals the preceding hash. Compute SHA-256 over the UTF-8 JSON serialization of the entry fields in this order: `seq`, `at`, `actor`, `kind`, `data`, `previous_hash`. Preserve `data` as its original JSON string. Compare the result with `hash`.
-
-Store the trusted terminal sequence and hash outside the application database and compare against that checkpoint on future exports. This detects rewrites or truncation through the checkpoint. A hash chain alone provides integrity checking relative to a trusted checkpoint.
+Export from the dashboard or use `GET /api/evidence` with an operator, verifier, or auditor key. The offline verifier checks format 1 sequences and hashes using the same canonical serialization as the journal writer. Teams can compare an export against a checkpoint kept outside the service. Checkpoints authenticate the history through the anchored sequence. Later entries receive chain-consistency checks. [Offline verifier and checkpoint workflow](evidence-verification.md)
 
 ## Capacity and deployment model
 

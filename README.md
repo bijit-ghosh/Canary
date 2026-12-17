@@ -14,7 +14,7 @@ Canary helps enterprises control what autonomous systems can do, remediate risks
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
 | Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
 | Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
-| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. |
+| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
 | Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
 
 ## Run it locally
@@ -33,17 +33,9 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 
 ## How the platform works
 
-```mermaid
-flowchart LR
-    W["Model or agent workflow"] --> A["Trusted tool adapter"]
-    A -->|"Request gate and single-use claim"| C["Canary policy and assurance API"]
-    C -->|"Allow or deny"| A
-    A -->|"Report action outcome"| C
-    E["Independent evaluator"] -->|"Submit scoped validation"| C
-    O["Operator or incident console"] -->|"Set policy, remediate and contain"| C
-    C --> J[("State and audit journal")]
-    C -->|"Export evidence"| R["Auditor or evidence archive"]
-```
+![Animated Canary architecture. Purple identifies model providers, teal identifies enterprise systems, gold identifies Canary, and blue traces the action from intent through audit export.](docs/assets/canary-architecture.gif)
+
+**Purple** model providers · **Teal** enterprise systems · **Gold** Canary platform · **Blue** end-to-end action and evidence flow
 
 The adapter sends a digest of the exact action request, enforces the claim at the point of execution, and reports the outcome. Canary evaluates the request against current policy and controls, holds affected deployments when incidents open, and links remediation to subsequent evidence. The enterprise owns workflow execution and the tests that produce evaluation evidence. [Architecture and trust boundaries](docs/architecture.md)
 
@@ -58,7 +50,7 @@ Use [Docker Compose, API-only deployment, or the internal Node package](docs/pac
 
 ## What comes next
 
-Canary currently runs as a single-instance, single-workspace service. The proposed next step is offline evidence verification against a trusted checkpoint. Subsequent milestones cover enterprise identity, isolation, integration adapters, and resilient operation. These are roadmap items. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
+Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. These are roadmap items. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
 
 ## Repository map
 
@@ -67,6 +59,7 @@ Canary currently runs as a single-instance, single-workspace service. The propos
 | [`src/`](src/) | HTTP service, safety and scaling engine, workflow client |
 | [`public/`](public/) | Operator and verifier dashboard |
 | [`examples/`](examples/) | Runnable end-to-end onboarding |
+| [`scripts/`](scripts/) | Offline evidence-verification command |
 | [`test/`](test/) | Integration tests for policy, gating, remediation, and recovery |
 | [`docs/`](docs/) | Product model, architecture, deployment, integrations, and operations |
 | [`releases/`](releases/) | Versioned scope and verification notes |

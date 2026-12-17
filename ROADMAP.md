@@ -2,11 +2,9 @@
 
 Canary’s current baseline is a self-hosted, single-workspace assurance platform. The sequence below describes proposed work. It does not imply delivery dates or release commitments. See [current status](docs/status.md) for the verified scope.
 
-## Next candidate
+## Delivered foundation
 
-| Milestone | Exit condition |
-| --- | --- |
-| Offline evidence verification | Audit exports can be checked independently, with integrity failures and truncation detected against a trusted checkpoint. The operator runbook describes how checkpoints are stored outside Canary. |
+The packaged pilot now includes [offline evidence verification against externally stored checkpoints](docs/evidence-verification.md).
 
 ## Expand an enterprise pilot
 

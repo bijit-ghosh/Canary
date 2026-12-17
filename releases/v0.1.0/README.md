@@ -1,6 +1,6 @@
 # Canary 0.1.0
 
-The packaged pilot baseline includes responsible scaling policies, independent validation intake, digest-bound gates and claims, remediation and incident review, and audit journal export. It supports a bundled dashboard or API-only operation, an optional export-only audit key, and a Node integration client.
+The packaged pilot baseline includes responsible scaling policies, independent validation intake, digest-bound gates and claims, remediation and incident review, and audit journal export. It supports a bundled dashboard or API-only operation, an optional export-only audit key, a Node integration client, and an offline verifier for exported evidence.
 
 ## Install and evaluate
 

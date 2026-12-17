@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "test": "node --test",
     "demo": "node src/server.js --demo",
-    "quickstart": "node examples/quickstart.js"
+    "quickstart": "node examples/quickstart.js",
+    "verify:evidence": "node scripts/verify-evidence.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
@@ -20,9 +21,11 @@
     "SECURITY.md",
     "examples/",
     "releases/",
-    "ROADMAP.md"
+    "ROADMAP.md",
+    "scripts/"
   ],
   "exports": {
-    "./client": "./src/client.js"
+    "./client": "./src/client.js",
+    "./evidence": "./src/evidence.js"
   }
 }
