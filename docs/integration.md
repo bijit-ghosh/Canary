@@ -14,6 +14,8 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/events` | Ingest | Gate request fields plus `agent`, `outcome` (`succeeded`, `failed`), ISO 8601 `occurredAt` with timezone |
 | `POST /api/remediate` | Operator | Original event `id`, `owner`, `note` |
 | `POST /api/verify` | Verifier | Original event `id`, `decision` (`verify`, `reopen`), `note`, `retestId` for verification |
+| `POST /api/incidents/triage` | Operator | Integer incident `id`, `owner`, `severity` (`critical`, `high`, `medium`, `low`) |
+| `GET /api/incidents/{id}/evidence` | Operator or verifier | Structured incident signals and linked action or validation records |
 | `POST /api/incidents/contain` | Operator | Integer incident `id`, `note` |
 | `POST /api/incidents/resolve` | Verifier | Integer incident `id`, `note` |
 | `GET /api/dashboard` | Operator or verifier | Policies, recent validations and gates, incidents, controls, findings, and recent actions |
@@ -29,6 +31,12 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 - Use the same scope and ID in both the gate request and the outcome. Set `occurredAt` to the actual start time and synchronize workflow and Canary clocks. Keep the original normalized outcome payload for retries. A new outcome returns 201, an identical retry returns 200, and conflicting reuse returns 409.
 - Most API errors return a JSON string. Claim denials return a JSON object with `decision` and `reason`. HTTP 400 indicates invalid input, 401 missing or invalid credentials, 403 insufficient role, 404 a missing resource or route, 409 a conflict, 413 an oversized body, and 415 the wrong content type. Treat network and server errors as blocked for new execution. Retry outcome delivery with the same ID and body.
 - In demo mode, the outcome endpoint also accepts audit-only events without deployment and tier fields for inspecting the original assurance workflow.
+
+## Read operational state
+
+Each deployment in `GET /api/dashboard` includes `blockers`, `active_incident_id`, `next_validation_expiry`, and `validation_checks`. Check statuses in this response are `missing`, `failed`, `expired`, `expiring`, or `current`. The next expiry is the earliest deadline among current or expiring required checks, or null when none are passing.
+
+Incidents include current `owner` and `severity` values, which are null before triage. Operators can update those values while an incident is open or contained. The evidence response returns signals in recording order. Each signal includes `kind`, `source_id`, `reason`, `recorded_at`, and a linked `evidence` record when available. A historical incident without structured source links returns an empty list.
 
 ## Try a gated workflow
 

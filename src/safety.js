@@ -1,5 +1,6 @@
 const tiers = ['sandbox', 'limited', 'production'];
 const checks = ['capability', 'safety', 'operational'];
+const severities = ['critical', 'high', 'medium', 'low'];
 const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
 const claimWindow = 5_000;
@@ -21,6 +22,15 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     );
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_incident
       ON safety_incidents(deployment) WHERE status != 'resolved';
+    CREATE TABLE IF NOT EXISTS incident_triage (
+      incident_id INTEGER PRIMARY KEY REFERENCES safety_incidents(id),
+      severity TEXT NOT NULL, owner TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS incident_signals (
+      id INTEGER PRIMARY KEY, incident_id INTEGER NOT NULL REFERENCES safety_incidents(id),
+      kind TEXT NOT NULL, source_id TEXT NOT NULL, reason TEXT NOT NULL, recorded_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS incident_signals_incident ON incident_signals(incident_id, id);
     CREATE TABLE IF NOT EXISTS gates (
       event_id TEXT PRIMARY KEY, deployment TEXT NOT NULL, version INTEGER,
       request TEXT NOT NULL, control_version INTEGER, decision TEXT NOT NULL,
@@ -36,16 +46,16 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
   const lookup = deployment => sql('SELECT * FROM scaling_policies WHERE deployment = ?').get(deployment);
   const active = deployment => sql("SELECT * FROM safety_incidents WHERE deployment = ? AND status != 'resolved'").get(deployment);
 
-  function openIncident(deployment, reason, actor) {
-    const existing = active(deployment);
-    if (existing) {
-      record(actor, 'incident.signal', { id: existing.id, deployment, reason });
-      return existing;
+  function openIncident(deployment, reason, actor, kind, sourceId) {
+    let incident = active(deployment);
+    if (!incident) {
+      incident = sql("INSERT INTO safety_incidents (deployment, status, reason, opened_at) VALUES (?, 'open', ?, ?) RETURNING *")
+        .get(deployment, reason, now());
+      record(actor, 'incident.opened', incident);
     }
-    const incident = sql("INSERT INTO safety_incidents (deployment, status, reason, opened_at) VALUES (?, 'open', ?, ?) RETURNING *")
-      .get(deployment, reason, now());
-    record(actor, 'incident.opened', incident);
-    return incident;
+    const signal = sql('INSERT INTO incident_signals VALUES (NULL, ?, ?, ?, ?, ?) RETURNING *')
+      .get(incident.id, kind, String(sourceId), reason, now());
+    record(actor, 'incident.signal', signal);
   }
 
   function policy(body) {
@@ -85,23 +95,29 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     const result = sql('INSERT INTO validations VALUES (NULL, ?, ?, ?, ?, ?, ?) RETURNING *')
       .get(deployment, current.version, check, verdict, field(body, 'evidence', 2000), now());
     record('verifier', 'safety.validation', result);
-    if (verdict === 'fail') openIncident(deployment, 'Failed validation: ' + check, 'verifier');
+    if (verdict === 'fail') openIncident(deployment, 'Failed validation: ' + check, 'verifier', 'validation', result.id);
     return result;
   }
 
-  function readiness(current, after = '') {
+  function readiness(current, after = '', time = Date.now()) {
     const required = checks.slice(0, tiers.indexOf(current.tier) + 1);
-    let expires = Date.now() + gateWindow;
-    for (const check of required) {
+    const lifetime = current.max_age * 60_000;
+    const warningWindow = Math.min(15 * 60_000, lifetime / 4);
+    const results = required.map(check => {
       const latest = sql(`SELECT * FROM validations WHERE deployment = ? AND version = ? AND check_name = ?
         ORDER BY id DESC LIMIT 1`).get(current.deployment, current.version, check);
-      const validUntil = latest && Date.parse(latest.at) + current.max_age * 60_000;
-      if (!latest || latest.verdict !== 'pass' || latest.at <= after || validUntil <= Date.now()) {
-        return { issue: 'Fresh passing validation required: ' + check };
-      }
-      expires = Math.min(expires, validUntil);
-    }
-    return { expires };
+      const expiry = latest ? Date.parse(latest.at) + lifetime : null;
+      const status = !latest ? 'missing' : latest.verdict !== 'pass' ? 'failed'
+        : latest.at <= after ? 'retest_required' : expiry <= time ? 'expired'
+        : expiry - time <= warningWindow ? 'expiring' : 'current';
+      return { check, status, validation_id: latest?.id ?? null,
+        expires_at: expiry == null ? null : new Date(expiry).toISOString() };
+    });
+    const blockers = results.filter(result => !['current', 'expiring'].includes(result.status));
+    const expires = blockers.length ? null : Math.min(time + gateWindow,
+      ...results.map(result => Date.parse(result.expires_at)));
+    return { checks: results, expires, issue: blockers.length
+      ? 'Fresh passing validation required: ' + blockers.map(result => result.check).join(', ') : null };
   }
 
   function evaluate(deployment, eventId, input) {
@@ -200,7 +216,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
         Date.parse(event.occurredAt) > Date.now() + 5_000 ? 'Execution outside the claim window' : null;
     if (issue || event.outcome === 'failed') {
       if (deployment && lookup(deployment)) {
-        openIncident(deployment, (issue ?? 'Action reported failure') + ': ' + event.id, 'ingest');
+        openIncident(deployment, (issue ?? 'Action reported failure') + ': ' + event.id, 'ingest', 'event', event.id);
       }
     }
     return { claim, issue };
@@ -227,19 +243,66 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     return updated;
   }
 
+  function incidentTriage(body) {
+    if (!Number.isSafeInteger(body.id) || body.id < 1) fail(400, 'Use a positive numeric incident ID.');
+    const incident = sql('SELECT * FROM safety_incidents WHERE id = ?').get(body.id);
+    if (!incident) fail(404, 'Incident not found.');
+    if (incident.status === 'resolved') fail(409, 'Resolved incidents are read-only.');
+    const severity = field(body, 'severity');
+    if (!severities.includes(severity)) fail(400, 'Select critical, high, medium, or low severity.');
+    const triage = sql(`
+      INSERT INTO incident_triage VALUES (?, ?, ?, ?)
+      ON CONFLICT(incident_id) DO UPDATE SET
+        severity = excluded.severity, owner = excluded.owner, updated_at = excluded.updated_at
+      RETURNING *
+    `).get(incident.id, severity, field(body, 'owner'), now());
+    record('operator', 'incident.triaged', triage);
+    return triage;
+  }
+
+  function incidentEvidence(id) {
+    const incident = sql('SELECT id FROM safety_incidents WHERE id = ?').get(id);
+    if (!incident) fail(404, 'Incident not found.');
+    const signals = sql(`SELECT * FROM incident_signals WHERE incident_id = ?
+      ORDER BY id`).all(id).map(signal => {
+      const evidence = signal.kind === 'validation'
+        ? sql('SELECT * FROM validations WHERE id = ?').get(Number(signal.source_id))
+        : sql(`SELECT id, workflow, action, received_at, result, reason
+          FROM events WHERE id = ?`).get(signal.source_id);
+      return { ...signal, evidence: evidence ?? null };
+    });
+    return { incident_id: id, signals };
+  }
+
   function dashboard() {
+    const time = Date.now();
     return {
-      policies: sql('SELECT * FROM scaling_policies ORDER BY deployment').all().map(current => ({
-        ...current, readiness: active(current.deployment) ? 'Incident hold'
-          : current.paused ? 'Paused' : readiness(current).issue ?? 'Validations current',
-        required_checks: checks.slice(0, tiers.indexOf(current.tier) + 1),
-      })),
+      policies: sql('SELECT * FROM scaling_policies ORDER BY deployment').all().map(current => {
+        const validation = readiness(current, '', time);
+        const incident = active(current.deployment);
+        const blockers = [
+          ...(incident ? [`Active incident #${incident.id}`] : []),
+          ...(current.paused ? ['Deployment paused'] : []),
+          ...(validation.issue ? [validation.issue] : []),
+        ];
+        const passing = validation.checks.filter(check => ['current', 'expiring'].includes(check.status));
+        const nextExpiry = passing.map(check => check.expires_at).sort()[0] ?? null;
+        return { ...current, readiness: incident ? 'Incident hold'
+          : current.paused ? 'Paused' : validation.issue ?? 'Validations current', blockers,
+          next_validation_expiry: nextExpiry, active_incident_id: incident?.id ?? null,
+          required_checks: validation.checks.map(check => check.check), validation_checks: validation.checks };
+      }),
       validations: sql('SELECT * FROM validations ORDER BY id DESC LIMIT 100').all(),
-      incidents: sql('SELECT * FROM safety_incidents ORDER BY id DESC').all(),
+      incidents: sql(`SELECT safety_incidents.*, incident_triage.owner, incident_triage.severity
+        FROM safety_incidents LEFT JOIN incident_triage ON incident_triage.incident_id = safety_incidents.id
+        ORDER BY (status = 'resolved'), CASE severity
+          WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 WHEN 'low' THEN 4 ELSE 0 END,
+          safety_incidents.id DESC`).all(),
       gates: sql(`SELECT gates.*, execution_claims.claimed_at FROM gates
         LEFT JOIN execution_claims USING (event_id) ORDER BY gates.rowid DESC LIMIT 100`).all(),
     };
   }
 
-  return { policy, validation, gate, gateStatus, claim, checkExecution, incidentResponse, dashboard };
+  return { policy, validation, gate, gateStatus, claim, checkExecution, incidentResponse,
+    incidentTriage, incidentEvidence, dashboard };
 }

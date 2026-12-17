@@ -257,6 +257,13 @@ const server = createServer(async (request, response) => {
       catch { fail(400, 'Invalid gate ID.'); }
       return send(200, safety.gateStatus(field({ id }, 'id')));
     }
+    const incidentPath = path.match(/^\/api\/incidents\/([1-9][0-9]*)\/evidence$/);
+    if (request.method === 'GET' && incidentPath) {
+      if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
+      const id = Number(incidentPath[1]);
+      if (!Number.isSafeInteger(id)) fail(400, 'Use a positive numeric incident ID.');
+      return send(200, safety.incidentEvidence(id));
+    }
     if (request.method === 'GET' && ['/api/dashboard', '/api/evidence'].includes(path)) {
       if (role === 'ingest') fail(403, 'An operator or verifier key is required.');
       if (path === '/api/evidence') {
@@ -277,6 +284,7 @@ const server = createServer(async (request, response) => {
       '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
       '/api/claims': ['ingest', safety.claim],
+      '/api/incidents/triage': ['operator', body => ({ data: safety.incidentTriage(body) })],
       '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],
       '/api/incidents/resolve': ['verifier', body => ({ data: safety.incidentResponse(body, 'verifier') })],
       '/api/events': ['ingest', ingest],
@@ -313,6 +321,9 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
     safety.validation({ deployment: deployment.deployment, version: 1, check: 'capability',
       verdict: 'pass', evidence: 'Demo: support automation capability review' });
     safety.gate({ ...deployment, id: 'sample-refund-gate', action: 'issue_refund', actionDigest: hash('demo refund') });
+    const held = safety.policy({ ...deployment, deployment: 'support-demo-canary' });
+    safety.validation({ deployment: held.deployment, version: held.version, check: 'capability',
+      verdict: 'fail', evidence: 'Demo: refund retry bypassed the expected duplicate check' });
   });
 }
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');

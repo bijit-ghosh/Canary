@@ -10,7 +10,7 @@ Requires Node.js 24 or later. There are no package dependencies.
 CANARY_DEMO=1 npm start
 ```
 
-Open [the dashboard](http://127.0.0.1:3000). The demo uses in-memory data and seeds a deployment policy, validation, denied gate, and audit finding. Sign in with `demo-operator` to manage controls and remediation or `demo-verifier` to review evidence. The integration API uses `demo-ingest`. Run `npm test` to exercise both assurance lifecycles.
+Open [the dashboard](http://127.0.0.1:3000). The demo uses in-memory data and seeds deployment policies, validation results, a denied gate, an incident with evidence, and an audit finding. Sign in with `demo-operator` to manage controls and remediation or `demo-verifier` to review evidence. The integration API uses `demo-ingest`. Run `npm test` to exercise both assurance lifecycles.
 
 ## Documentation
 

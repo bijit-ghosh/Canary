@@ -50,7 +50,11 @@ function table(target, columns, rows, empty) {
   const body = grid.createTBody();
   for (const values of rows) {
     const row = body.insertRow();
-    for (const value of values) row.insertCell().textContent = value ?? '—';
+    for (const value of values) {
+      const cell = row.insertCell();
+      if (value instanceof Node) cell.append(value);
+      else cell.textContent = value ?? '—';
+    }
   }
   container.append(grid);
   byId(target).replaceChildren(container);
@@ -102,11 +106,86 @@ function findingCard(finding) {
   return card;
 }
 
+function triageForm(incident) {
+  const details = element('details', null, 'incident-tools');
+  details.append(element('summary', incident.owner ? 'Edit triage' : 'Assign owner and severity'));
+  const form = element('form');
+  input(form, 'owner', 'Incident owner');
+  form.elements.owner.value = incident.owner ?? '';
+  const label = element('label', 'Severity');
+  const select = element('select');
+  select.name = 'severity';
+  select.required = true;
+  const placeholder = element('option', 'Select severity');
+  placeholder.value = '';
+  placeholder.disabled = true;
+  select.append(placeholder);
+  for (const severity of ['critical', 'high', 'medium', 'low']) {
+    const option = element('option', severity[0].toUpperCase() + severity.slice(1));
+    option.value = severity;
+    select.append(option);
+  }
+  select.value = incident.severity ?? '';
+  label.append(select);
+  form.append(label, element('button', 'Save triage'));
+  form.addEventListener('submit', action(async () => {
+    await api('incidents/triage', { id: incident.id, ...Object.fromEntries(new FormData(form)) });
+    await load();
+    show('Incident triage saved.');
+  }));
+  details.append(form);
+  return details;
+}
+
+function evidenceDetails(incident) {
+  const details = element('details', null, 'incident-tools');
+  const list = element('div');
+  const status = element('p', null, 'muted');
+  status.setAttribute('role', 'status');
+  details.append(element('summary', 'Triggering evidence'), status, list);
+  let loading = false;
+  details.addEventListener('toggle', async () => {
+    if (!details.open || loading) return;
+    loading = true;
+    status.textContent = 'Loading evidence…';
+    try {
+      const { signals } = await api('incidents/' + incident.id + '/evidence');
+      const entries = element('ul');
+      for (const signal of signals) {
+        const row = element('li');
+        const label = (signal.kind === 'validation' ? 'Validation #' : 'Action event ') + signal.source_id;
+        row.append(element('strong', label), element('p', signal.reason));
+        if (signal.kind === 'validation' && signal.evidence) {
+          row.append(element('p', 'Policy v' + signal.evidence.version + ' · ' + signal.evidence.evidence, 'muted'));
+        }
+        if (signal.kind === 'event' && signal.evidence) {
+          row.append(element('p', signal.evidence.workflow + ' · ' + signal.evidence.action, 'muted'));
+        }
+        row.append(element('p', new Date(signal.recorded_at).toLocaleString(), 'muted'));
+        entries.append(row);
+      }
+      list.replaceChildren(entries);
+      status.textContent = signals.length ? '' : 'No structured evidence is linked to this incident.';
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      loading = false;
+    }
+  });
+  return details;
+}
+
 function incidentCard(incident) {
   const card = element('article', null, 'finding');
   const heading = element('div', null, 'finding-heading');
-  heading.append(element('h3', incident.deployment), element('span', incident.status, 'badge ' + incident.status));
-  card.append(heading, element('p', incident.reason));
+  card.id = 'incident-' + incident.id;
+  heading.append(element('h3', '#' + incident.id + ' · ' + incident.deployment),
+    element('span', incident.status, 'badge ' + incident.status),
+    element('span', incident.severity ?? 'Untriaged', 'badge ' + (incident.severity ?? '')));
+  card.append(heading, element('p', (incident.owner ?? 'Unassigned') + ' · ' +
+    new Date(incident.opened_at).toLocaleString(), 'muted'), element('p', incident.reason));
+  card.append(evidenceDetails(incident));
+  if (report.role === 'operator' && incident.status !== 'resolved') card.append(triageForm(incident));
   if (incident.response) card.append(element('p', JSON.parse(incident.response).note));
   if (incident.resolution) card.append(element('p', incident.resolution));
   const contain = report.role === 'operator' && incident.status === 'open';
@@ -127,11 +206,28 @@ function incidentCard(incident) {
 }
 
 function renderSafety() {
-  table('policies', ['Deployment', 'Model', 'Tier', 'Version', 'Required checks', 'Readiness'],
-    report.policies.map(policy => [
-      policy.deployment, JSON.parse(policy.scope).model, policy.tier, policy.version,
-      policy.required_checks.join(', '), policy.readiness,
-    ]), 'No deployment policies.');
+  table('policies', ['Deployment', 'Model', 'Tier / version', 'Validation checks', 'Next expiry', 'Readiness'],
+    report.policies.map(policy => {
+      const checks = element('ul', null, 'compact-list');
+      for (const check of policy.validation_checks) {
+        checks.append(element('li', check.check + ' · ' + check.status.replaceAll('_', ' '), check.status));
+      }
+      const readiness = element('div');
+      if (policy.blockers.length) {
+        const blockers = element('ul', null, 'compact-list');
+        for (const blocker of policy.blockers) blockers.append(element('li', blocker));
+        if (policy.active_incident_id) {
+          const link = element('a', 'View incident');
+          link.href = '#incident-' + policy.active_incident_id;
+          readiness.append(blockers, link);
+        } else readiness.append(blockers);
+      } else readiness.append(element('span', 'Ready for action checks'));
+      return [
+        policy.deployment, JSON.parse(policy.scope).model, policy.tier + ' · v' + policy.version,
+        checks, policy.next_validation_expiry ? new Date(policy.next_validation_expiry).toLocaleString() : null,
+        readiness,
+      ];
+    }), 'No deployment policies.');
   table('validations', ['Deployment', 'Version', 'Check', 'Result', 'Evidence', 'Recorded'],
     report.validations.map(validation => [
       validation.deployment, validation.version, validation.check_name, validation.verdict,

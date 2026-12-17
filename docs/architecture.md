@@ -24,7 +24,7 @@ flowchart LR
 | Workflow adapter | Stable action-attempt IDs, actual runtime metadata, enforcement at the side-effect boundary, execution idempotency, and durable outcome delivery |
 | Evaluation producer and verifier | Test design and execution, evidence references, verdict integrity, and independent review |
 | HTTP service | Bearer role checks, bounded JSON input, dispatch, action assessment, and evidence export |
-| Scaling engine | Deployment policy versions, validation freshness, admission decisions, execution claims, pauses, incident holds, and recovery criteria |
+| Scaling engine | Deployment policy versions, validation freshness, admission decisions, execution claims, pauses, incident holds, triage, and recovery criteria |
 | SQLite | Current state, decision history, associations across workflow stages, and the hash-chained journal |
 | Dashboard | Operator and verifier workflows using the same HTTP API as integrations |
 
@@ -41,10 +41,18 @@ The model and its generated text are outside the authority boundary. Only truste
 | Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, exact action digest, decision, and expiration. |
 | Execution claim | A unique row per event ID records the admitted digest, policy and control versions, claim time, and execution deadline. |
 | Action event and finding | Event ID correlates reported outcome, gate, assessment and any finding. A finding can link a later retest event. |
-| Safety incident | At most one active incident per deployment. Further invalid signals are journaled against the active incident. |
+| Safety incident | At most one active incident per deployment. Further invalid signals are recorded against the active incident. |
+| Incident triage | Operator-assigned owner and severity, with changes recorded in the journal. |
+| Incident signal | Incident ID links to the triggering validation or reported action ID. The evidence endpoint joins the immutable source record. |
 | Journal | Ordered role-attributed changes and decisions. Each record includes the prior entry hash. |
 
 Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. Canary serializes competing claims in the same SQLite write transaction that checks current policy, approvals, validations, incident holds, and control versions. The unique event ID allows one successful claim. Rejected claims and conflicting reports are journaled. A delayed report is compared with the scope, digest, and start window of its immutable claim. Later policy changes do not alter the historical admission. The adapter owns execution idempotency and enforces the claim at the side-effect boundary. A claim authorizes one dispatch and cannot prove whether the side effect occurred.
+
+## Operations read model
+
+The dashboard computes readiness on request from the same validation checks used for admission. It reports concurrent deployment blockers, the active incident ID, and the next expiry among currently passing checks. A validation enters its warning window during the last quarter of its lifetime, capped at 15 minutes. Expiring validations still satisfy the gate until their deadline.
+
+Incident triage and signals are persisted alongside existing incident rows. New signals link directly to validation and event records, including additional signals on an incident already in progress. Older incidents retain their recorded reason and can be triaged. Incidents created before structured signals were introduced may have an empty evidence view. The dashboard’s evidence endpoint is available only to operators and verifiers.
 
 ## Evidence export and verification
 

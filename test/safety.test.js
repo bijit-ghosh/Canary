@@ -36,6 +36,9 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   assert.match((await api('gates', 'ingest', { ...attempt, id: 'missing' })).reason, /Missing deployment/);
   await api('policies', 'operator', { ...policy, tier: 'production' }, 409);
   await api('policies', 'operator', policy);
+  const initial = (await api('dashboard', 'operator')).policies[0];
+  assert.equal(initial.validation_checks[0].status, 'missing');
+  assert.deepEqual(initial.blockers, ['Fresh passing validation required: capability']);
   assert.equal((await api('events', 'ingest', {
     ...outcome(), id: 'no-gate', action: 'refund', ...Object.fromEntries(
       ['model', 'infrastructure', 'harness', 'workflow'].map(key => [key, scope[key]])),
@@ -76,7 +79,11 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   await api('controls', 'operator', { action: 'refund', requireApproval: true });
   assert.match((await api('claims', 'ingest', beforeChange.event, 409)).reason, /version changed/);
 
-  t.mock.timers.tick(59_000);
+  t.mock.timers.tick(44_999);
+  assert.equal((await api('dashboard', 'operator')).policies[0].validation_checks[0].status, 'current');
+  t.mock.timers.tick(1);
+  assert.equal((await api('dashboard', 'operator')).policies[0].validation_checks[0].status, 'expiring');
+  t.mock.timers.tick(14_000);
   const delayed = await api('events', 'ingest', { ...first.event, ...started }, 201);
   assert.equal(delayed.result, 'passed');
   assert.equal(delayed.control_version, 1);
@@ -93,8 +100,26 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
     'Execution outside the claim window');
   assert.equal((await api('events', 'ingest', { ...unclaimed.event, ...outcome() }, 201)).reason,
     'Missing required execution claim');
-  const { incidents: [incident] } = await api('dashboard', 'operator');
+  const { incidents: [incident], policies: [heldPolicy] } = await api('dashboard', 'operator');
   assert.equal(incident.status, 'open');
+  assert.equal(incident.owner, null);
+  assert.equal(heldPolicy.active_incident_id, incident.id);
+  assert.equal(heldPolicy.validation_checks[0].status, 'expired');
+  assert.equal(heldPolicy.next_validation_expiry, null);
+  assert.deepEqual(heldPolicy.blockers, [
+    'Active incident #' + incident.id, 'Fresh passing validation required: capability',
+  ]);
+  const incidentPath = 'incidents/' + incident.id + '/evidence';
+  await api(incidentPath, 'ingest', null, 403);
+  const linked = await api(incidentPath, 'verifier');
+  assert.deepEqual(linked.signals.map(signal => [signal.kind, signal.evidence.id]),
+    [['event', 'expiring'], ['event', 'unclaimed']]);
+  await api('incidents/triage', 'verifier', { id: incident.id }, 403);
+  await api('incidents/triage', 'operator', { id: incident.id, severity: 'unknown', owner: 'Risk Ops' }, 400);
+  await api('incidents/triage', 'operator', { id: incident.id, severity: 'high', owner: 'Risk Ops' });
+  const triaged = (await api('dashboard', 'verifier')).incidents[0];
+  assert.equal(triaged.severity, 'high');
+  assert.equal(triaged.owner, 'Risk Ops');
   assert.equal((await approved('held')).gate.reason, 'Active safety incident');
   await api('incidents/resolve', 'verifier', { id: incident.id, note: 'reviewed' }, 409);
   await api('incidents/contain', 'operator', { id: incident.id, note: 'Restored the validation job.' });
@@ -103,6 +128,7 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   await api('validations', 'verifier', { ...validation, evidence: 'retest-43' });
   await api('incidents/resolve', 'verifier', { id: incident.id, note: 'Independent retest passed.' });
   assert.equal((await approved('resumed')).gate.decision, 'allow');
+  await api('incidents/triage', 'operator', { id: incident.id, severity: 'low', owner: 'Risk Ops' }, 409);
 
   await api('policies', 'operator', { ...policy, tier: 'limited' });
   await api('validations', 'verifier', validation, 409);
@@ -114,7 +140,16 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   await api('validations', 'verifier', { ...validation, version: 2, check: 'safety', verdict: 'fail' });
   assert.equal((await api('claims', 'ingest', beforeHold.event, 409)).reason, 'Active safety incident');
   assert.equal((await approved('limited-held', 'limited')).gate.reason, 'Active safety incident');
+  const dashboard = await api('dashboard', 'operator');
+  const validationIncident = dashboard.incidents[0];
+  assert.notEqual(validationIncident.id, incident.id);
+  assert.equal(dashboard.policies[0].validation_checks.find(check => check.check === 'safety').status, 'failed');
+  const validationEvidence = await api('incidents/' + validationIncident.id + '/evidence', 'operator');
+  assert.equal(validationEvidence.signals[0].kind, 'validation');
+  assert.equal(validationEvidence.signals[0].evidence.verdict, 'fail');
+  await api('incidents/9999/evidence', 'operator', null, 404);
   const { entries } = await api('evidence', 'verifier');
+  assert.ok(entries.some(entry => entry.kind === 'incident.triaged' && JSON.parse(entry.data).owner === 'Risk Ops'));
   assert.equal(entries.filter(entry => entry.kind === 'execution.claimed').length, 2);
   assert.ok(entries.some(entry => entry.kind === 'execution.claim_denied' && JSON.parse(entry.data).reason.includes('already claimed')));
   assert.ok(entries.some(entry => entry.kind === 'event.conflict'));

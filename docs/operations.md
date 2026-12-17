@@ -21,7 +21,7 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 1. Run `npm test` on the release commit. Back up the existing SQLite database before an upgrade and test the new build with a restored copy.
 2. Check that the dashboard loads and that an authenticated operator can read `GET /api/dashboard`. A successful static page check confirms the listener. The authenticated check also exercises database reads.
 3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise an allowed gate and claim, a denied gate, and a rejected duplicate claim, then confirm telemetry and evidence export using a sandbox workflow.
-4. Track API availability and latency at the proxy. Track gate denials, outcome delivery lag and missing validation refreshes at the workflow integration. Assign an owner to each active incident and monitor the dashboard or poll its API. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
+4. Track API availability and latency at the proxy. Track gate denials and outcome delivery lag at the workflow integration. Use the deployment dashboard or poll its API for missing and expiring checks, simultaneous blockers, and active incident ownership. Refresh the dashboard to update its readiness snapshot. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
 5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep external journal checkpoints and protect backups and exports as audit evidence.
 
 ## Upgrade from gate-only integrations
@@ -30,11 +30,22 @@ Pause new actions upstream, drain and reconcile already authorized actions and p
 
 ## Incident runbook
 
-1. Identify the deployment, triggering validation or execution, and affected action IDs. Preserve the evidence export and upstream workflow logs.
+1. Open the incident’s triggering evidence and identify the deployment, affected action IDs, and validation records. Assign an owner and severity. Preserve the evidence export and upstream workflow logs.
 2. Stop affected workflow execution at the tool boundary if an action may still be in flight. Canary holds new admission for an active incident. A separate manual pause can keep that hold in place through recovery.
 3. Investigate, perform corrective action, and record containment with the operator key. Link the relevant change and impact assessment in the notes.
 4. Have a verifier independently run the required checks and record fresh evidence for the current version after containment. Resolve the incident only after the evidence passes.
 5. If the deployment was manually paused, publish a resumed policy and validate its new version. Check a sandbox or limited-scope action before restoring normal traffic. Review any action findings and close each with a passing retest.
+
+### Severity guide
+
+| Severity | Suggested use |
+| --- | --- |
+| Critical | Confirmed harmful execution or broad active impact requiring immediate escalation |
+| High | Credible control bypass or failed safety validation with material impact |
+| Medium | Contained failure with limited scope that still requires remediation |
+| Low | Isolated issue with minimal impact |
+
+Severity supports prioritization. Open and contained incidents hold admission at every severity.
 
 ## Restore and rotate
 
