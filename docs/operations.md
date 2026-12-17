@@ -20,9 +20,13 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 
 1. Run `npm test` on the release commit. Back up the existing SQLite database before an upgrade and test the new build with a restored copy.
 2. Check that the dashboard loads and that an authenticated operator can read `GET /api/dashboard`. A successful static page check confirms the listener. The authenticated check also exercises database reads.
-3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise one allowed and one denied gate, then confirm telemetry and evidence export using a sandbox workflow.
+3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise an allowed gate and claim, a denied gate, and a rejected duplicate claim, then confirm telemetry and evidence export using a sandbox workflow.
 4. Track API availability and latency at the proxy. Track gate denials, outcome delivery lag and missing validation refreshes at the workflow integration. Assign an owner to each active incident and monitor the dashboard or poll its API. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
 5. Make consistent SQLite backups using an online SQLite backup mechanism or stop the service for an offline backup. Test restoration and evidence verification periodically. Keep external journal checkpoints and protect backups and exports as audit evidence.
+
+## Upgrade from gate-only integrations
+
+Pause new actions upstream, drain and reconcile already authorized actions and pending outcomes, and back up SQLite before updating Canary and its adapters together. The app adds the approval digest column and the execution claims table on startup. Completed historical events and their identical retries remain readable. Outstanding gate-only admissions cannot be claimed. Prepare new attempt IDs and digest-bound approvals after reconciliation and before resuming execution.
 
 ## Incident runbook
 

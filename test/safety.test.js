@@ -28,7 +28,8 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
 
   const scope = { deployment: 'release-1', model: 'model@1', infrastructure: 'cloud', harness: 'runner', workflow: 'billing' };
   const policy = { ...scope, tier: 'sandbox', maxAgeMinutes: 1, paused: false };
-  const attempt = { ...scope, action: 'refund', tier: 'sandbox' };
+  const actionDigest = 'a'.repeat(64);
+  const attempt = { ...scope, action: 'refund', tier: 'sandbox', actionDigest };
   const validation = { deployment: scope.deployment, version: 1, check: 'capability', verdict: 'pass', evidence: 'run-42' };
   const outcome = () => ({ agent: 'billing-agent', outcome: 'succeeded', occurredAt: new Date().toISOString() });
 
@@ -41,8 +42,13 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   }, 201)).reason, 'Missing required execution gate');
   await api('policies', 'operator', { ...policy, tier: 'limited' }, 409);
   await api('controls', 'operator', { action: 'refund', requireApproval: true });
-  await api('validations', 'operator', validation, 403);
+  await api('gates', 'ingest', { ...attempt, id: 'no-digest', actionDigest: undefined }, 400);
   await api('validations', 'verifier', validation);
+  await api('approvals', 'operator', { ...attempt, id: 'changed-amount', reference: 'ticket-54' });
+  assert.match((await api('gates', 'ingest', {
+    ...attempt, id: 'changed-amount', approvalRef: 'ticket-54', actionDigest: 'b'.repeat(64),
+  })).reason, /approval/);
+  await api('validations', 'operator', validation, 403);
   assert.match((await api('gates', 'ingest', { ...attempt, id: 'no-approval' })).reason, /approval/);
   async function approved(id, tier = 'sandbox') {
     const approvalRef = 'approval-' + id;
@@ -54,13 +60,39 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   assert.equal(first.gate.decision, 'allow');
   await api('gates', 'ingest', first.event, 409);
   assert.equal((await api('gates/allowed', 'ingest')).decision, 'allow');
-  assert.equal((await api('events', 'ingest', { ...first.event, ...outcome() }, 201)).result, 'passed');
+  await api('claims', 'operator', first.event, 403);
+  assert.match((await api('claims', 'ingest', { ...first.event, actionDigest: 'b'.repeat(64) }, 409)).reason, /digest/);
+  const claimResponse = () => fetch(base + 'claims', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + process.env.CANARY_INGEST_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(first.event),
+  });
+  const results = await Promise.all([claimResponse(), claimResponse()]);
+  assert.deepEqual(results.map(result => result.status).sort(), [201, 409]);
+  for (const result of results) await result.json();
+  assert.equal((await api('gates/allowed', 'ingest')).claim.action_digest, actionDigest);
+  const started = outcome();
+  const beforeChange = await approved('changed-control');
+  await api('controls', 'operator', { action: 'refund', requireApproval: true });
+  assert.match((await api('claims', 'ingest', beforeChange.event, 409)).reason, /version changed/);
 
   t.mock.timers.tick(59_000);
+  const delayed = await api('events', 'ingest', { ...first.event, ...started }, 201);
+  assert.equal(delayed.result, 'passed');
+  assert.equal(delayed.control_version, 1);
+  await api('events', 'ingest', { ...first.event, ...started });
+  await api('events', 'ingest', { ...first.event, ...started, outcome: 'failed' }, 409);
   const expiring = await approved('expiring');
   assert.equal(Date.parse(expiring.gate.expires_at) - Date.now(), 1000);
+  const expiringClaim = await api('claims', 'ingest', expiring.event, 201);
+  assert.equal(expiringClaim.expires_at, expiring.gate.expires_at);
+  const unclaimed = await approved('unclaimed');
   t.mock.timers.tick(1000);
-  assert.equal((await api('events', 'ingest', { ...expiring.event, ...outcome() }, 201)).result, 'failed');
+  assert.match((await api('claims', 'ingest', unclaimed.event, 409)).reason, /expired/);
+  assert.equal((await api('events', 'ingest', { ...expiring.event, ...outcome() }, 201)).reason,
+    'Execution outside the claim window');
+  assert.equal((await api('events', 'ingest', { ...unclaimed.event, ...outcome() }, 201)).reason,
+    'Missing required execution claim');
   const { incidents: [incident] } = await api('dashboard', 'operator');
   assert.equal(incident.status, 'open');
   assert.equal((await approved('held')).gate.reason, 'Active safety incident');
@@ -77,7 +109,14 @@ test('strict scaling, gate expiry, and incident containment and recovery', async
   await api('validations', 'verifier', { ...validation, version: 2 });
   assert.match((await approved('limited-incomplete', 'limited')).gate.reason, /safety/);
   await api('validations', 'verifier', { ...validation, version: 2, check: 'safety' });
-  assert.equal((await approved('limited-ready', 'limited')).gate.decision, 'allow');
+  const beforeHold = await approved('limited-ready', 'limited');
+  assert.equal(beforeHold.gate.decision, 'allow');
   await api('validations', 'verifier', { ...validation, version: 2, check: 'safety', verdict: 'fail' });
+  assert.equal((await api('claims', 'ingest', beforeHold.event, 409)).reason, 'Active safety incident');
   assert.equal((await approved('limited-held', 'limited')).gate.reason, 'Active safety incident');
+  const { entries } = await api('evidence', 'verifier');
+  assert.equal(entries.filter(entry => entry.kind === 'execution.claimed').length, 2);
+  assert.ok(entries.some(entry => entry.kind === 'execution.claim_denied' && JSON.parse(entry.data).reason.includes('already claimed')));
+  assert.ok(entries.some(entry => entry.kind === 'event.conflict'));
+
 });

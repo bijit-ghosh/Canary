@@ -6,7 +6,7 @@ Canary is a single-workspace service. Operator, verifier, and ingestion keys are
 
 Use HTTPS for live access, a private network or trusted ingress, and a durable restricted database volume. Keep secrets, prompt contents, and personal data out of event fields and evidence notes where possible. Link sensitive evaluation materials from an access-controlled evidence store. Restrict and protect journal exports and backups.
 
-The workflow is responsible for enforcing gate decisions at the side-effect boundary. Canary assesses supplied runtime metadata, validation verdicts, and reported outcomes. Hold upstream execution when Canary is unavailable or a decision is uncertain.
+The workflow is responsible for enforcing a fresh single-use claim against the exact action bytes at the side-effect boundary. Canary assesses supplied runtime metadata, validation verdicts, and reported outcomes. Hold upstream execution when Canary is unavailable or a decision is uncertain.
 
 ## Report a vulnerability
 

@@ -32,6 +32,6 @@ Open [the dashboard](http://127.0.0.1:3000). The demo uses in-memory data and se
 | [`docs/`](docs/) | Architecture, policy, integration, and operations guides |
 | [`.github/workflows/`](.github/workflows/) | Automated repository checks |
 
-Canary runs as a single-workspace service with SQLite and role-scoped bearer keys. The connected workflow enforces each admission decision at execution time. Independent evaluation jobs or reviewers run evaluations and submit evidence to Canary.
+Canary runs as a single-workspace service with SQLite and role-scoped bearer keys. The connected workflow enforces single-use, digest-bound claims at execution time. Independent evaluation jobs or reviewers run evaluations and submit evidence to Canary.
 
 See [LICENSE](LICENSE) for license terms.

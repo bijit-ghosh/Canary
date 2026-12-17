@@ -1,11 +1,12 @@
 # Architecture
 
-Canary joins pre-execution admission and post-execution assurance in one service. The deployment policy controls whether a workflow may start an action. The assurance workflow records what actually ran, opens findings, and links remediation to fresh verification.
+Canary joins pre-execution admission, a single-use execution claim, and post-execution assurance in one service. The deployment policy controls whether a workflow may start an action. The assurance workflow records what actually ran, opens findings, and links remediation to fresh verification.
 
 ```mermaid
 flowchart LR
     W[Agent workflow and tool adapter] -->|Request admission| API[Canary HTTP API]
-    API -->|Allow or deny with evidence| W
+    API -->|Gate decision and single-use claim| W
+    W -->|Claim immediately before side effect| API
     W -->|Report execution outcome| API
     O[Operator] -->|Policy, approvals, containment| API
     V[Independent verifier and evaluation jobs] -->|Validation evidence and reviews| API
@@ -23,7 +24,7 @@ flowchart LR
 | Workflow adapter | Stable action-attempt IDs, actual runtime metadata, enforcement at the side-effect boundary, execution idempotency, and durable outcome delivery |
 | Evaluation producer and verifier | Test design and execution, evidence references, verdict integrity, and independent review |
 | HTTP service | Bearer role checks, bounded JSON input, dispatch, action assessment, and evidence export |
-| Scaling engine | Deployment policy versions, validation freshness, admission decisions, pauses, incident holds, and recovery criteria |
+| Scaling engine | Deployment policy versions, validation freshness, admission decisions, execution claims, pauses, incident holds, and recovery criteria |
 | SQLite | Current state, decision history, associations across workflow stages, and the hash-chained journal |
 | Dashboard | Operator and verifier workflows using the same HTTP API as integrations |
 
@@ -36,13 +37,14 @@ The model and its generated text are outside the authority boundary. Only truste
 | Deployment policy | Deployment ID binds immutable model revision, infrastructure, harness, and workflow. Publication increments the version. |
 | Action control | Exact action name identifies the current approval requirement and version. Changes are recorded in the journal. |
 | Validation | Deployment, policy version, check, verdict, evidence reference, and intake timestamp. Latest submission for a check governs readiness. |
-| Approval | Reserved event ID binds workflow, action, approval reference, and timestamp. |
-| Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, decision, and expiration. |
+| Approval | Reserved event ID binds workflow, action, approval reference, action digest, and timestamp. |
+| Gate decision | Reserved event ID binds deployment, policy and control versions, request scope, approval reference, exact action digest, decision, and expiration.
+| Execution claim | A unique row per event ID records the admitted digest, policy and control versions, claim time, and execution deadline. |
 | Action event and finding | Event ID correlates reported outcome, gate, assessment and any finding. A finding can link a later retest event. |
 | Safety incident | At most one active incident per deployment. Further invalid signals are journaled against the active incident. |
 | Journal | Ordered role-attributed changes and decisions. Each record includes the prior entry hash. |
 
-Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. The gate decision has its own lifetime and is an admission record. Execution idempotency belongs to the adapter.
+Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. Canary serializes competing claims in the same SQLite write transaction that checks current policy, approvals, validations, incident holds, and control versions. The unique event ID allows one successful claim. Rejected claims and conflicting reports are journaled. A delayed report is compared with the scope, digest, and start window of its immutable claim. Later policy changes do not alter the historical admission. The adapter owns execution idempotency and enforces the claim at the side-effect boundary. A claim authorizes one dispatch and cannot prove whether the side effect occurred.
 
 ## Evidence export and verification
 

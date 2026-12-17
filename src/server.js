@@ -76,7 +76,20 @@ function field(body, key, max = 120) {
   return value.trim();
 }
 
-const safety = safetyEngine({ db, sql, field, fail, now, record });
+function actionDigest(body) {
+  const value = body.actionDigest;
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
+    fail(400, 'actionDigest must be a lowercase SHA-256 hex digest.');
+  }
+  return value;
+}
+
+transaction(() => {
+  if (!sql("PRAGMA table_info('approvals')").all().some(column => column.name === 'action_digest')) {
+    db.exec('ALTER TABLE approvals ADD COLUMN action_digest TEXT');
+  }
+});
+const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest });
 const requireGate = !demo;
 
 function configure(body) {
@@ -96,12 +109,13 @@ function approve(body) {
   const workflow = field(body, 'workflow');
   const action = field(body, 'action');
   const reference = field(body, 'reference');
+  const digest = body.actionDigest == null && demo ? null : actionDigest(body);
   if (sql('SELECT 1 FROM events WHERE id = ?').get(id) ||
       sql('SELECT 1 FROM approvals WHERE event_id = ?').get(id)) {
     fail(409, 'Approval must be recorded once, before an action is received.');
   }
-  const approval = sql('INSERT INTO approvals VALUES (?, ?, ?, ?, ?) RETURNING *')
-    .get(id, workflow, action, reference, now());
+  const approval = sql('INSERT INTO approvals VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+    .get(id, workflow, action, reference, now(), digest);
   record('operator', 'approval.recorded', approval);
   return approval;
 }
@@ -121,10 +135,14 @@ function ingest(body) {
     event.deployment = field(body, 'deployment');
     event.tier = field(body, 'tier');
   }
+  if (body.actionDigest != null) event.actionDigest = actionDigest(body);
   const payload = JSON.stringify(event);
   const existing = sql('SELECT * FROM events WHERE id = ?').get(event.id);
   if (existing) {
-    if (existing.payload !== payload) fail(409, 'This event ID is already in use.');
+    if (existing.payload !== payload) {
+      record('ingest', 'event.conflict', { id: event.id });
+      return { status: 409, data: 'This event ID is already in use.' };
+    }
     return { status: 200, data: existing };
   }
 
@@ -132,16 +150,18 @@ function ingest(body) {
   const approval = control?.require_approval && sql('SELECT * FROM approvals WHERE event_id = ?').get(event.id);
   const approvalValid = approval && approval.reference === event.approvalRef &&
     approval.workflow === event.workflow && approval.action === event.action &&
+    (approval.action_digest ?? undefined) === event.actionDigest &&
     approval.approved_at <= event.occurredAt;
-  const executionIssue = safety.checkExecution(event, control, requireGate);
-  const reason = executionIssue ?? (event.outcome === 'failed' ? 'Action reported failure'
+  const execution = safety.checkExecution(event, requireGate);
+  const reason = execution?.issue ?? (event.outcome === 'failed' ? 'Action reported failure'
+    : execution?.claim ? 'Configured checks passed'
     : !control ? 'No control configured'
     : control.require_approval && !approvalValid ? 'Missing or invalid prior approval'
     : 'Configured checks passed');
   const result = reason === 'Configured checks passed' ? 'passed'
     : reason === 'No control configured' ? 'unassessed' : 'failed';
   const row = sql('INSERT INTO events VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
-    .get(event.id, event.workflow, event.action, now(), payload, control?.version ?? null, result, reason);
+    .get(event.id, event.workflow, event.action, now(), payload, execution?.claim?.control_version ?? control?.version ?? null, result, reason);
   if (result === 'failed') sql("INSERT INTO findings (event_id, status) VALUES (?, 'open')").run(event.id);
   record('ingest', 'event.assessed', row);
   return { status: 201, data: row };
@@ -256,6 +276,7 @@ const server = createServer(async (request, response) => {
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
       '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
+      '/api/claims': ['ingest', safety.claim],
       '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],
       '/api/incidents/resolve': ['verifier', body => ({ data: safety.incidentResponse(body, 'verifier') })],
       '/api/events': ['ingest', ingest],
@@ -291,7 +312,7 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
     safety.policy(deployment);
     safety.validation({ deployment: deployment.deployment, version: 1, check: 'capability',
       verdict: 'pass', evidence: 'Demo: support automation capability review' });
-    safety.gate({ ...deployment, id: 'sample-refund-gate', action: 'issue_refund' });
+    safety.gate({ ...deployment, id: 'sample-refund-gate', action: 'issue_refund', actionDigest: hash('demo refund') });
   });
 }
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');

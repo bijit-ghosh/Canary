@@ -18,7 +18,7 @@ An independent verifier submits a verdict and evidence reference for each check.
 
 Canary denies an action when the deployment policy is missing, the request conflicts with the deployment scope or tier, an incident or pause is active, required validation is missing or stale, the action control is missing, or a required approval is invalid. An allow expires at the earlier of 60 seconds and the earliest required validation expiry.
 
-Make the request immediately before the side effect. Execute only once for an explicit, unexpired allow. Treat unavailable Canary, unexpected responses, and rejected requests as blocked. Apply containment at the workflow or tool boundary when you need to stop in-flight work. Canary also checks reported execution against the gate and current policy, so late reports may surface a finding after a policy change.
+Request a single-use claim immediately before the side effect. Canary rechecks all admission criteria, requires the same action digest and gate policy and control versions, and records at most one claim per event. Execute only once after an explicit, unexpired claim. Treat unavailable Canary, unexpected responses, and rejected requests as blocked. Apply containment at the workflow or tool boundary to stop in-flight work. Outcomes are assessed against the claim in force when the action started. A later policy change does not turn a compliant historical action into a finding.
 
 ## Incident and finding lifecycle
 

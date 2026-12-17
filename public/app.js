@@ -137,8 +137,9 @@ function renderSafety() {
       validation.deployment, validation.version, validation.check_name, validation.verdict,
       validation.evidence, new Date(validation.at).toLocaleString(),
     ]), 'No validations recorded.');
-  table('gates', ['Event', 'Deployment', 'Decision', 'Reason', 'Recorded'], report.gates.map(gate => [
+  table('gates', ['Event', 'Deployment', 'Decision', 'Reason', 'Recorded', 'Claimed'], report.gates.map(gate => [
     gate.event_id, gate.deployment, gate.decision, gate.reason, new Date(gate.at).toLocaleString(),
+    gate.claimed_at ? new Date(gate.claimed_at).toLocaleString() : null,
   ]), 'No gate decisions.');
   byId('incidents').replaceChildren(...(report.incidents.length
     ? report.incidents.map(incidentCard) : [element('p', 'No safety incidents.', 'muted')]));

@@ -2,8 +2,9 @@ const tiers = ['sandbox', 'limited', 'production'];
 const checks = ['capability', 'safety', 'operational'];
 const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
+const claimWindow = 5_000;
 
-export function safetyEngine({ db, sql, field, fail, now, record }) {
+export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -24,6 +25,11 @@ export function safetyEngine({ db, sql, field, fail, now, record }) {
       event_id TEXT PRIMARY KEY, deployment TEXT NOT NULL, version INTEGER,
       request TEXT NOT NULL, control_version INTEGER, decision TEXT NOT NULL,
       reason TEXT NOT NULL, at TEXT NOT NULL, expires_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS execution_claims (
+      event_id TEXT PRIMARY KEY REFERENCES gates(event_id), action_digest TEXT NOT NULL,
+      policy_version INTEGER NOT NULL, control_version INTEGER NOT NULL,
+      claimed_at TEXT NOT NULL, expires_at TEXT NOT NULL
     );
   `);
 
@@ -98,20 +104,10 @@ export function safetyEngine({ db, sql, field, fail, now, record }) {
     return { expires };
   }
 
-  function gate(body) {
-    const deployment = field(body, 'deployment');
-    const eventId = field(body, 'id');
-    const action = field(body, 'action');
-    const request = JSON.stringify({ action, ...Object.fromEntries(scopes.map(key => [key, field(body, key)])),
-      tier: field(body, 'tier'), approvalRef: body.approvalRef == null ? null : field(body, 'approvalRef') });
-    const existing = sql('SELECT * FROM gates WHERE event_id = ?').get(eventId);
-    if (existing || sql('SELECT 1 FROM events WHERE id = ?').get(eventId)) {
-      fail(409, 'Event ID already used. Query gate status to reconcile a delivery timeout.');
-    }
+  function evaluate(deployment, eventId, input) {
     const current = lookup(deployment);
-    const control = sql('SELECT * FROM controls WHERE action = ?').get(action);
+    const control = sql('SELECT * FROM controls WHERE action = ?').get(input.action);
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
-    const input = JSON.parse(request);
     const scope = current && JSON.parse(current.scope);
     const validation = current && readiness(current);
     const reason = !current ? 'Missing deployment policy'
@@ -121,12 +117,28 @@ export function safetyEngine({ db, sql, field, fail, now, record }) {
       : current.paused ? 'Deployment paused'
       : validation.issue ?? (!control ? 'Missing action control'
         : control.require_approval && (!approval || approval.reference !== input.approvalRef ||
-          approval.workflow !== input.workflow || approval.action !== action) ? 'Missing or invalid prior approval'
+          approval.workflow !== input.workflow || approval.action !== input.action ||
+          approval.action_digest !== input.actionDigest) ? 'Missing or invalid prior approval'
         : null);
+    return { current, control, validation, reason };
+  }
+
+  function gate(body) {
+    const deployment = field(body, 'deployment');
+    const eventId = field(body, 'id');
+    const input = { action: field(body, 'action'),
+      ...Object.fromEntries(scopes.map(key => [key, field(body, key)])),
+      tier: field(body, 'tier'), approvalRef: body.approvalRef == null ? null : field(body, 'approvalRef'),
+      actionDigest: actionDigest(body) };
+    if (sql('SELECT 1 FROM gates WHERE event_id = ?').get(eventId) ||
+        sql('SELECT 1 FROM events WHERE id = ?').get(eventId)) {
+      fail(409, 'Event ID already used. Query gate status to reconcile a delivery timeout.');
+    }
+    const { current, control, validation, reason } = evaluate(deployment, eventId, input);
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
     const result = sql('INSERT INTO gates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
-      .get(eventId, deployment, current?.version ?? null, request, control?.version ?? null,
+      .get(eventId, deployment, current?.version ?? null, JSON.stringify(input), control?.version ?? null,
         reason ? 'deny' : 'allow', reason ?? 'Policy and controls passed', at, expiresAt);
     record('ingest', 'gate.decision', result);
     return result;
@@ -135,26 +147,63 @@ export function safetyEngine({ db, sql, field, fail, now, record }) {
   function gateStatus(id) {
     const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(id);
     if (!gate) fail(404, 'Gate decision not found.');
-    return gate;
+    const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(id);
+    return claim ? { ...gate, claim } : gate;
   }
 
-  function checkExecution(event, control, requireGate) {
-    const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(event.id);
-    const deployment = event.deployment ?? gate?.deployment;
-    if (!deployment) return requireGate ? 'Missing required execution gate' : null;
-    const current = lookup(deployment);
-    const request = gate && JSON.parse(gate.request);
-    const matches = request && ['action', ...scopes, 'approvalRef', 'tier'].every(key => request[key] === event[key]);
-    if (!current || !gate || gate.deployment !== deployment || gate.decision !== 'allow' ||
-        gate.version !== current.version || gate.control_version !== control?.version || !matches ||
-        event.occurredAt < gate.at || event.occurredAt >= gate.expires_at ||
-        Date.parse(event.occurredAt) > Date.now() + 5_000 || current.paused || active(deployment) ||
-        readiness(current).issue) {
-      if (current) openIncident(deployment, 'Execution outside the active gate: ' + event.id, 'ingest');
-      return 'Execution outside the active gate';
+  function claim(body) {
+    const id = field(body, 'id');
+    const digest = actionDigest(body);
+    const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(id);
+    const input = gate && JSON.parse(gate.request);
+    const existing = sql('SELECT 1 FROM execution_claims WHERE event_id = ?').get(id);
+    const observed = sql('SELECT 1 FROM events WHERE id = ?').get(id);
+    const eligibility = gate?.decision === 'allow' && !existing && !observed && input.actionDigest === digest
+      ? evaluate(gate.deployment, id, input) : null;
+    const claimedAt = now();
+    const reason = existing ? 'Execution authorization already claimed'
+      : observed ? 'Execution already reported'
+      : gate?.decision !== 'allow' ? 'No allowed gate for this action'
+      : input.actionDigest !== digest ? 'Action digest does not match the gate'
+      : claimedAt >= gate.expires_at ? 'Gate has expired'
+      : eligibility.reason ?? (eligibility.current.version !== gate.version ||
+        eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed' : null);
+    if (reason) {
+      record('ingest', 'execution.claim_denied', { id, deployment: gate?.deployment ?? null, reason });
+      return { status: 409, data: { decision: 'deny', reason } };
     }
-    if (event.outcome === 'failed') openIncident(deployment, 'Action reported failure: ' + event.id, 'ingest');
-    return null;
+    const expiresAt = new Date(Math.min(Date.parse(claimedAt) + claimWindow,
+      Date.parse(gate.expires_at), eligibility.validation.expires)).toISOString();
+    if (expiresAt <= claimedAt) {
+      const reason = 'Required validation expired before the claim';
+      record('ingest', 'execution.claim_denied', { id, deployment: gate.deployment, reason });
+      return { status: 409, data: { decision: 'deny', reason } };
+    }
+    const result = sql('INSERT INTO execution_claims VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
+      .get(id, digest, gate.version, gate.control_version, claimedAt, expiresAt);
+    record('ingest', 'execution.claimed', { ...result, deployment: gate.deployment });
+    return { status: 201, data: { ...result, decision: 'allow' } };
+  }
+
+  function checkExecution(event, requireGate) {
+    const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(event.id);
+    const deployment = gate?.deployment ?? event.deployment;
+    if (!deployment && !requireGate) return null;
+    const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(event.id);
+    const request = gate && JSON.parse(gate.request);
+    const matches = request && ['action', ...scopes, 'approvalRef', 'tier', 'actionDigest']
+      .every(key => request[key] === event[key]);
+    const issue = !deployment ? 'Missing required execution gate'
+      : !claim ? 'Missing required execution claim'
+      : gate.deployment !== event.deployment || !matches ? 'Execution does not match the claimed action'
+      : event.occurredAt < claim.claimed_at || event.occurredAt >= claim.expires_at ||
+        Date.parse(event.occurredAt) > Date.now() + 5_000 ? 'Execution outside the claim window' : null;
+    if (issue || event.outcome === 'failed') {
+      if (deployment && lookup(deployment)) {
+        openIncident(deployment, (issue ?? 'Action reported failure') + ': ' + event.id, 'ingest');
+      }
+    }
+    return { claim, issue };
   }
 
   function incidentResponse(body, role) {
@@ -187,9 +236,10 @@ export function safetyEngine({ db, sql, field, fail, now, record }) {
       })),
       validations: sql('SELECT * FROM validations ORDER BY id DESC LIMIT 100').all(),
       incidents: sql('SELECT * FROM safety_incidents ORDER BY id DESC').all(),
-      gates: sql('SELECT * FROM gates ORDER BY rowid DESC LIMIT 100').all(),
+      gates: sql(`SELECT gates.*, execution_claims.claimed_at FROM gates
+        LEFT JOIN execution_claims USING (event_id) ORDER BY gates.rowid DESC LIMIT 100`).all(),
     };
   }
 
-  return { policy, validation, gate, gateStatus, checkExecution, incidentResponse, dashboard };
+  return { policy, validation, gate, gateStatus, claim, checkExecution, incidentResponse, dashboard };
 }
