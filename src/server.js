@@ -1,27 +1,21 @@
 import { createServer } from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
+import { createIdentity } from './identity.js';
+import { assuranceMetrics, metricsWindows } from './metrics.js';
 import { pilotInstaller } from './pilot.js';
+import { riskRegister } from './risk.js';
 import { complianceRegister } from './compliance.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
-const roles = ['ingest', 'operator', 'verifier'];
-const credentials = roles.map(role => [
-  role, process.env['CANARY_' + role.toUpperCase() + '_KEY'] ?? (demo ? 'demo-' + role : ''),
-]);
-if (process.env.CANARY_AUDITOR_KEY) {
-  credentials.push(['auditor', process.env.CANARY_AUDITOR_KEY]);
-}
-if (credentials.some(([, key]) => key.length < (demo ? 1 : 24)) ||
-    new Set(credentials.map(([, key]) => key)).size !== credentials.length) {
-  throw new Error('Set distinct CANARY role keys, each at least 24 characters.');
-}
+const identity = createIdentity(process.env, demo);
+const requestIdentity = new AsyncLocalStorage();
 const hash = value => createHash('sha256').update(value).digest('hex');
-const tokenDigest = value => Buffer.from(hash(value), 'hex');
 
 const db = new DatabaseSync(process.env.CANARY_DB ?? (demo ? ':memory:' : 'canary.sqlite'));
 db.exec(`
@@ -55,8 +49,10 @@ const fail = (status, message) => { throw Object.assign(new Error(message), { st
 
 function record(actor, kind, data) {
   const prior = sql('SELECT seq, hash FROM journal ORDER BY seq DESC LIMIT 1').get();
+  const principal = requestIdentity.getStore();
+  const attributedActor = principal?.id && principal.role === actor ? actor + ':' + principal.id : actor;
   const entry = {
-    seq: (prior?.seq ?? 0) + 1, at: now(), actor, kind,
+    seq: (prior?.seq ?? 0) + 1, at: now(), actor: attributedActor, kind,
     data: JSON.stringify(data), previous_hash: prior?.hash ?? genesisHash,
   };
   sql('INSERT INTO journal VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -98,6 +94,7 @@ transaction(() => {
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest });
 const compliance = complianceRegister({ db, sql, field, fail, now, record });
+const risk = riskRegister({ db, sql, field, fail, now, record, compliance });
 const requireGate = !demo;
 
 function configure(body) {
@@ -250,7 +247,8 @@ const server = createServer(async (request, response) => {
     response.end(JSON.stringify(data));
   };
   try {
-    const path = new URL(request.url, 'http://localhost').pathname;
+    const url = new URL(request.url, 'http://localhost');
+    const path = url.pathname;
     if (request.method === 'GET' && path === '/healthz') {
       sql('SELECT 1 FROM journal LIMIT 1').get();
       return send(200, { status: 'ok' });
@@ -261,10 +259,10 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       return response.end(readFileSync(new URL('../public/' + file, import.meta.url)));
     }
-    const key = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1] ?? '';
-    const digest = tokenDigest(key);
-    const role = credentials.find(([, secret]) => timingSafeEqual(digest, tokenDigest(secret)))?.[0];
-    if (!role) fail(401, 'A valid Canary access key is required.');
+    const principal = identity.authenticate(request.headers.authorization);
+    if (!principal) fail(401, 'A valid Canary access key is required.');
+    if (!identity.permits(principal, request.method, path)) fail(403, 'This credential is not scoped for the route.');
+    const { role } = principal;
     if (request.method === 'GET' && path.startsWith('/api/gates/')) {
       if (role !== 'ingest') fail(403, 'An ingestion key is required.');
       let id;
@@ -292,12 +290,27 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, { requirements: compliance.dashboard() });
     }
+    if (request.method === 'GET' && path === '/api/risks') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, { risks: risk.dashboard() });
+    }
+    if (request.method === 'GET' && path === '/api/metrics') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      const windows = url.searchParams.getAll('days');
+      const days = windows.length ? Number(windows[0]) : 7;
+      if (windows.length > 1 || !metricsWindows.includes(days) ||
+          (windows.length && String(days) !== windows[0])) fail(400, 'Choose 1, 7, or 30 reporting days.');
+      return send(200, assuranceMetrics({ sql, compliance: compliance.dashboard(), days }));
+    }
     if (request.method === 'GET' && path === '/api/dashboard') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      const requirements = compliance.dashboard();
       return send(200, {
         role,
         ...safety.dashboard(),
-        compliance: compliance.dashboard(),
+        compliance: requirements,
+        risks: risk.dashboard(),
+        assurance_metrics: assuranceMetrics({ sql, compliance: requirements }),
         ...(role === 'operator' ? { pilot_profiles: pilot.catalog() } : {}),
         controls: sql('SELECT * FROM controls ORDER BY action').all(),
         events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
@@ -306,6 +319,10 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/risks': ['operator', body => ({ data: risk.create(body) })],
+      '/api/risks/treat': ['operator', body => ({ data: risk.treat(body) })],
+      '/api/risks/review': ['verifier', body => ({ data: risk.review(body) })],
+      '/api/policies/simulate': ['operator', body => ({ data: safety.simulate(body) })],
       '/api/compliance/requirements': ['operator', body => ({ data: compliance.requirement(body) })],
       '/api/compliance/assessments': ['verifier', body => ({ data: compliance.assess(body) })],
       '/api/pilots/install': ['operator', body => ({ data: pilot.install(body) })],
@@ -326,7 +343,8 @@ const server = createServer(async (request, response) => {
     const [required, operation] = routes[path];
     if (role !== required) fail(403, 'This action requires the ' + required + ' key.');
     const body = await jsonBody(request);
-    const result = transaction(() => operation(body));
+    if (principal.expiresAt <= Date.now()) fail(401, 'A valid Canary access key is required.');
+    const result = requestIdentity.run(principal, () => transaction(() => operation(body)));
     send(result.status ?? 200, result.data);
   } catch (error) {
     if (!error.status) console.error(error);

@@ -58,6 +58,16 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     record(actor, 'incident.signal', signal);
   }
 
+  function checkTierChange(previous, tier, deployment, time = Date.now()) {
+    if ((previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier) + 1) ||
+        (!previous && tier !== tiers[0])) fail(409, 'Start in sandbox and advance one tier at a time.');
+    if (previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier)) {
+      if (active(deployment) || previous.paused) fail(409, 'Resolve the incident and resume before scaling.');
+      const invalid = readiness(previous, '', time).issue;
+      if (invalid) fail(409, invalid);
+    }
+  }
+
   function policy(body) {
     const deployment = field(body, 'deployment');
     const tier = field(body, 'tier');
@@ -68,13 +78,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     }
     const previous = lookup(deployment);
     if (previous && previous.scope !== scope) fail(409, 'Use a new deployment ID when changing the deployment scope.');
-    if ((previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier) + 1) ||
-        (!previous && tier !== tiers[0])) fail(409, 'Start in sandbox and advance one tier at a time.');
-    if (previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier)) {
-      if (active(deployment) || previous.paused) fail(409, 'Resolve the incident and resume before scaling.');
-      const invalid = readiness(previous).issue;
-      if (invalid) fail(409, invalid);
-    }
+    checkTierChange(previous, tier, deployment);
     const updated = sql(`
       INSERT INTO scaling_policies VALUES (?, ?, 1, ?, ?, ?)
       ON CONFLICT(deployment) DO UPDATE SET version = version + 1, tier = excluded.tier,
@@ -120,12 +124,14 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
       ? 'Fresh passing validation required: ' + blockers.map(result => result.check).join(', ') : null };
   }
 
-  function evaluate(deployment, eventId, input) {
-    const current = lookup(deployment);
-    const control = sql('SELECT * FROM controls WHERE action = ?').get(input.action);
+  const findControl = action => sql('SELECT * FROM controls WHERE action = ?').get(action);
+
+  function evaluate(deployment, eventId, input, {
+    current = lookup(deployment), control = findControl(input.action), time = Date.now(),
+  } = {}) {
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
     const scope = current && JSON.parse(current.scope);
-    const validation = current && readiness(current);
+    const validation = current && readiness(current, '', time);
     const reason = !current ? 'Missing deployment policy'
       : scopes.some(key => scope[key] !== input[key]) ? 'Deployment scope mismatch'
       : input.tier !== current.tier ? 'Requested tier is outside the active policy'
@@ -139,7 +145,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     return { current, control, validation, reason };
   }
 
-  function gate(body) {
+  function proposedAction(body) {
     const deployment = field(body, 'deployment');
     const eventId = field(body, 'id');
     const input = { action: field(body, 'action'),
@@ -150,6 +156,57 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
         sql('SELECT 1 FROM events WHERE id = ?').get(eventId)) {
       fail(409, 'Event ID already used. Query gate status to reconcile a delivery timeout.');
     }
+    return { deployment, eventId, input };
+  }
+
+  function simulate(body) {
+    const { deployment, eventId, input } = proposedAction(body);
+    const candidate = body.candidate;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate) ||
+        Object.keys(candidate).length === 0 ||
+        Object.keys(candidate).some(key => !['tier', 'paused', 'requireApproval'].includes(key)) ||
+        (Object.hasOwn(candidate, 'tier') && !tiers.includes(candidate.tier)) ||
+        (Object.hasOwn(candidate, 'paused') && typeof candidate.paused !== 'boolean') ||
+        (Object.hasOwn(candidate, 'requireApproval') && typeof candidate.requireApproval !== 'boolean')) {
+      fail(400, 'Provide candidate tier, paused state, or requireApproval as a valid change.');
+    }
+
+    const time = Date.now();
+    const livePolicy = lookup(deployment) ?? null;
+    const liveControl = findControl(input.action) ?? null;
+    const publishesPolicy = Object.hasOwn(candidate, 'tier') || Object.hasOwn(candidate, 'paused');
+    const publishesControl = Object.hasOwn(candidate, 'requireApproval');
+    if (publishesPolicy && !livePolicy) fail(404, 'Register the deployment before simulating a policy update.');
+
+    const tier = candidate.tier ?? livePolicy?.tier;
+    if (publishesPolicy) checkTierChange(livePolicy, tier, deployment, time);
+
+    // Publishing a policy creates a new version with no prior validation evidence.
+    const draftPolicy = publishesPolicy ? {
+      ...livePolicy, tier, paused: Number(candidate.paused ?? Boolean(livePolicy.paused)),
+      version: livePolicy.version + 1,
+    } : livePolicy;
+    const draftControl = publishesControl ? {
+      action: input.action, require_approval: Number(candidate.requireApproval),
+      version: (liveControl?.version ?? 0) + 1,
+    } : liveControl;
+    const summarize = ({ current, control, reason, validation }) => ({
+      eligibility: reason ? 'blocked' : 'eligible',
+      reason: reason ?? 'Policy and controls passed',
+      policy_version: current?.version ?? null,
+      control_version: control?.version ?? null,
+      validation_checks: validation?.checks ?? [],
+    });
+    return {
+      simulated: true,
+      evaluated_at: new Date(time).toISOString(),
+      live: summarize(evaluate(deployment, eventId, input, { current: livePolicy, control: liveControl, time })),
+      candidate: summarize(evaluate(deployment, eventId, input, { current: draftPolicy, control: draftControl, time })),
+    };
+  }
+
+  function gate(body) {
+    const { deployment, eventId, input } = proposedAction(body);
     const { current, control, validation, reason } = evaluate(deployment, eventId, input);
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
@@ -303,6 +360,6 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest }
     };
   }
 
-  return { policy, validation, gate, gateStatus, claim, checkExecution, incidentResponse,
+  return { policy, validation, simulate, gate, gateStatus, claim, checkExecution, incidentResponse,
     incidentTriage, incidentEvidence, dashboard };
 }

@@ -1,6 +1,6 @@
 {
   "name": "canary-assurance",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,8 @@
     "test": "node --test",
     "demo": "node src/server.js --demo",
     "quickstart": "node examples/quickstart.js",
-    "verify:evidence": "node scripts/verify-evidence.js"
+    "verify:evidence": "node scripts/verify-evidence.js",
+    "recovery": "node scripts/database-recovery.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
@@ -22,7 +23,8 @@
     "examples/",
     "releases/",
     "ROADMAP.md",
-    "scripts/"
+    "scripts/",
+    "!releases/**/assets/**"
   ],
   "exports": {
     "./client": "./src/client.js",

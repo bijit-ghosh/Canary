@@ -2,7 +2,7 @@
 
 ## Access and evidence
 
-Canary is a single-workspace service. Operator, verifier, and ingestion keys are separate bearer credentials with route-level permissions. Deployments can set a separate auditor key for journal export only. Protect it as access to the full audit journal. Journal entries identify roles. Keep the verifier credential with independent reviewers and evaluation jobs, and keep the ingestion credential in trusted integration code.
+Canary is a single-workspace service. Operator, verifier, and ingestion keys are separate bearer credentials with route-level permissions. Deployments can assign [named route-scoped credentials](docs/identity.md) with expiry and journal attribution. Deployments can set a separate auditor key for journal export only. Protect it as access to the full audit journal. Journal entries identify roles. Keep the verifier credential with independent reviewers and evaluation jobs, and keep the ingestion credential in trusted integration code.
 
 Use HTTPS for live access, a private network or trusted ingress, and a durable restricted database volume. Keep secrets, prompt contents, and personal data out of event fields and evidence notes where possible. Link sensitive evaluation materials from an access-controlled evidence store. Restrict and protect journal exports and backups.
 

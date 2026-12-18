@@ -245,12 +245,13 @@ function renderSafety() {
 
 function complianceCard(requirement) {
   const article = element('article', null, 'finding');
+  article.id = 'requirement-' + requirement.id;
   const heading = element('div', null, 'finding-heading');
   const labels = { pass: 'Passing assessment', fail: 'Failed assessment', insufficient: 'Evidence insufficient',
     stale: 'Review required', unassessed: 'Unassessed' };
   heading.append(element('h3', requirement.title),
     element('span', labels[requirement.status], 'badge ' + (requirement.status === 'pass' ? 'verified' : '')));
-  article.append(heading, element('p', requirement.framework + ' · ' + requirement.reference + ' · ' +
+  article.append(heading, element('p', 'Requirement #' + requirement.id + ' · ' + requirement.framework + ' · ' + requirement.reference + ' · ' +
     requirement.owner, 'muted'));
   article.append(element('p', requirement.deployment + ' · ' + requirement.action +
     ' · Mapping v' + requirement.version + ' · Policy v' + requirement.policy_version +
@@ -299,9 +300,100 @@ function complianceCard(requirement) {
   return article;
 }
 
+function riskAction(risk, canTreat) {
+  const details = element('details', null, 'incident-tools');
+  details.append(element('summary', canTreat ? 'Submit treatment for review' : 'Review treatment'));
+  const form = element('form');
+  const field = canTreat ? 'strategy' : 'verdict';
+  const label = element('label', canTreat ? 'Treatment strategy' : 'Decision');
+  const select = element('select');
+  select.name = field;
+  const choices = canTreat ? [['mitigate', 'Mitigate'], ['avoid', 'Avoid'], ['transfer', 'Transfer'], ['accept', 'Accept']]
+    : risk.status === 'resolved' ? [['reopen', 'Reopen']]
+    : [['approve', 'Verify and resolve'], ['reopen', 'Return for treatment']];
+  for (const [value, text] of choices) {
+    const option = element('option', text);
+    option.value = value;
+    select.append(option);
+  }
+  label.append(select);
+  form.append(label);
+  input(form, 'note', canTreat ? 'Treatment evidence or rationale' : 'Independent review rationale', true);
+  form.append(element('button', canTreat ? 'Submit treatment' : 'Record review'));
+  form.addEventListener('submit', action(async () => {
+    const fields = Object.fromEntries(new FormData(form));
+    await api(canTreat ? 'risks/treat' : 'risks/review', { ...fields, id: risk.id, version: risk.version });
+    await load();
+    show(canTreat ? 'Risk treatment submitted.' : 'Risk review recorded.');
+  }));
+  details.append(form);
+  return details;
+}
+
+function riskCard(risk) {
+  const article = element('article', null, 'finding');
+  const heading = element('div', null, 'finding-heading');
+  const status = { open: 'Open', in_review: 'In review', resolved: 'Resolved' };
+  heading.append(element('h3', risk.title), element('span', status[risk.status], 'badge'),
+    element('span', risk.severity, 'badge'));
+  article.append(heading,
+    element('p', '#' + risk.id + ' · ' + risk.deployment + ' · ' + risk.owner, 'muted'),
+    element('p', (risk.overdue ? 'Overdue · ' : 'Due ') + risk.due_at + ' UTC', risk.overdue ? 'error' : 'muted'),
+    element('p', risk.description));
+  if (risk.follow_up_required) article.append(element('p', 'Linked control evidence changed. Review required.', 'error'));
+  if (risk.incident_id) {
+    const link = element('a', 'Incident #' + risk.incident_id + ' · ' + risk.incident_status);
+    link.href = '#incident-' + risk.incident_id;
+    article.append(element('p'));
+    article.lastChild.append(link);
+  }
+  if (risk.requirement_id) {
+    const link = element('a', 'Requirement #' + risk.requirement_id + ' · ' + risk.requirement_status);
+    link.href = '#requirement-' + risk.requirement_id;
+    article.append(element('p'));
+    article.lastChild.append(link);
+  }
+  if (risk.treatment_note) article.append(element('p', 'Treatment (' + risk.strategy + ') · ' + risk.treatment_note));
+  if (risk.review_note) article.append(element('p', 'Independent review · ' + risk.review_note));
+  const canTreat = report.role === 'operator' && risk.status === 'open';
+  const canReview = report.role === 'verifier' && ['in_review', 'resolved'].includes(risk.status);
+  if (canTreat || canReview) article.append(riskAction(risk, canTreat));
+  return article;
+}
+
+function renderRisks(risks) {
+  byId('risk-register').hidden = !risks;
+  if (!risks) return;
+  byId('risk-editor').hidden = report.role !== 'operator';
+  byId('risks').replaceChildren(...(risks.length
+    ? risks.map(riskCard) : [element('p', 'No risks recorded.', 'muted')]));
+}
+
+function renderAssurance(metrics) {
+  byId('assurance-overview').hidden = !metrics;
+  if (!metrics) return;
+  byId('assurance-window').elements.days.value = String(metrics.days);
+  byId('assurance-caption').textContent =
+    'Gate and outcome activity from ' + new Date(metrics.since).toLocaleString() + ' to ' +
+    new Date(metrics.as_of).toLocaleString() + '. Findings, incidents, and compliance show current totals.';
+  table('assurance-results',
+    ['Deployment', 'Gate decisions', 'Claims with reported outcomes', 'Reported outcomes', 'Findings', 'Active incidents', 'Passing reviews'],
+    metrics.deployments.map(entry => [
+      entry.deployment ?? 'Unregistered or unscoped',
+      entry.gates.requests + ' total · ' + entry.gates.allowed + ' allowed · ' + entry.gates.denied + ' denied',
+      entry.gates.claimed ? entry.gates.reported + ' / ' + entry.gates.claimed : '—',
+      entry.outcomes.passed + ' passed · ' + entry.outcomes.failed + ' failed · ' + entry.outcomes.unassessed + ' unassessed',
+      entry.findings.open + ' open · ' + entry.findings.pending + ' pending · ' + entry.findings.verified + ' verified',
+      entry.incidents.open + ' open · ' + entry.incidents.contained + ' contained',
+      entry.compliance.requirements ? entry.compliance.pass + ' / ' + entry.compliance.requirements : '—',
+    ]), 'No deployment assurance activity yet.');
+}
+
 async function load() {
   report = await api('dashboard');
   renderSafety();
+  renderAssurance(report.assurance_metrics);
+  renderRisks(report.risks);
   const setup = byId('pilot-setup');
   const profileSelect = byId('pilot-install').elements.profile;
   const selected = profileSelect.value;
@@ -402,4 +494,19 @@ byId('pilot-install').addEventListener('submit', action(async event => {
     element('p', result.replay ? 'Existing installation found.' : 'Pilot installed in paused sandbox.'),
     actions,
   );
+}));
+
+byId('assurance-window').addEventListener('submit', action(async event => {
+  const days = new FormData(event.currentTarget).get('days');
+  renderAssurance(await api('metrics?days=' + encodeURIComponent(days)));
+}));
+
+byId('risk-create').addEventListener('submit', action(async event => {
+  const form = event.currentTarget;
+  const fields = Object.fromEntries(new FormData(form));
+  await api('risks', { ...fields, incidentId: fields.incidentId ? Number(fields.incidentId) : null,
+    requirementId: fields.requirementId ? Number(fields.requirementId) : null });
+  form.reset();
+  await load();
+  show('Risk recorded.');
 }));

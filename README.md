@@ -4,7 +4,7 @@
 
 Canary helps enterprises control what autonomous systems can do, remediate risks when a control fails, and verify fixes with independent evidence. It works through a trusted integration across models, infrastructure, and harnesses.
 
-[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v0.2.0/README.md) · [Roadmap](ROADMAP.md)
+[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v1.0.0/README.md) · [Roadmap](ROADMAP.md)
 
 ## What Canary does today
 
@@ -13,9 +13,11 @@ Canary helps enterprises control what autonomous systems can do, remediate risks
 | Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
 | Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
+| Risk treatment | Own, prioritize, and treat deployment risks. Independent review checks linked incidents and compliance evidence. |
 | Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
 | Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
 | Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
+| Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
 | Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
 
 ## Run it locally
@@ -42,7 +44,7 @@ The adapter sends a digest of the exact action request, enforces the claim at th
 
 ## Adopt it in stages
 
-The [0.2.0 regulated-sector pilot](releases/v0.2.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
+The [1.0.0 release](releases/v1.0.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
 
 1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
 2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.

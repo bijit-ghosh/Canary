@@ -24,9 +24,11 @@ flowchart LR
     API --> S[Scaling policy and safety engine]
     API --> A[Action assessment and findings]
     API --> C[Compliance register and independent review]
+    API --> R[Risk register and treatment review]
     S --> DB[(SQLite state and evidence journal)]
     A --> DB
     C --> DB
+    R --> DB
     API -->|Status and evidence export| D[Assurance dashboard]
 ```
 
@@ -79,6 +81,12 @@ The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox pol
 ## Compliance evidence read model
 
 The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
+
+## Assurance operations and recovery
+
+[Named credentials](identity.md) add route allowlists and principal attribution within each existing role. [Policy simulation](policy-simulation.md) compares live and candidate decisions through the same evaluation engine while keeping admission state read-only. [Risk treatment](risk.md) connects an owned deployment risk to independent review and can reference an incident and a compliance requirement. [Assurance metrics](metrics.md) aggregate decisions, claims, reported outcomes, and current oversight state using explicit reporting windows.
+
+The [recovery command](recovery.md) copies a consistent SQLite snapshot, checks its integrity, and verifies the journal against a separately controlled checkpoint. Exercise recovery under the same workflow hold and reconciliation procedures used for an outage.
 
 ## Evidence export and verification
 

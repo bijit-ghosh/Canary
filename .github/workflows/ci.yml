@@ -21,3 +21,5 @@ jobs:
       - run: npm run quickstart
       - run: npm pack --dry-run
       - run: docker build -t canary-assurance:ci .
+      - run: docker run --rm --network none --entrypoint node canary-assurance:ci examples/quickstart.js
+      - run: sh scripts/package-release.sh "$RUNNER_TEMP/canary-release"

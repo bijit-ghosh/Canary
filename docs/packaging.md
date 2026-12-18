@@ -27,6 +27,16 @@ Compose uses a read-only root filesystem, drops capabilities, and runs as the im
 
 For native installation, run `npm pack` from the checkout and move the tarball to the target host. Extract it, enter its `package/` directory, and run `npm start` using Node.js 24 or later with the same role keys and storage configuration. No npm dependency installation is needed. The package is marked private and can be distributed as an internal artifact. The container recipe builds from source.
 
+## Mount named credentials in Compose
+
+Create a [named credential configuration](identity.md), keep bearer secrets in your secret manager, and restrict access to the fingerprint file. Ensure the container's unprivileged user can read the mounted file. Set `CANARY_CREDENTIALS_HOST_FILE` to the file's host path, then start Compose with both manifests.
+
+```sh
+docker compose -f compose.yaml -f compose.identity.yaml up --build -d
+```
+
+Configured role keys remain available. To use named credentials exclusively, leave the legacy key fields empty and include active named credentials for ingestion, operator, and verifier. Restart the container after credential changes so it reloads the file.
+
 ## Compose the integration modules
 
 | Module | Connect an existing system | Interface and boundary |
@@ -41,7 +51,7 @@ Teams can begin by validating a single sandbox workflow, add enforcement at that
 
 ### Node client
 
-Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-0.2.0.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
+Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-1.0.0.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
 
 ```js
 import { createCanaryClient } from 'canary-assurance/client';
@@ -62,3 +72,8 @@ if (!(Date.parse(expiresAt) > Date.now())) throw new Error('Claim expired before
 Create separate clients for evaluation (`submitValidation`) and audit export (`exportEvidence`) with their own keys. The client stops on a denied, expired, or ambiguous admission response. The adapter owns actual dispatch, time checks, and outcome delivery.
 
 The current service is single-instance and single-workspace. Enterprise SSO, tenant isolation inside one process, highly available storage, and direct vendor connectors are architecture extensions. Teams can deploy separate instances and credentials for isolated environments today. See [architecture](architecture.md) and [operations](operations.md).
+
+
+## Reproduce a release
+
+From a clean checkout at the chosen commit, run `sh scripts/package-release.sh /path/to/new-output-directory`. The output directory must be new. It receives the Node package, Docker Compose source archive, a `RELEASE` manifest with the exact Git revision, and checksums. Run `sha256sum -c SHA256SUMS` in that directory before distributing the artifacts.

@@ -20,6 +20,15 @@
     <section id="dashboard" hidden aria-label="Assurance dashboard">
       <div class="toolbar"><p id="role"></p><button id="refresh">Refresh</button><button id="export">Export evidence</button></div>
       <div class="metrics" id="metrics"></div>
+      <section class="panel" id="assurance-overview" hidden>
+        <h2>Deployment assurance</h2>
+        <form id="assurance-window">
+          <label>Reporting window <select name="days"><option value="1">Last day</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label>
+          <button type="submit">Apply window</button>
+        </form>
+        <p class="muted" id="assurance-caption"></p>
+        <div id="assurance-results"></div>
+      </section>
       <section class="panel" id="pilot-setup" hidden>
         <h2>Start a sector pilot</h2>
         <form id="pilot-install">
@@ -73,6 +82,24 @@
           </form>
         </details>
         <div id="compliance"></div>
+      </section>
+      <section class="panel" id="risk-register" hidden>
+        <h2>Risk register</h2>
+        <details id="risk-editor" class="incident-tools" hidden>
+          <summary>Open a risk</summary>
+          <form id="risk-create">
+            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+            <label>Risk title <input name="title" maxlength="240" required></label>
+            <label>Owner <input name="owner" maxlength="120" required></label>
+            <label>Severity <select name="severity"><option value="high">High</option><option value="critical">Critical</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+            <label>Due date (UTC) <input name="dueAt" type="date" required></label>
+            <label>Incident ID <input name="incidentId" type="number" min="1"></label>
+            <label>Compliance requirement ID <input name="requirementId" type="number" min="1"></label>
+            <label>Risk description <textarea name="description" maxlength="2000" required></textarea></label>
+            <button type="submit">Record risk</button>
+          </form>
+        </details>
+        <div id="risks"></div>
       </section>
       <section class="panel"><h2>Incidents</h2><div id="incidents"></div></section>
       <section class="panel"><h2>Execution gates</h2><div id="gates"></div></section>

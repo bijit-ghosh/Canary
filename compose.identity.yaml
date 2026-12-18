@@ -1,0 +1,11 @@
+services:
+  canary:
+    environment:
+      CANARY_CREDENTIALS_FILE: /run/canary/credentials.json
+    volumes:
+      - type: bind
+        source: ${CANARY_CREDENTIALS_HOST_FILE:?Set the host path to the named credential configuration}
+        target: /run/canary/credentials.json
+        read_only: true
+        bind:
+          create_host_path: false
