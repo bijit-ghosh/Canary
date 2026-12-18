@@ -33,26 +33,26 @@
 <header>
   <h1>Canary project status</h1>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>54a627abcca69997e8ff23231f372e9f04863735</code></dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>aa872ba4b6b6930b86b8c82c45ed8cb37272684d</code></dd></div>
   </dl>
 </header>
 <section>
   <h2>What changed</h2>
   <ul>
-    <li>Added versioned per-run claim caps and remaining capacity in traces in <code>src/agents.js</code>.</li>
-    <li>Added exhausted-run signals in <code>src/monitoring.js</code>.</li>
-    <li>Added opt-in one-request gate and claim in <code>src/safety.js</code>, <code>src/server.js</code>, and <code>src/client.js</code>.</li>
-    <li>Exercised concurrent claims and role scope in <code>test/agents.test.js</code> and <code>test/atomic-admission.test.js</code>.</li>
+    <li>Added fixed-target credential brokering and atomic admission in <code>src/gateway.js</code>.</li>
+    <li>Added a persistent outcome outbox that retries reporting separately from dispatch in <code>src/gateway.js</code>.</li>
+    <li>Added the deployable gateway command in <code>scripts/tool-gateway.js</code> and <code>package.json</code>.</li>
+    <li>Tested denial, replay, exact-byte forwarding, and restart in <code>test/gateway.test.js</code>. Documented deployment in <code>docs/tool-gateway.md</code>.</li>
   </ul>
 </section>
 <section>
   <h2>Decisions</h2>
   <ul>
-    <li>Charge successful claims, including unused or expired claims, because authorization was issued.</li>
-    <li>Keep the two-request flow available while adapters opt into atomic admission.</li>
-    <li><strong>Open decision.</strong> Set enterprise-wide budgets for workflows that can open multiple runs. Recommend deriving them from independently verified impact limits and a trusted run identity.</li>
+    <li>Use one configured action and fixed HTTPS target so caller data cannot select a destination or tool credential.</li>
+    <li>Persist outcomes for delivery separately from tool execution to avoid automatic redispatch.</li>
+    <li><strong>Open decision.</strong> Choose the first enterprise tool for exclusive gateway enforcement. Recommend a sandbox action with an upstream idempotency key and independently queryable outcomes.</li>
   </ul>
 </section>
 <section>
@@ -63,30 +63,32 @@
     <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
   </div>
   <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> All 21 tests passed. Concurrent attempts shared one remaining claim, and atomic admission also honored an exhausted budget.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> Quickstart and relative documentation links passed.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Enterprise traffic performance and multi-run spending limits.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Hosted CI and legacy database upgrade were outside this local verification.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> All 23 tests and the quickstart passed locally. Both gateway tests also passed after the acknowledgment wording was updated.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> A local tool accepted one authorized exact-byte request. Unauthorized, unvalidated, and replayed requests never reached it.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> A queued outcome survived restart and was delivered while tool dispatch stayed at one.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Exclusive enterprise ingress, production HTTPS, MCP integration, high availability, and performance under enterprise traffic.</li>
   </ul>
 </section>
 <section>
   <h2>Risks and red flags</h2>
   <ul>
-    <li>A per-run cap leaves aggregate impact dependent on upstream run creation and identity controls.</li>
-    <li>Claim counts measure authorized attempts. Currency, data volume, and actual side effects require independent metering.</li>
+    <li>Exclusive enforcement depends on keeping downstream credentials and execution permissions outside the agent.</li>
+    <li>A crash between dispatch and outbox persistence leaves an uncertain outcome. Reconcile against the tool's system of record.</li>
+    <li>The reference deployment supports a single tool action and local persistent storage.</li>
   </ul>
 </section>
 <section>
   <h2>Next steps</h2>
   <ol>
-    <li>Define cross-run budgets by trusted principal and deployment.</li>
-    <li>Validate the atomic path in an enterprise adapter and measure latency.</li>
-    <li>Connect exhaustion signals to the institution’s incident workflow.</li>
+    <li>Exercise one enterprise sandbox where the gateway is the sole authorized tool caller.</li>
+    <li>Add asynchronous approval routing and original intent provenance at the gateway boundary.</li>
+    <li>Validate provider and standards integrations, enterprise identity, multi-tenant recovery, and external audit anchoring.</li>
   </ol>
 </section>
 <section>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
     <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
