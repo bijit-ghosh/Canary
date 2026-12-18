@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
 import { createIdentity } from './identity.js';
+import { monitoringSnapshot } from './monitoring.js';
 import { assuranceMetrics, metricsWindows } from './metrics.js';
 import { pilotInstaller } from './pilot.js';
 import { riskRegister } from './risk.js';
@@ -377,12 +378,19 @@ const server = createServer(async (request, response) => {
           (windows.length && String(days) !== windows[0])) fail(400, 'Choose 1, 7, or 30 reporting days.');
       return send(200, assuranceMetrics({ sql, compliance: compliance.dashboard(), days }));
     }
+    if (request.method === 'GET' && path === '/api/monitoring') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      const { policies, incidents } = safety.dashboard();
+      return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard() }));
+    }
     if (request.method === 'GET' && path === '/api/dashboard') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const requirements = compliance.dashboard();
+      const safetyStatus = safety.dashboard();
       return send(200, {
         role,
-        ...safety.dashboard(),
+        ...safetyStatus,
+        monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements }),
         compliance: requirements,
         risks: risk.dashboard(),
         assurance_metrics: assuranceMetrics({ sql, compliance: requirements }),

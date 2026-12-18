@@ -12,6 +12,7 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `GET /api/risks` | Operator or verifier | [Risk register and follow-up state](risk.md) |
 | `POST /api/risks`, `/api/risks/treat` | Operator | [Risk creation and treatment](risk.md) |
 | `POST /api/risks/review` | Verifier | [Independent risk review](risk.md) |
+| `GET /api/monitoring` | Operator or verifier | [Prioritized monitoring signals](monitoring.md) |
 | `GET /api/metrics?days=7` | Operator or verifier | [1-, 7-, or 30-day assurance metrics](metrics.md) |
 | `POST /api/policies` | Operator | `deployment`, `model`, `infrastructure`, `harness`, `workflow`, `tier`, integer `maxAgeMinutes`, boolean `paused` |
 | `POST /api/validations` | Verifier | `deployment`, integer policy `version`, `check` (`capability`, `safety`, `operational`), `verdict` (`pass`, `fail`), `evidence`, and [signed attestation for protected deployments](validation-attestation.md) |

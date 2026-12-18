@@ -98,6 +98,8 @@ The [governed runtime](agent-runtime.md) connects gate and claim requests to a t
 
 ## Assurance operations and recovery
 
+The [monitoring snapshot](monitoring.md) combines deployment readiness, active incidents, compliance evidence, and overdue claims into priority-ordered signals for the dashboard and enterprise pollers.
+
 [Named credentials](identity.md) add route allowlists and principal attribution within each existing role. [Policy simulation](policy-simulation.md) compares live and candidate decisions through the same evaluation engine while keeping admission state read-only. [Risk treatment](risk.md) connects an owned deployment risk to independent review and can reference an incident and a compliance requirement. [Assurance metrics](metrics.md) aggregate decisions, claims, reported outcomes, and current oversight state using explicit reporting windows.
 
 The [recovery command](recovery.md) copies a consistent SQLite snapshot, checks its integrity, and verifies the journal against a separately controlled checkpoint. Exercise recovery under the same workflow hold and reconciliation procedures used for an outage.

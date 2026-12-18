@@ -397,6 +397,16 @@ async function load() {
   report = await api('dashboard');
   renderSafety();
   renderAssurance(report.assurance_metrics);
+  const monitoring = report.monitoring;
+  byId('monitoring-overview').hidden = !monitoring;
+  if (monitoring) {
+    byId('monitoring-caption').textContent = monitoring.signals.length + ' of ' + monitoring.total +
+      ' signals as of ' + new Date(monitoring.as_of).toLocaleString();
+    table('monitoring-results', ['Priority', 'Deployment', 'Signal', 'Details'],
+      monitoring.signals.map(signal => [signal.severity, signal.deployment,
+        signal.kind.replaceAll('_', ' ') + ' · ' + signal.subject, signal.detail]),
+      'No active signals in this snapshot.');
+  }
   renderRisks(report.risks);
   const setup = byId('pilot-setup');
   const profileSelect = byId('pilot-install').elements.profile;

@@ -38,6 +38,7 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 | Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
 | Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
 | Blind-spot review | Reconcile downstream actions with Canary evidence and test expected blocks against candidate policy. [Coverage guide](docs/coverage-review.md) |
+| Monitoring and alignment | Prioritized signals for incident holds, validation freshness, compliance evidence, and overdue action outcomes. [Monitoring guide](docs/monitoring.md) |
 | Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
 | Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
 

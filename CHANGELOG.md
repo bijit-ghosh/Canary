@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added dashboard and polling API signals for enterprise monitoring and alignment review.
+
 - Added independent execution-coverage reconciliation and read-only adversarial policy regression review, with a CI-friendly command.
 
 - Added versioned agent inventory and run-level gate, claim, and outcome traces.
