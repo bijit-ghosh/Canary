@@ -113,7 +113,7 @@ function requireWriteDeploymentScope(principal, path, body) {
     }
     return;
   }
-  const operation = { '/api/gates': 'gate', '/api/claims': 'claim', '/api/events': 'event' }[path];
+  const operation = { '/api/admissions': 'gate', '/api/gates': 'gate', '/api/claims': 'claim', '/api/events': 'event' }[path];
   const id = field(body, 'id');
   const requested = body.deployment == null && operation === 'claim' ? undefined : field(body, 'deployment');
   requireDeploymentScope(principal, operation, id, requested);
@@ -418,6 +418,7 @@ const server = createServer(async (request, response) => {
       '/api/validations': ['verifier', body => ({ data: submitValidation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
       '/api/claims': ['ingest', safety.claim],
+      '/api/admissions': ['ingest', safety.admit],
       '/api/incidents/hold': ['operator', body => ({ data: safety.emergencyHold(body) })],
       '/api/incidents/triage': ['operator', body => ({ data: safety.incidentTriage(body) })],
       '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],

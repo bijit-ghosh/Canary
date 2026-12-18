@@ -34,17 +34,25 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
     }
   }
 
+  function claimResult(claim, expectedId, actionDigest) {
+    checkAllow(claim, expectedId);
+    if (claim.status !== 201 || claim.result.action_digest !== actionDigest) {
+      throw new Error('Canary did not return a new claim for the action bytes.');
+    }
+    return { actionDigest, expiresAt: claim.result.expires_at };
+  }
+
   return {
     async admit(attempt, actionBytes) {
       const actionDigest = digestAction(actionBytes);
       const gate = await request('gates', { ...attempt, actionDigest });
       checkAllow(gate, attempt.id);
       const claim = await request('claims', { id: attempt.id, actionDigest });
-      checkAllow(claim, attempt.id);
-      if (claim.status !== 201 || claim.result.action_digest !== actionDigest) {
-        throw new Error('Canary did not return a new claim for the action bytes.');
-      }
-      return { actionDigest, expiresAt: claim.result.expires_at };
+      return claimResult(claim, attempt.id, actionDigest);
+    },
+    async admitAtomic(attempt, actionBytes) {
+      const actionDigest = digestAction(actionBytes);
+      return claimResult(await request('admissions', { ...attempt, actionDigest }), attempt.id, actionDigest);
     },
     async openRun(run) {
       return (await request('agent-runs', run)).result;

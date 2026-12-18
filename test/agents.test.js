@@ -58,4 +58,28 @@ test('agent revisions and run traces govern tool calls and preserve late outcome
   assert.ok(trace.actions[1].claimed_at);
   assert.equal(trace.next_cursor, null);
   await api('agent-runs/run-1', 'ingest', null, 403);
+
+  await api('agents', 'operator', { ...revision, releaseRef: 'release-3', expectedVersion: 2, maxClaims: 0 }, 400);
+  await api('agents', 'operator', { ...revision, releaseRef: 'release-3', expectedVersion: 2, maxClaims: 1 });
+  await client.openRun({ id: 'limited-run', deployment: scope.deployment, agent: 'assistant', version: 3 });
+  for (const id of ['budget-a', 'budget-b']) {
+    assert.equal((await gate(id, { runId: 'limited-run' })).decision, 'allow');
+  }
+  const claim = id => fetch(baseUrl + '/api/claims', {
+    method: 'POST', headers: { Authorization: 'Bearer demo-ingest', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, actionDigest: 'a'.repeat(64) }),
+  });
+  const racing = await Promise.all(['budget-a', 'budget-b'].map(claim));
+  assert.deepEqual(racing.map(response => response.status).sort(), [201, 409]);
+  const denied = racing.find(response => response.status === 409);
+  assert.match((await denied.json()).reason, /budget exhausted/);
+  assert.match((await gate('budget-c', { runId: 'limited-run' })).reason, /budget exhausted/);
+  await assert.rejects(() => client.admitAtomic({ ...scope, id: 'atomic-budget-c', action: 'draft',
+    runId: 'limited-run' }, 'request bytes'), /budget exhausted/);
+  assert.deepEqual((await api('agent-runs/limited-run', 'verifier')).budget, { limit: 1, used: 1, remaining: 0 });
+  const monitoring = async () => (await api('monitoring', 'operator')).signals;
+  assert.ok((await monitoring()).some(signal => signal.kind === 'run_budget_exhausted' && signal.subject === 'limited-run'));
+  await client.closeRun('limited-run');
+  assert.ok(!(await monitoring()).some(signal => signal.kind === 'run_budget_exhausted' && signal.subject === 'limited-run'));
+
 });

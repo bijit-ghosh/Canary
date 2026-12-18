@@ -302,6 +302,14 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     return claim ? { ...gate, claim } : gate;
   }
 
+  function admit(body) {
+    const decision = gate(body);
+    if (decision.decision !== 'allow') {
+      return { status: 409, data: { decision: 'deny', reason: decision.reason } };
+    }
+    return claim(body);
+  }
+
   function claim(body) {
     const id = field(body, 'id');
     const digest = actionDigest(body);
@@ -444,6 +452,6 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     };
   }
 
-  return { policy, validation, simulate, gate, gateStatus, claim, revokeApproval, checkExecution, incidentResponse, emergencyHold,
+  return { policy, validation, simulate, gate, gateStatus, claim, admit, revokeApproval, checkExecution, incidentResponse, emergencyHold,
     incidentTriage, incidentEvidence, dashboard };
 }

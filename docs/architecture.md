@@ -88,7 +88,7 @@ The [compliance register](compliance.md) follows the currently published deploym
 
 ## Agent inventory and run traces
 
-A [published agent revision](agent-inventory.md) binds ownership and allowed actions to an external release reference. Run-bound attempts are checked at gate and claim time. The trace joins admission, claim, and outcome records while preserving the original revision for review.
+A [published agent revision](agent-inventory.md) binds ownership and allowed actions to an external release reference. Run-bound attempts are checked at gate and claim time. Optional per-run claim budgets are consumed inside the admission transaction and exposed in traces and monitoring. The trace joins admission, claim, and outcome records while preserving the original revision for review.
 
 ## Enforcement changes and trust
 

@@ -21,6 +21,7 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/approvals` | Operator | Reserved action `id`, `workflow`, `action`, `reference`, `actionDigest` |
 | `POST /api/gates` | Ingest | Reserved action `id`, `deployment`, `tier`, `workflow`, `action`, `model`, `infrastructure`, `harness`, `actionDigest`, optional `approvalRef` |
 | `GET /api/gates/{id}` | Ingest | Historical gate decision and any claim record for a URL-encoded action ID |
+| `POST /api/admissions` | Ingest | [Atomic gate and execution claim](atomic-admission.md) |
 | `POST /api/claims` | Ingest | Reserved action `id` and `actionDigest` |
 | `POST /api/events` | Ingest | Gate request fields plus `agent`, `outcome` (`succeeded`, `failed`), ISO 8601 `occurredAt` with timezone |
 | `POST /api/remediate` | Operator | Original event `id`, `owner`, `note` |

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added an opt-in single request for a gate and execution claim, preserving the existing two-request flow.
+
+- Added optional claim budgets per agent run, with remaining capacity in traces and exhaustion signals in monitoring.
+
 - Added dashboard and polling API signals for enterprise monitoring and alignment review.
 
 - Added independent execution-coverage reconciliation and read-only adversarial policy regression review, with a CI-friendly command.

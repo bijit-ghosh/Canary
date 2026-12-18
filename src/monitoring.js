@@ -42,6 +42,22 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, asO
     add('outcome_overdue', item.deployment, item.deployment, 'high',
       item.count + ' claimed action(s) without a reported outcome. Oldest claim expired ' + item.oldest_expiry + '.');
   }
+  const exhausted = sql(`
+    SELECT run.deployment, run.id, revision.max_claims
+    FROM agent_runs AS run JOIN agent_revisions AS revision
+      ON revision.deployment = run.deployment AND revision.agent = run.agent AND revision.version = run.version
+    WHERE run.closed_at IS NULL AND revision.max_claims IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM agent_revisions AS newer WHERE newer.deployment = run.deployment
+        AND newer.agent = run.agent AND newer.version > run.version)
+      AND revision.max_claims <= (
+        SELECT COUNT(*) FROM gates JOIN execution_claims USING (event_id)
+        WHERE json_extract(gates.request, '$.runId') = run.id AND gates.deployment = run.deployment
+      )
+  `).all();
+  for (const run of exhausted) {
+    add('run_budget_exhausted', run.deployment, run.id, 'high',
+      'The open run reached its limit of ' + run.max_claims + ' claimed actions.');
+  }
   signals.sort((a, b) => priorities.indexOf(a.severity) - priorities.indexOf(b.severity) || a.id.localeCompare(b.id));
   return { as_of: asOf, outcome_grace_minutes: outcomeGraceMinutes, total: signals.length,
     truncated: signals.length > limit, signals: signals.slice(0, limit) };
