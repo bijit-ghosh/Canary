@@ -6,6 +6,8 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | --- | --- | --- |
 | `GET /api/pilots/profiles` | Operator | [Sector baseline catalog](regulated-pilot.md#install) |
 | `POST /api/pilots/install` | Operator | [Scoped paused-sandbox install](regulated-pilot.md#install) |
+| `POST /api/coverage/reconcile` | Verifier | [Independent action observations](coverage-review.md) |
+| `POST /api/policies/regressions` | Operator | [Read-only candidate policy test cases](coverage-review.md) |
 | `POST /api/policies/simulate` | Operator | [Candidate policy and action control simulation](policy-simulation.md) |
 | `GET /api/risks` | Operator or verifier | [Risk register and follow-up state](risk.md) |
 | `POST /api/risks`, `/api/risks/treat` | Operator | [Risk creation and treatment](risk.md) |

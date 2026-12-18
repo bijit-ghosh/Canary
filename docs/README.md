@@ -21,6 +21,7 @@
 - [Operations and incident runbooks](operations.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)
 - [Emergency holds](emergency-hold.md), [approval revocation](approval-revocation.md), and [signed validation](validation-attestation.md)
+- [Coverage reconciliation and adversarial policy regression](coverage-review.md)
 - [Compliance assessments](compliance.md), [risk treatment](risk.md), and [assurance metrics](metrics.md)
 - [Audit export verification](evidence-verification.md) and [database recovery](recovery.md)
 

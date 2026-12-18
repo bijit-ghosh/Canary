@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added independent execution-coverage reconciliation and read-only adversarial policy regression review, with a CI-friendly command.
+
 - Added versioned agent inventory and run-level gate, claim, and outcome traces.
 
 - Added a governed agent runtime wrapper with a tool allowlist, exact-byte dispatch, and separate outcome delivery.

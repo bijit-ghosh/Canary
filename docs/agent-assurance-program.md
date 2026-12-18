@@ -24,3 +24,15 @@ Canary’s goal is to make autonomous work governable across models, agent harne
 Canary now provides a [governed runtime adapter](agent-runtime.md), [approval revocation](approval-revocation.md), [deployment holds](emergency-hold.md), [signed validation](validation-attestation.md), and per-deployment credential scope. The base platform already has scoped scaling policies, a risk register, independent compliance assessments, metrics, and checkpoint-verified recovery.
 
 The P1 and P2 rows define the expansion program. The [agent inventory and run traces](agent-inventory.md) now cover versioned ownership, tool permissions, and correlated gate, claim, and outcome records. Delegation, detailed behavior telemetry, and evaluation replay remain expansion work. Set evaluation thresholds and approval ownership before deploying candidate changes to a controlled pilot. Apply [operations procedures](operations.md) and measure coverage at the actual execution boundary.
+
+## Five-year build direction
+
+Build a closed loop from execution to independent discovery, remediation, and re-evaluation. The first [coverage review](coverage-review.md) reconciles observations collected outside Canary and simulates adversarial policy cases without dispatch. This makes missing evidence and unexpected allows actionable before teams automate promotion.
+
+| Horizon | Capability to build | Proof of maturity |
+| --- | --- | --- |
+| 1 · Establish ground truth | Reconcile enterprise tool logs against run, gate, claim, and outcome records. Store reviewed regression cases and attach evidence to risks. | A pilot can account for both covered actions and gaps across known execution surfaces. |
+| 2 · Govern change | Version evaluation sets, compare baseline and candidate behavior, and require independent promotion approval for material regressions. | A proposed change has reproducible results and an accountable decision for every critical failure. |
+| 3 · Govern agent networks | Correlate delegated runs and enforce non-escalating identities, tool authority, and budgets across handoffs. | Multiple agents and providers can participate while an auditor can reconstruct delegated authority and resource use. |
+| 4 · Test resilience and ecosystem dependencies | Run controlled recovery and failure exercises, reconcile third-party behavior, and govern evidence across isolated workspaces. | Teams can recover under defined objectives while preserving evidence and enforcement. |
+| 5 · Continuously challenge assumptions | Compare observed behavior against approved baselines, refresh adversarial test cases from verified incidents, and re-assess stale assurance claims. | Reviewers can show which controls were challenged, which gaps remain, and how evidence supported corrective action. |

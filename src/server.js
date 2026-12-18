@@ -10,6 +10,7 @@ import { pilotInstaller } from './pilot.js';
 import { riskRegister } from './risk.js';
 import { complianceRegister } from './compliance.js';
 import { validationAttestations } from './validation-attestation.js';
+import { coverageReview } from './coverage.js';
 import { agentInventory } from './agents.js';
 import { safetyEngine } from './safety.js';
 
@@ -137,6 +138,7 @@ const validationAttestation = validationAttestations({ db, sql, field, fail, now
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
 
 const agents = agentInventory({ db, sql, field, fail, now, record });
+const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
 function submitValidation(body) {
   const attestation = validationAttestation.verify(body);
@@ -392,6 +394,8 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/coverage/reconcile': ['verifier', body => ({ data: coverage.reconcile(body) })],
+      '/api/policies/regressions': ['operator', body => ({ data: coverage.regress(body) })],
       '/api/agents': ['operator', body => ({ data: agents.publish(body) })],
       '/api/agent-runs': ['ingest', body => ({ data: agents.open(body) })],
       '/api/agent-runs/close': ['ingest', body => ({ data: agents.close(body) })],

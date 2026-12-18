@@ -12,7 +12,8 @@
     "demo": "node src/server.js --demo",
     "quickstart": "node examples/quickstart.js",
     "verify:evidence": "node scripts/verify-evidence.js",
-    "recovery": "node scripts/database-recovery.js"
+    "recovery": "node scripts/database-recovery.js",
+    "assurance:review": "node scripts/assurance-review.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
