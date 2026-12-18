@@ -29,10 +29,11 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 | Platform capability | What ships |
 | --- | --- |
 | Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
+| Governed agent runtime | A trusted Node adapter checks allowed tools and action size, claims exact action bytes, and separates outcome recovery from dispatch. [Runtime guide](docs/agent-runtime.md) |
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
-| Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
+| Continuous validation | Canary checks freshness at admission and can require signed validation from pinned evaluators. Independent jobs and reviewers supply results and references. |
 | Risk treatment | Own, prioritize, and treat deployment risks. Independent review checks linked incidents and compliance evidence. |
-| Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
+| Remediation and verification | Operators revoke pending approvals, declare emergency holds, and record containment and remediation. A verifier reviews fresh evidence or a passing retest before closure. |
 | Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
 | Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
 | Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
@@ -59,7 +60,7 @@ Use [Docker Compose, API-only deployment, or the internal Node package](docs/pac
 
 ## What comes next
 
-Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
+Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md) · [Agent assurance program](docs/agent-assurance-program.md)
 
 ## Repository map
 

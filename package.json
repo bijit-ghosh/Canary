@@ -30,6 +30,8 @@
   ],
   "exports": {
     "./client": "./src/client.js",
-    "./evidence": "./src/evidence.js"
+    "./evidence": "./src/evidence.js",
+    "./validation-attestation": "./src/validation-attestation.js",
+    "./runtime": "./src/runtime.js"
   }
 }

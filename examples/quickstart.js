@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { setTimeout } from 'node:timers/promises';
+import { createGovernedRuntime } from '../src/runtime.js';
 import { verifyEvidence } from '../src/evidence.js';
 import { createCanaryClient, digestAction } from '../src/client.js';
 
@@ -40,16 +41,17 @@ const action = 'prepare_support_note';
 const bytes = Buffer.from(JSON.stringify({ ticket: 'SAMPLE-1', note: 'Sample response' }));
 const nextAttempt = () => ({ ...scope, action, id: randomUUID() });
 
+const runtime = createGovernedRuntime({
+  client: workflow, scope, agent: 'sample-support-agent', allowedActions: [action],
+  dispatch: ({ actionBytes }) => JSON.parse(actionBytes.toString()).note,
+  async deliverOutcome(event) {
+    const result = await workflow.report(event);
+    if (result.result !== 'passed') throw new Error(result.reason);
+  },
+});
+
 async function runAction() {
-  const attempt = nextAttempt();
-  const { actionDigest, expiresAt } = await workflow.admit(attempt, bytes);
-  if (!(Date.parse(expiresAt) > Date.now())) throw new Error('Claim expired before dispatch.');
-  const occurredAt = new Date().toISOString();
-  const note = JSON.parse(bytes.toString()).note;
-  const event = await workflow.report({
-    ...attempt, actionDigest, occurredAt, agent: 'sample-support-agent', outcome: 'succeeded',
-  });
-  if (event.result !== 'passed') throw new Error(event.reason);
+  const note = await runtime.execute({ id: randomUUID(), action, actionBytes: bytes });
   console.log('Allowed and recorded action · ' + note);
 }
 

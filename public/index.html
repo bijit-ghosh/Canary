@@ -101,7 +101,21 @@
         </details>
         <div id="risks"></div>
       </section>
-      <section class="panel"><h2>Incidents</h2><div id="incidents"></div></section>
+      <section class="panel">
+        <h2>Incidents</h2>
+        <details id="emergency-hold" class="incident-tools" hidden>
+          <summary>Place a deployment on emergency hold</summary>
+          <p class="muted">An active incident blocks new execution claims for this deployment. Coordinate with the workflow owner to stop work already in flight.</p>
+          <form id="incident-hold">
+            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+            <label>Reason <textarea name="reason" maxlength="2000" required></textarea></label>
+            <label>Evidence or case reference <textarea name="evidence" maxlength="2000" required></textarea></label>
+            <button type="submit">Place emergency hold</button>
+          </form>
+        </details>
+        <p id="incident-hold-result" role="status" hidden></p>
+        <div id="incidents"></div>
+      </section>
       <section class="panel"><h2>Execution gates</h2><div id="gates"></div></section>
       <section class="panel"><h2>Findings</h2><div id="findings"></div></section>
       <section class="panel"><h2>Controls</h2><div id="controls"></div>
@@ -118,6 +132,16 @@
           <label>Action SHA-256 <input name="actionDigest" pattern="[a-f0-9]{64}" maxlength="64" required></label>
           <button>Record approval</button>
         </form>
+        <details id="approval-revocation" class="incident-tools" hidden>
+          <summary>Revoke an approval</summary>
+          <p class="muted">Revoke an approval by its event ID before the workflow claims it. This also blocks an existing gate that the workflow has yet to claim.</p>
+          <form id="approval-revoke">
+            <label>Event ID to revoke <input name="id" maxlength="120" required></label>
+            <label>Revocation reason <textarea name="note" maxlength="2000" required></textarea></label>
+            <button type="submit">Revoke approval</button>
+          </form>
+        </details>
+        <p id="approval-revoke-result" role="status" hidden></p>
       </section>
       <section class="panel"><h2>Recent actions</h2><div id="events"></div></section>
     </section>

@@ -11,6 +11,7 @@
 
 - [Self-hosted, API-only, and internal Node packages](packaging.md)
 - [Banking, fintech, insurance, and cross-sector pilots](regulated-pilot.md)
+- [Governed agent runtime](agent-runtime.md)
 - [Workflow, evaluator, and auditor API](integration.md)
 - [Named credentials and route access](identity.md)
 
@@ -18,10 +19,12 @@
 
 - [Operations and incident runbooks](operations.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)
+- [Emergency holds](emergency-hold.md), [approval revocation](approval-revocation.md), and [signed validation](validation-attestation.md)
 - [Compliance assessments](compliance.md), [risk treatment](risk.md), and [assurance metrics](metrics.md)
 - [Audit export verification](evidence-verification.md) and [database recovery](recovery.md)
 
 ## Build and contribute
 
 - [Contributor guide](../CONTRIBUTING.md) and [security reporting](../SECURITY.md)
+- [Agent assurance program](agent-assurance-program.md)
 - [Versioned release notes](../releases/README.md), [changelog](../CHANGELOG.md), and [roadmap](../ROADMAP.md)

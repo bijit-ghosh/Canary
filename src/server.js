@@ -9,6 +9,7 @@ import { assuranceMetrics, metricsWindows } from './metrics.js';
 import { pilotInstaller } from './pilot.js';
 import { riskRegister } from './risk.js';
 import { complianceRegister } from './compliance.js';
+import { validationAttestations } from './validation-attestation.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
@@ -79,6 +80,33 @@ function field(body, key, max = 120) {
   return value.trim();
 }
 
+function requireDeploymentScope(principal, operation, id, requested) {
+  if (!principal.deployments) return;
+  const forbidden = () => fail(403, 'This credential is not scoped for the action deployment.');
+  if (!['gate', 'status', 'claim', 'event'].includes(operation)) forbidden();
+  if (requested !== undefined && !principal.deployments.has(requested)) forbidden();
+
+  const gate = sql('SELECT deployment FROM gates WHERE event_id = ?').get(id);
+  const event = sql("SELECT json_extract(payload, '$.deployment') AS deployment FROM events WHERE id = ?").get(id);
+  const stored = gate?.deployment ?? event?.deployment;
+  for (const record of [gate, event]) {
+    if (record && (!principal.deployments.has(record.deployment) || record.deployment !== stored)) forbidden();
+  }
+  if (stored && requested !== undefined && stored !== requested) forbidden();
+  if ((operation === 'status' || operation === 'claim') && !gate) forbidden();
+  if (operation === 'event' && (!requested || !stored)) forbidden();
+  if (operation === 'gate' && (!requested ||
+      !sql('SELECT 1 FROM scaling_policies WHERE deployment = ?').get(requested))) forbidden();
+}
+
+function requireWriteDeploymentScope(principal, path, body) {
+  if (!principal.deployments) return;
+  const operation = { '/api/gates': 'gate', '/api/claims': 'claim', '/api/events': 'event' }[path];
+  const id = field(body, 'id');
+  const requested = body.deployment == null && operation === 'claim' ? undefined : field(body, 'deployment');
+  requireDeploymentScope(principal, operation, id, requested);
+}
+
 function actionDigest(body) {
   const value = body.actionDigest;
   if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
@@ -92,7 +120,17 @@ transaction(() => {
     db.exec('ALTER TABLE approvals ADD COLUMN action_digest TEXT');
   }
 });
-const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest });
+const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
+  validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
+const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
+  configuration: process.env.CANARY_VALIDATION_ATTESTATION });
+
+function submitValidation(body) {
+  const attestation = validationAttestation.verify(body);
+  const validation = safety.validation(body);
+  if (attestation) validationAttestation.record(validation.id, attestation);
+  return validation;
+}
 const compliance = complianceRegister({ db, sql, field, fail, now, record });
 const risk = riskRegister({ db, sql, field, fail, now, record, compliance });
 const requireGate = !demo;
@@ -268,7 +306,9 @@ const server = createServer(async (request, response) => {
       let id;
       try { id = decodeURIComponent(path.slice('/api/gates/'.length)); }
       catch { fail(400, 'Invalid gate ID.'); }
-      return send(200, safety.gateStatus(field({ id }, 'id')));
+      id = field({ id }, 'id');
+      requireDeploymentScope(principal, 'status', id);
+      return send(200, safety.gateStatus(id));
     }
     const incidentPath = path.match(/^\/api\/incidents\/([1-9][0-9]*)\/evidence$/);
     if (request.method === 'GET' && incidentPath) {
@@ -327,13 +367,15 @@ const server = createServer(async (request, response) => {
       '/api/compliance/assessments': ['verifier', body => ({ data: compliance.assess(body) })],
       '/api/pilots/install': ['operator', body => ({ data: pilot.install(body) })],
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
-      '/api/validations': ['verifier', body => ({ data: safety.validation(body) })],
+      '/api/validations': ['verifier', body => ({ data: submitValidation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
       '/api/claims': ['ingest', safety.claim],
+      '/api/incidents/hold': ['operator', body => ({ data: safety.emergencyHold(body) })],
       '/api/incidents/triage': ['operator', body => ({ data: safety.incidentTriage(body) })],
       '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],
       '/api/incidents/resolve': ['verifier', body => ({ data: safety.incidentResponse(body, 'verifier') })],
       '/api/events': ['ingest', ingest],
+      '/api/approvals/revoke': ['operator', body => ({ data: safety.revokeApproval(body) })],
       '/api/approvals': ['operator', body => ({ data: approve(body) })],
       '/api/controls': ['operator', body => ({ data: configure(body) })],
       '/api/remediate': ['operator', body => ({ data: updateFinding(body, 'remediate') })],
@@ -344,7 +386,10 @@ const server = createServer(async (request, response) => {
     if (role !== required) fail(403, 'This action requires the ' + required + ' key.');
     const body = await jsonBody(request);
     if (principal.expiresAt <= Date.now()) fail(401, 'A valid Canary access key is required.');
-    const result = requestIdentity.run(principal, () => transaction(() => operation(body)));
+    const result = requestIdentity.run(principal, () => transaction(() => {
+      requireWriteDeploymentScope(principal, path, body);
+      return operation(body);
+    }));
     send(result.status ?? 200, result.data);
   } catch (error) {
     if (!error.status) console.error(error);

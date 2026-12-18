@@ -11,6 +11,7 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_VERIFIER_KEY` | Distinct random verifier key, held independently |
 | `CANARY_INGEST_KEY` | Distinct random key for trusted workflow adapters |
 | `CANARY_CREDENTIALS_FILE` | Optional [named credential file](identity.md) with roles, route allowlists, and expiry |
+| `CANARY_VALIDATION_ATTESTATION` | Optional [deployment-specific Ed25519 evaluator pins](validation-attestation.md) |
 | `CANARY_AUDITOR_KEY` | Optional distinct evidence-export-only key |
 | `CANARY_DASHBOARD` | Set to `0` to disable dashboard assets while keeping authorized APIs |
 | `CANARY_DB` | SQLite path on a durable volume, default `canary.sqlite` relative to the working directory |

@@ -18,6 +18,7 @@ The following is a shape example. Supply your generated fingerprint for each pri
       "id": "payments-adapter",
       "role": "ingest",
       "keySha256": "<64 lowercase hexadecimal characters>",
+      "deployments": ["payments-sandbox"],
       "allow": [
         "POST /api/gates",
         "POST /api/claims",
@@ -36,9 +37,16 @@ The following is a shape example. Supply your generated fingerprint for each pri
 | `role` | `operator`, `verifier`, `ingest`, or `auditor` |
 | `keySha256` | SHA-256 fingerprint of the bearer token. Each token must be unique across both credential types. |
 | `allow` | Required nonempty list of `GET /api/…` or `POST /api/…` routes. A whole-segment `*` matches one nonempty URL path segment. |
+| `deployments` | Optional nonempty list of exact permitted deployment IDs for an ingestion principal. |
 | `expiresAt` | Optional canonical UTC ISO timestamp with millisecond precision. Expired credentials are rejected. |
 
-The allowlist scopes API operations within the current workspace. Provision a separate Canary deployment when data isolation between groups is required. Give dashboard users `GET /api/dashboard` plus the exact routes their job requires. For example, an auditor can be limited to `GET /api/evidence` and an evaluation job to `POST /api/validations`.
+The route allowlist scopes API operations. Give dashboard users `GET /api/dashboard` plus the exact routes their job requires. For example, an auditor can be limited to `GET /api/evidence` and an evaluation job to `POST /api/validations`.
+
+## Scope an ingestion adapter to deployments
+
+Set `deployments` for a named `ingest` principal that should act on a fixed set of deployments. Gate creation requires an authorized registered deployment. Gate status and claims are checked against the deployment bound to the stored gate. An outcome report must identify its deployment and reconcile with a stored gate or existing event. If both records exist, they must agree. An ingestion credential scoped this way receives the same rejection for an unbound action ID as for an action outside its scope.
+
+A named ingestion principal without `deployments`, or an existing shared ingestion key, retains workspace-wide ingestion access. Operator, verifier, and auditor keys use role and route permissions. Provision separate instances for full data isolation between workspaces.
 
 ## Rotate or revoke
 

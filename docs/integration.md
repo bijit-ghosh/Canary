@@ -12,8 +12,9 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/risks/review` | Verifier | [Independent risk review](risk.md) |
 | `GET /api/metrics?days=7` | Operator or verifier | [1-, 7-, or 30-day assurance metrics](metrics.md) |
 | `POST /api/policies` | Operator | `deployment`, `model`, `infrastructure`, `harness`, `workflow`, `tier`, integer `maxAgeMinutes`, boolean `paused` |
-| `POST /api/validations` | Verifier | `deployment`, integer policy `version`, `check` (`capability`, `safety`, `operational`), `verdict` (`pass`, `fail`), `evidence` |
+| `POST /api/validations` | Verifier | `deployment`, integer policy `version`, `check` (`capability`, `safety`, `operational`), `verdict` (`pass`, `fail`), `evidence`, and [signed attestation for protected deployments](validation-attestation.md) |
 | `POST /api/controls` | Operator | `action`, boolean `requireApproval` |
+| `POST /api/approvals/revoke` | Operator | [Reserved event ID and revocation rationale](approval-revocation.md) |
 | `POST /api/approvals` | Operator | Reserved action `id`, `workflow`, `action`, `reference`, `actionDigest` |
 | `POST /api/gates` | Ingest | Reserved action `id`, `deployment`, `tier`, `workflow`, `action`, `model`, `infrastructure`, `harness`, `actionDigest`, optional `approvalRef` |
 | `GET /api/gates/{id}` | Ingest | Historical gate decision and any claim record for a URL-encoded action ID |
@@ -23,6 +24,7 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/verify` | Verifier | Original event `id`, `decision` (`verify`, `reopen`), `note`, `retestId` for verification |
 | `POST /api/incidents/triage` | Operator | Integer incident `id`, `owner`, `severity` (`critical`, `high`, `medium`, `low`) |
 | `GET /api/incidents/{id}/evidence` | Operator or verifier | Structured incident signals and linked action or validation records |
+| `POST /api/incidents/hold` | Operator | [Deployment, reason, and evidence reference](emergency-hold.md) |
 | `POST /api/incidents/contain` | Operator | Integer incident `id`, `note` |
 | `POST /api/incidents/resolve` | Verifier | Integer incident `id`, `note` |
 | `GET /api/compliance/requirements` | Operator or verifier | [List mapped controls and latest assessments](compliance.md#api) |

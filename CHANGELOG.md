@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added a governed agent runtime wrapper with a tool allowlist, exact-byte dispatch, and separate outcome delivery.
+
+- Operators can revoke a pending approval before execution or place an entire deployment on an emergency hold.
+- Named workflow credentials can be restricted to permitted deployments.
+- Protected deployments can require signed validation submissions from pinned evaluator keys.
+
 - Organized GitHub onboarding, documentation, and contribution workflows around evaluation, integration, and operations.
 - Added CI checks for documentation links and startup from the packaged Node archive.
 

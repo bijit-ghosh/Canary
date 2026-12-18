@@ -143,6 +143,7 @@ function evidenceDetails(incident) {
   const status = element('p', null, 'muted');
   status.setAttribute('role', 'status');
   details.append(element('summary', 'Triggering evidence'), status, list);
+  const signalLabels = { validation: 'Validation #', event: 'Action event ', emergency_hold: 'Emergency hold #' };
   let loading = false;
   details.addEventListener('toggle', async () => {
     if (!details.open || loading) return;
@@ -153,13 +154,16 @@ function evidenceDetails(incident) {
       const entries = element('ul');
       for (const signal of signals) {
         const row = element('li');
-        const label = (signal.kind === 'validation' ? 'Validation #' : 'Action event ') + signal.source_id;
+        const label = (signalLabels[signal.kind] ?? 'Evidence #') + signal.source_id;
         row.append(element('strong', label), element('p', signal.reason));
         if (signal.kind === 'validation' && signal.evidence) {
           row.append(element('p', 'Policy v' + signal.evidence.version + ' · ' + signal.evidence.evidence, 'muted'));
         }
         if (signal.kind === 'event' && signal.evidence) {
           row.append(element('p', signal.evidence.workflow + ' · ' + signal.evidence.action, 'muted'));
+        }
+        if (signal.kind === 'emergency_hold' && signal.evidence) {
+          row.append(element('p', signal.evidence.evidence, 'muted'));
         }
         row.append(element('p', new Date(signal.recorded_at).toLocaleString(), 'muted'));
         entries.append(row);
@@ -425,7 +429,7 @@ async function load() {
       return [event.action + ' · ' + event.id, event.workflow + ' · ' + payload.agent,
         event.result + ' · ' + event.reason, new Date(event.received_at).toLocaleString()];
     }), 'No actions received.');
-  for (const id of ['control', 'approval']) byId(id).hidden = report.role !== 'operator';
+  for (const id of ['control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
 }
 
 byId('login').addEventListener('submit', action(async event => {
@@ -509,4 +513,54 @@ byId('risk-create').addEventListener('submit', action(async event => {
   form.reset();
   await load();
   show('Risk recorded.');
+}));
+
+byId('approval-revoke').addEventListener('submit', action(async event => {
+  const form = event.currentTarget;
+  const status = byId('approval-revoke-result');
+  status.hidden = true;
+  try {
+    const revoked = await api('approvals/revoke', Object.fromEntries(new FormData(form)));
+    form.reset();
+    status.textContent = 'Approval revoked for event ' + revoked.event_id + '.';
+    status.classList.remove('error');
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add('error');
+  }
+  status.hidden = false;
+}));
+
+let holdAttempt;
+byId('incident-hold').addEventListener('submit', action(async event => {
+  const form = event.currentTarget;
+  const status = byId('incident-hold-result');
+  const fields = Object.fromEntries(new FormData(form));
+  const signature = JSON.stringify(fields);
+  if (signature !== holdAttempt?.signature) {
+    const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+      byte.toString(16).padStart(2, '0')).join('');
+    holdAttempt = { signature, requestId };
+  }
+  status.hidden = true;
+  let incident;
+  try {
+    incident = await api('incidents/hold', { ...fields, requestId: holdAttempt.requestId });
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add('error');
+    status.hidden = false;
+    return;
+  }
+  holdAttempt = undefined;
+  form.reset();
+  const link = element('a', 'View incident #' + incident.id);
+  link.href = '#incident-' + incident.id;
+  status.replaceChildren(
+    element('span', incident.status === 'resolved' ? 'Hold recorded. The incident is resolved. ' : 'Emergency hold recorded. '),
+    link,
+  );
+  status.classList.remove('error');
+  status.hidden = false;
+  await load();
 }));

@@ -82,6 +82,12 @@ The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox pol
 
 The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
 
+## Enforcement changes and trust
+
+The [governed runtime](agent-runtime.md) connects gate and claim requests to a trusted tool dispatcher, bounds allowed actions, and delivers execution outcomes separately. A named ingestion credential can be restricted to specific deployments, in addition to its method and route permissions. Authorization checks associated gate or event records before scoped writes. Registered workflows can require [signed evaluator attestations](validation-attestation.md), and the same trust checks apply to admission, claims, deployment readiness, and policy simulation.
+
+[Approval revocation](approval-revocation.md) invalidates a reserved attempt before it is claimed. [Emergency holds](emergency-hold.md) stop new admission across a deployment and preserve the incident path for containment and independent resolution. The trusted workflow remains responsible for stopping work that was already dispatched.
+
 ## Assurance operations and recovery
 
 [Named credentials](identity.md) add route allowlists and principal attribution within each existing role. [Policy simulation](policy-simulation.md) compares live and candidate decisions through the same evaluation engine while keeping admission state read-only. [Risk treatment](risk.md) connects an owned deployment risk to independent review and can reference an incident and a compliance requirement. [Assurance metrics](metrics.md) aggregate decisions, claims, reported outcomes, and current oversight state using explicit reporting windows.

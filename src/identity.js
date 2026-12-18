@@ -34,10 +34,18 @@ function readPrincipals(path) {
         throw new Error('Invalid expiration for named principal at index ' + index + '. Use a UTC ISO timestamp.');
       }
     }
+    const deployments = principal.deployments;
+    if (deployments !== undefined && (principal.role !== 'ingest' || !Array.isArray(deployments) ||
+        !deployments.length || deployments.some(deployment => typeof deployment !== 'string' ||
+          !deployment || deployment.length > 120 || deployment.trim() !== deployment || deployment === '*') ||
+        new Set(deployments).size !== deployments.length)) {
+      throw new Error('Invalid deployment scope for named principal at index ' + index + '.');
+    }
     ids.add(principal.id);
     return {
       id: principal.id, role: principal.role, digest: Buffer.from(principal.keySha256, 'hex'),
-      expiresAt, allow: principal.allow.map(route => route.split(/ |\//)),
+      expiresAt, deployments: deployments === undefined ? null : new Set(deployments),
+      allow: principal.allow.map(route => route.split(/ |\//)),
     };
   });
 }
