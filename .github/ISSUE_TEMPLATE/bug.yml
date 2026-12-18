@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible issue with Canary
+title: '[Bug]: '
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Canary version or commit
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected area
+      options:
+        - Quickstart or installation
+        - Dashboard
+        - Workflow API or Node client
+        - Evidence or recovery
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a synthetic deployment and include the runtime and deployment mode.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Remove credentials, customer data, and sensitive audit evidence from your report.
+    validations:
+      required: true

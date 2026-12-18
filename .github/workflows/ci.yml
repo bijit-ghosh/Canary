@@ -17,9 +17,17 @@ jobs:
         with:
           node-version: '24'
       - run: node --check public/app.js
+      - run: node scripts/check-doc-links.js
       - run: npm test
       - run: npm run quickstart
       - run: npm pack --dry-run
       - run: docker build -t canary-assurance:ci .
       - run: docker run --rm --network none --entrypoint node canary-assurance:ci examples/quickstart.js
       - run: sh scripts/package-release.sh "$RUNNER_TEMP/canary-release"
+      - name: Verify packaged Node quickstart
+        working-directory: ${{ runner.temp }}/canary-release
+        run: |
+          sha256sum -c SHA256SUMS
+          mkdir unpacked
+          tar -xzf canary-assurance-*.tgz -C unpacked
+          npm --prefix unpacked/package run quickstart

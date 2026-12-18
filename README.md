@@ -4,21 +4,11 @@
 
 Canary helps enterprises control what autonomous systems can do, remediate risks when a control fails, and verify fixes with independent evidence. It works through a trusted integration across models, infrastructure, and harnesses.
 
-[Quickstart](#run-it-locally) · [Platform](docs/platform.md) · [Architecture](docs/architecture.md) · [Deployment options](docs/packaging.md) · [Release notes](releases/v1.0.0/README.md) · [Roadmap](ROADMAP.md)
+[![CI](https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bijit-ghosh/Canary)](https://github.com/bijit-ghosh/Canary/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## What Canary does today
-
-| Platform capability | What ships |
-| --- | --- |
-| Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
-| Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
-| Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
-| Risk treatment | Own, prioritize, and treat deployment risks. Independent review checks linked incidents and compliance evidence. |
-| Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
-| Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
-| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
-| Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
-| Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
+[Quickstart](#run-it-locally) · [Architecture](docs/architecture.md) · [Deploy](docs/packaging.md) · [API reference](docs/integration.md) · [Downloads](https://github.com/bijit-ghosh/Canary/releases/latest)
 
 ## Run it locally
 
@@ -33,6 +23,20 @@ npm run quickstart
 The quickstart runs an isolated in-memory service on a temporary port. It demonstrates an expected block, an allowed execution, an incident hold after a failed validation, independent recovery, and a journal export. The sample action prepares a synthetic support note.
 
 To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. In Codex Cloud, use the workspace’s private preview URL. Demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls.
+
+## What Canary does today
+
+| Platform capability | What ships |
+| --- | --- |
+| Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
+| Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
+| Continuous validation | Canary checks freshness at every admission decision. Independent evaluation jobs and reviewers supply results and references. |
+| Risk treatment | Own, prioritize, and treat deployment risks. Independent review checks linked incidents and compliance evidence. |
+| Remediation and verification | Operators triage and contain incidents, assign findings, and record actions taken. A verifier reviews fresh evidence or a passing retest before closure. |
+| Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
+| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
+| Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
+| Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
 
 ## How the platform works
 
@@ -55,7 +59,7 @@ Use [Docker Compose, API-only deployment, or the internal Node package](docs/pac
 
 ## What comes next
 
-Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. These are roadmap items. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
+Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md)
 
 ## Repository map
 
@@ -64,10 +68,10 @@ Canary currently runs as a single-instance, single-workspace service. Proposed m
 | [`src/`](src/) | HTTP service, safety and scaling engine, workflow client |
 | [`public/`](public/) | Operator and verifier dashboard |
 | [`examples/`](examples/) | Runnable end-to-end onboarding |
-| [`scripts/`](scripts/) | Offline evidence-verification command |
+| [`scripts/`](scripts/) | Evidence verification, database recovery, and release tooling |
 | [`test/`](test/) | Integration tests for policy, gating, remediation, and recovery |
 | [`docs/`](docs/) | Product model, architecture, deployment, integrations, and operations |
 | [`releases/`](releases/) | Versioned scope and verification notes |
 | [`.github/workflows/`](.github/workflows/) | Tests and package build checks |
 
-[Documentation index](docs/README.md) · [Contributing](docs/CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Documentation index](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)

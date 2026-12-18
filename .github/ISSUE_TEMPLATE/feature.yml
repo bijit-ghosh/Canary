@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose a use case and a way to verify the outcome
+title: '[Feature]: '
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow and users affected
+      description: Describe the task, the people or systems involved, and where the current flow breaks down.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Desired outcome and acceptance criteria
+      description: Include policy, evidence, or deployment constraints that affect the result.
+    validations:
+      required: true

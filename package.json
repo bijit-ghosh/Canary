@@ -24,7 +24,9 @@
     "releases/",
     "ROADMAP.md",
     "scripts/",
-    "!releases/**/assets/**"
+    "!releases/**/assets/**",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md"
   ],
   "exports": {
     "./client": "./src/client.js",
