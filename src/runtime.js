@@ -31,8 +31,9 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
   const allowed = new Set(allowedActions);
   const deliver = deliverOutcome ?? (event => client.report(event));
 
-  async function execute({ id, action, actionBytes, approvalRef }) {
-    if (!canonical(id) || !allowed.has(action) || (approvalRef != null && !canonical(approvalRef))) {
+  async function execute({ id, action, actionBytes, approvalRef, runId }) {
+    if (!canonical(id) || !allowed.has(action) || (approvalRef != null && !canonical(approvalRef)) ||
+        (runId != null && !canonical(runId))) {
       throw new Error('Action is outside the runtime allowlist or has an invalid attempt ID or approval.');
     }
     if (typeof actionBytes !== 'string' && !(actionBytes instanceof Uint8Array)) {
@@ -41,7 +42,8 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
     if (Buffer.byteLength(actionBytes) > maxActionBytes) throw new Error('Action exceeds the runtime byte limit.');
     const bytes = Buffer.from(actionBytes);
     const actionDigest = digestAction(bytes);
-    const attempt = { ...registered, id, action, ...(approvalRef == null ? {} : { approvalRef }) };
+    const attempt = { ...registered, id, action, ...(approvalRef == null ? {} : { approvalRef }),
+      ...(runId == null ? {} : { runId }) };
     const claim = await client.admit(attempt, bytes);
     const occurredAt = new Date().toISOString();
     if (claim?.actionDigest !== actionDigest || digestAction(bytes) !== actionDigest ||

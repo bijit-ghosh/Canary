@@ -5,7 +5,7 @@ const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
 const claimWindow = 5_000;
 
-export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true }) {
+export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true, agentAdmissionIssue = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -212,7 +212,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       : active(deployment) ? 'Active safety incident'
       : current.paused ? 'Deployment paused'
       : revocationFor(eventId) ? approvalRevoked
-      : validation.issue ?? (!control ? 'Missing action control'
+      : validation.issue ?? agentAdmissionIssue(deployment, input) ?? (!control ? 'Missing action control'
         : control.require_approval && (!approval || approval.reference !== input.approvalRef ||
           approval.workflow !== input.workflow || approval.action !== input.action ||
           approval.action_digest !== input.actionDigest) ? 'Missing or invalid prior approval'
@@ -227,6 +227,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ...Object.fromEntries(scopes.map(key => [key, field(body, key)])),
       tier: field(body, 'tier'), approvalRef: body.approvalRef == null ? null : field(body, 'approvalRef'),
       actionDigest: actionDigest(body) };
+    if (body.runId != null) input.runId = field(body, 'runId');
     if (sql('SELECT 1 FROM gates WHERE event_id = ?').get(eventId) ||
         sql('SELECT 1 FROM events WHERE id = ?').get(eventId)) {
       fail(409, 'Event ID already used. Query gate status to reconcile a delivery timeout.');
@@ -344,7 +345,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     if (!deployment && !requireGate && !revoked) return null;
     const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(event.id);
     const request = gate && JSON.parse(gate.request);
-    const matches = request && ['action', ...scopes, 'approvalRef', 'tier', 'actionDigest']
+    const matches = request && ['action', ...scopes, 'approvalRef', 'tier', 'actionDigest', 'runId']
       .every(key => request[key] === event[key]);
     const issue = revoked ? approvalRevoked
       : !deployment ? 'Missing required execution gate'

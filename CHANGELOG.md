@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added versioned agent inventory and run-level gate, claim, and outcome traces.
+
 - Added a governed agent runtime wrapper with a tool allowlist, exact-byte dispatch, and separate outcome delivery.
 
 - Operators can revoke a pending approval before execution or place an entire deployment on an emergency hold.

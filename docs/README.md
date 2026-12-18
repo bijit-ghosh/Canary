@@ -11,6 +11,7 @@
 
 - [Self-hosted, API-only, and internal Node packages](packaging.md)
 - [Banking, fintech, insurance, and cross-sector pilots](regulated-pilot.md)
+- [Agent inventory and behavior traces](agent-inventory.md)
 - [Governed agent runtime](agent-runtime.md)
 - [Workflow, evaluator, and auditor API](integration.md)
 - [Named credentials and route access](identity.md)

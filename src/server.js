@@ -10,6 +10,7 @@ import { pilotInstaller } from './pilot.js';
 import { riskRegister } from './risk.js';
 import { complianceRegister } from './compliance.js';
 import { validationAttestations } from './validation-attestation.js';
+import { agentInventory } from './agents.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
@@ -101,6 +102,15 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/agent-runs' || path === '/api/agent-runs/close') {
+    const id = field(body, 'id');
+    const existing = agents.runById(id);
+    const requested = path === '/api/agent-runs' ? field(body, 'deployment') : existing?.deployment;
+    if (!principal.deployments.has(requested) || (existing && existing.deployment !== requested)) {
+      fail(403, 'This credential is not scoped for the agent run deployment.');
+    }
+    return;
+  }
   const operation = { '/api/gates': 'gate', '/api/claims': 'claim', '/api/events': 'event' }[path];
   const id = field(body, 'id');
   const requested = body.deployment == null && operation === 'claim' ? undefined : field(body, 'deployment');
@@ -121,9 +131,12 @@ transaction(() => {
   }
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
+  agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
   validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
+
+const agents = agentInventory({ db, sql, field, fail, now, record });
 
 function submitValidation(body) {
   const attestation = validationAttestation.verify(body);
@@ -181,6 +194,13 @@ function ingest(body) {
     event.tier = field(body, 'tier');
   }
   if (body.actionDigest != null) event.actionDigest = actionDigest(body);
+  if (body.runId != null) {
+    event.runId = field(body, 'runId');
+    const run = agents.runById(event.runId);
+    if (!run || run.deployment !== event.deployment || run.agent !== event.agent) {
+      fail(409, 'Outcome must identify the registered agent and deployment for its run.');
+    }
+  }
   const payload = JSON.stringify(event);
   const existing = sql('SELECT * FROM events WHERE id = ?').get(event.id);
   if (existing) {
@@ -330,6 +350,19 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, { requirements: compliance.dashboard() });
     }
+    if (request.method === 'GET' && path.startsWith('/api/agent-runs/')) {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      let id;
+      try { id = decodeURIComponent(path.slice('/api/agent-runs/'.length)); }
+      catch { fail(400, 'Invalid agent run ID.'); }
+      const after = url.searchParams.get('after') ?? '0';
+      if (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after))) fail(400, 'Invalid trace cursor.');
+      return send(200, agents.trace(field({ id }, 'id'), Number(after)));
+    }
+    if (request.method === 'GET' && path === '/api/agents') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, agents.dashboard());
+    }
     if (request.method === 'GET' && path === '/api/risks') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, { risks: risk.dashboard() });
@@ -359,6 +392,9 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/agents': ['operator', body => ({ data: agents.publish(body) })],
+      '/api/agent-runs': ['ingest', body => ({ data: agents.open(body) })],
+      '/api/agent-runs/close': ['ingest', body => ({ data: agents.close(body) })],
       '/api/risks': ['operator', body => ({ data: risk.create(body) })],
       '/api/risks/treat': ['operator', body => ({ data: risk.treat(body) })],
       '/api/risks/review': ['verifier', body => ({ data: risk.review(body) })],

@@ -46,6 +46,12 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
       }
       return { actionDigest, expiresAt: claim.result.expires_at };
     },
+    async openRun(run) {
+      return (await request('agent-runs', run)).result;
+    },
+    async closeRun(id) {
+      return (await request('agent-runs/close', { id })).result;
+    },
     async report(event) {
       return (await request('events', event)).result;
     },

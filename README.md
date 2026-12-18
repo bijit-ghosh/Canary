@@ -29,6 +29,7 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 | Platform capability | What ships |
 | --- | --- |
 | Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
+| Agent inventory and traces | Versioned ownership and tool permissions, with run-level visibility into gate decisions, claims, and outcomes. [Guide](docs/agent-inventory.md) |
 | Governed agent runtime | A trusted Node adapter checks allowed tools and action size, claims exact action bytes, and separates outcome recovery from dispatch. [Runtime guide](docs/agent-runtime.md) |
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
 | Continuous validation | Canary checks freshness at admission and can require signed validation from pinned evaluators. Independent jobs and reviewers supply results and references. |

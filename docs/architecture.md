@@ -82,6 +82,10 @@ The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox pol
 
 The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
 
+## Agent inventory and run traces
+
+A [published agent revision](agent-inventory.md) binds ownership and allowed actions to an external release reference. Run-bound attempts are checked at gate and claim time. The trace joins admission, claim, and outcome records while preserving the original revision for review.
+
 ## Enforcement changes and trust
 
 The [governed runtime](agent-runtime.md) connects gate and claim requests to a trusted tool dispatcher, bounds allowed actions, and delivers execution outcomes separately. A named ingestion credential can be restricted to specific deployments, in addition to its method and route permissions. Authorization checks associated gate or event records before scoped writes. Registered workflows can require [signed evaluator attestations](validation-attestation.md), and the same trust checks apply to admission, claims, deployment readiness, and policy simulation.
