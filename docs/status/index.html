@@ -33,26 +33,26 @@
 <header>
   <h1>Canary project status</h1>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>2187d3c046308f87c09f0dd47f2207bb856a534a</code></dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>54a627abcca69997e8ff23231f372e9f04863735</code></dd></div>
   </dl>
 </header>
 <section>
   <h2>What changed</h2>
   <ul>
-    <li>Added priority-ordered deployment, validation, compliance, and outcome signals in <code>src/monitoring.js</code>.</li>
-    <li>Added the authenticated poll endpoint and dashboard snapshot in <code>src/server.js</code>.</li>
-    <li>Added the monitoring panel in <code>public/index.html</code> and <code>public/app.js</code>.</li>
-    <li>Documented signal semantics and tested late outcome reconciliation in <code>docs/monitoring.md</code> and <code>test/monitoring.test.js</code>.</li>
+    <li>Added versioned per-run claim caps and remaining capacity in traces in <code>src/agents.js</code>.</li>
+    <li>Added exhausted-run signals in <code>src/monitoring.js</code>.</li>
+    <li>Added opt-in one-request gate and claim in <code>src/safety.js</code>, <code>src/server.js</code>, and <code>src/client.js</code>.</li>
+    <li>Exercised concurrent claims and role scope in <code>test/agents.test.js</code> and <code>test/atomic-admission.test.js</code>.</li>
   </ul>
 </section>
 <section>
   <h2>Decisions</h2>
   <ul>
-    <li>Group overdue claims by deployment to show delivery gaps without one signal per action.</li>
-    <li>Use existing audit and readiness records as the source for polling and dashboard views.</li>
-    <li><strong>Open decision.</strong> Choose the first enterprise notification destination. Recommend connecting the polling endpoint to the existing incident queue, using signal IDs for correlation.</li>
+    <li>Charge successful claims, including unused or expired claims, because authorization was issued.</li>
+    <li>Keep the two-request flow available while adapters opt into atomic admission.</li>
+    <li><strong>Open decision.</strong> Set enterprise-wide budgets for workflows that can open multiple runs. Recommend deriving them from independently verified impact limits and a trusted run identity.</li>
   </ul>
 </section>
 <section>
@@ -63,30 +63,31 @@
     <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
   </div>
   <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> <code>npm test</code> passed all 20 tests. The monitoring test covers role permissions, the overdue boundary, and late outcome delivery.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> The quickstart, dashboard JavaScript syntax, and documentation links passed.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Browser rendering of the monitoring panel and connection to an enterprise incident queue.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Hosted CI for the reviewed source commit was pending when this snapshot was prepared.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> All 21 tests passed. Concurrent attempts shared one remaining claim, and atomic admission also honored an exhausted budget.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> Quickstart and relative documentation links passed.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Enterprise traffic performance and multi-run spending limits.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Hosted CI and legacy database upgrade were outside this local verification.</li>
   </ul>
 </section>
 <section>
   <h2>Risks and red flags</h2>
   <ul>
-    <li>A missing outcome is a delivery or execution uncertainty and needs downstream reconciliation.</li>
-    <li>Pollers should account for the 100-signal response limit and check the returned total and truncation flag.</li>
+    <li>A per-run cap leaves aggregate impact dependent on upstream run creation and identity controls.</li>
+    <li>Claim counts measure authorized attempts. Currency, data volume, and actual side effects require independent metering.</li>
   </ul>
 </section>
 <section>
   <h2>Next steps</h2>
   <ol>
-    <li>Connect one enterprise incident queue to the monitoring API in a sandbox.</li>
-    <li>Measure outcome delivery delays against the five-minute grace period.</li>
-    <li>Run behavioral evaluations to establish independent drift baselines.</li>
+    <li>Define cross-run budgets by trusted principal and deployment.</li>
+    <li>Validate the atomic path in an enterprise adapter and measure latency.</li>
+    <li>Connect exhaustion signals to the institution’s incident workflow.</li>
   </ol>
 </section>
 <section>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
     <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
   </ol>
