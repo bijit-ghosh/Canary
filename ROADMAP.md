@@ -6,6 +6,10 @@ Canary’s product objective is to make assurance, risk treatment, compliance ev
 
 Canary 1.0.0 adds named route-scoped credentials, independently reviewed risk treatment, policy simulation, assurance metrics, and verified snapshot recovery. The self-hosted, single-workspace service connects scoped responsible scaling policies, admission gates and execution claims, independent validation, incident holds, remediation, and checkpoint-verifiable audit evidence. The [compliance evidence register](docs/compliance.md) maps an enterprise requirement to a deployment and action control, records independent assessments, and surfaces when they become stale.
 
+## Execution boundary
+
+The [reference tool gateway](docs/tool-gateway.md) separates workflow credentials from downstream tool credentials, checks atomic admission, and uses a persistent outcome outbox. Validate exclusive downstream access first, then extend the boundary to an enterprise MCP integration, approval queues, identity federation, and independently anchored evidence.
+
 ## Proposed horizons
 
 | Horizon | Challenge | Capability to build | Acceptance evidence |

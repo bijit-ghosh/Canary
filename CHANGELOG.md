@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a credential-holding tool gateway with fixed upstream routing, atomic admission, and durable outcome delivery.
+
 - Added an opt-in single request for a gate and execution claim, preserving the existing two-request flow.
 
 - Added optional claim budgets per agent run, with remaining capacity in traces and exhaustion signals in monitoring.

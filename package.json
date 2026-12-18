@@ -13,7 +13,8 @@
     "quickstart": "node examples/quickstart.js",
     "verify:evidence": "node scripts/verify-evidence.js",
     "recovery": "node scripts/database-recovery.js",
-    "assurance:review": "node scripts/assurance-review.js"
+    "assurance:review": "node scripts/assurance-review.js",
+    "tool:gateway": "node scripts/tool-gateway.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
@@ -33,6 +34,7 @@
     "./client": "./src/client.js",
     "./evidence": "./src/evidence.js",
     "./validation-attestation": "./src/validation-attestation.js",
-    "./runtime": "./src/runtime.js"
+    "./runtime": "./src/runtime.js",
+    "./gateway": "./src/gateway.js"
   }
 }
