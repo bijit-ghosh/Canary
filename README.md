@@ -77,4 +77,4 @@ Canary currently runs as a single-instance, single-workspace service. Proposed m
 | [`releases/`](releases/) | Versioned scope and verification notes |
 | [`.github/workflows/`](.github/workflows/) | Tests and package build checks |
 
-[Documentation index](docs/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+[Documentation index](docs/README.md) · [Project status](docs/status/index.html) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
