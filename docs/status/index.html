@@ -33,26 +33,26 @@
 <header>
   <h1>Canary project status</h1>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>12b60a1b34fee130b11e0e574fe20b37a3d90534</code></dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>2187d3c046308f87c09f0dd47f2207bb856a534a</code></dd></div>
   </dl>
 </header>
 <section>
   <h2>What changed</h2>
   <ul>
-    <li>Added independent action reconciliation against stored gates, claims, and outcomes in <code>src/coverage.js</code> and <code>src/server.js</code>.</li>
-    <li>Added read-only candidate policy regressions and a command that distinguishes gaps from request failures in <code>src/coverage.js</code> and <code>scripts/assurance-review.js</code>.</li>
-    <li>Added regression coverage for missing runtime evidence, unexpected policy decisions, and the command’s exit status in <code>test/coverage.test.js</code>.</li>
-    <li>Documented review inputs, boundaries, and the five-year direction in <code>docs/coverage-review.md</code> and <code>docs/agent-assurance-program.md</code>.</li>
+    <li>Added priority-ordered deployment, validation, compliance, and outcome signals in <code>src/monitoring.js</code>.</li>
+    <li>Added the authenticated poll endpoint and dashboard snapshot in <code>src/server.js</code>.</li>
+    <li>Added the monitoring panel in <code>public/index.html</code> and <code>public/app.js</code>.</li>
+    <li>Documented signal semantics and tested late outcome reconciliation in <code>docs/monitoring.md</code> and <code>test/monitoring.test.js</code>.</li>
   </ul>
 </section>
 <section>
   <h2>Decisions</h2>
   <ul>
-    <li>Use independent downstream observations as the coverage denominator so actions missing from Canary can still surface.</li>
-    <li>Reuse the policy simulator for regression reviews so scenarios exercise the decision engine without issuing execution claims.</li>
-    <li><strong>Open decision.</strong> Choose a first system-of-record integration. Recommend a sandbox tool with stable action IDs and an export controlled separately from the workflow adapter.</li>
+    <li>Group overdue claims by deployment to show delivery gaps without one signal per action.</li>
+    <li>Use existing audit and readiness records as the source for polling and dashboard views.</li>
+    <li><strong>Open decision.</strong> Choose the first enterprise notification destination. Recommend connecting the polling endpoint to the existing incident queue, using signal IDs for correlation.</li>
   </ul>
 </section>
 <section>
@@ -63,32 +63,31 @@
     <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
   </div>
   <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> <code>npm test</code> passed all 19 tests, including coverage and regression review.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> <code>npm run quickstart</code> exercised denial, authorized execution, incident recovery, and verification of 30 journal entries.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> <code>node scripts/check-doc-links.js</code> found that relative documentation links resolve.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> A live enterprise system-of-record integration and its observation coverage were outside the synthetic tests.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> GitHub Actions run <code>50309434531</code> succeeded for the reviewed commit.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> GitHub Pages availability was not confirmed.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> <code>npm test</code> passed all 20 tests. The monitoring test covers role permissions, the overdue boundary, and late outcome delivery.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> The quickstart, dashboard JavaScript syntax, and documentation links passed.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Browser rendering of the monitoring panel and connection to an enterprise incident queue.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Hosted CI for the reviewed source commit was pending when this snapshot was prepared.</li>
   </ul>
 </section>
 <section>
   <h2>Risks and red flags</h2>
   <ul>
-    <li>The reconciliation result covers the inputs submitted. Missing observations can hide gaps outside that input.</li>
-    <li>A passing synthetic regression suite covers the selected cases. Live tool behavior requires independent evidence.</li>
+    <li>A missing outcome is a delivery or execution uncertainty and needs downstream reconciliation.</li>
+    <li>Pollers should account for the 100-signal response limit and check the returned total and truncation flag.</li>
   </ul>
 </section>
 <section>
   <h2>Next steps</h2>
   <ol>
-    <li>Pilot reconciliation against one independent sandbox tool export.</li>
-    <li>Turn confirmed gaps into owned risks and repeatable policy regressions.</li>
-    <li>Measure how reliably the pilot collects and correlates in-scope actions.</li>
+    <li>Connect one enterprise incident queue to the monitoring API in a sandbox.</li>
+    <li>Measure outcome delivery delays against the five-minute grace period.</li>
+    <li>Run behavioral evaluations to establish independent drift baselines.</li>
   </ol>
 </section>
 <section>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
     <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
   </ol>
 </section>
