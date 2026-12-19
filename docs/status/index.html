@@ -25,7 +25,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <p class="kicker">Board briefing</p>
   <h1>Canary 1.3.0 RC 1 | Board status</h1>
   <p class="lead">Canary checks proposed AI actions before connected business systems carry them out. It records the decision and the reported outcome for audit.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T23:30:20Z">2026-12-19T23:30:20Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>50b1bd20519d11bd5cf36bb2599a1c41b1311673</code></p>
+  <p class="meta">Updated <time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>71a886adac12f228661668798fd21631ca029d19</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
@@ -48,14 +48,14 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="changes">What changed in 1.3.0 RC 1</h2>
   <div class="columns">
     <div><h3>What was already in place</h3><p>Canary 1.2.0 governed agent actions through a gateway, paused high-risk requests for review, and recorded their outcomes.</p></div>
-    <div><h3>What the latest release adds</h3><p>Canary can now record how a model was trained and how client data may be used, based on evidence provided. It can block an action when required evidence is missing or expired, and link the decision to the model profile.</p></div>
+    <div><h3>What the latest release adds</h3><p>Canary can now record how a model was trained and how client data may be used, based on evidence provided. It can block an action when required evidence is missing or expired, and link the decision to the model profile. A research area records reviewed interpretability experiments, and runtime signals can trigger an incident hold.</p></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Release verification</h2>
-    <p><span class="status verified">Verified.</span> All 35 tests passed, including a model assurance scenario for expired reviews, unknown data terms, and a profile update after authorization. Package checksums and the packaged quickstart passed.</p>
+    <p><span class="status verified">Verified.</span> All 49 tests passed, including a model assurance scenario for expired reviews, unknown data terms, and a profile update after authorization. Package checksums and the packaged quickstart passed.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Risks and open gaps</h2>
@@ -75,11 +75,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><code>src/model-assurance.js</code> stores versioned profiles and independent reviews.</li>
     <li><code>src/safety.js</code> checks current model evidence before gating, claiming, and tier promotion.</li>
     <li><code>src/server.js</code> exposes the protected inventory and decision trace.</li>
+    <li><code>src/interpretability.js</code> and <code>src/runtime-monitor.js</code> add research evidence and incident response.</li>
     <li><code>test/model-assurance.test.js</code> exercises the reference workflow.</li>
   </ul>
   <h2>History</h2>
   <ol>
-    <li><time datetime="2026-12-19T23:30:20Z">2026-12-19T23:30:20Z (UTC)</time> · Packaged the model assurance release candidate.</li>
+    <li><time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Packaged and verified the combined model assurance release candidate.</li>
+    <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
     <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
     <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
     <li><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time> · Verified and packaged Canary 1.2.0 at <code>703f9ce</code>.</li>
@@ -88,8 +90,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
-    <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
-
   </ol>
 </details>
 <footer><a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1">Release and packages</a> · <a href="../architecture.md">Technical architecture</a> · <a href="../../releases/v1.3.0-rc.1/README.md">Release scope and remaining work</a></footer>
