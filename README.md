@@ -48,11 +48,15 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 | 🧭 | **Advisory review** | An isolated advisor role and a frozen advice snapshot. Escalation follows fixed rules, with assessor-family diversity. Advice has no execution authority. |
 | 🔬 | **Interpretability plane** | Preregistered experiments, provenance hashes and independent review. Results link to decisions as context only. [Guide](docs/interpretability.md) |
 | 🔌 | **Tool gateway and runtime** | A credential-holding gateway with a durable outbox, payload rules and reconciliation of uncertain sends, plus a governed Node runtime. [Gateway](docs/tool-gateway.md) · [Runtime](docs/agent-runtime.md) |
-| 📜 | **Audit evidence** | Hash-chained journal, export-only auditor access, checkpoints, anchors and an offline verifier. [Guide](docs/evidence-verification.md) |
+| 📜 | **Audit evidence** | Hash-chained journal, export-only auditor access, checkpoints, anchors, external checkpoint exchange and an offline verifier. [Guide](docs/evidence-verification.md) · [Exchange](docs/audit-exchange.md) |
 | 🗂️ | **Compliance and risk** | Versioned requirements mapped to action controls, with reviews that expire when versions or evidence age. [Register](docs/compliance.md) · [Risk](docs/risk.md) |
-| 📊 | **Coverage and monitoring** | Per-deployment coverage of what is enforced, observing or assumed. Also prioritized signals and policy simulation. [Coverage](docs/coverage-review.md) · [Monitoring](docs/monitoring.md) |
+| 🎯 | **Intent and cumulative limits** | Allowed-purpose rules backed by independent, digest-bound consent attestations. Rolling claim ceilings per deployment and agent across runs. [Intent](docs/intent-guardrails.md) · [Budgets](docs/claim-budgets.md) |
+| 🪪 | **Workload identity** | Route-scoped named keys, plus OIDC workload tokens verified against pinned issuer keys and subject mappings. [Identity](docs/identity.md) · [OIDC](docs/oidc.md) |
+| 🧩 | **MCP and provider connectors** | The gateway speaks MCP. Node adapters cover OpenAI-style and Anthropic tool definitions. [Connectors](docs/mcp-connectors.md) |
+| 🔁 | **Counterfactual replay** | Replays bounded trace fixtures through the real policy simulator in CI, with an evidence report. [Replay](docs/trace-replay.md) |
+| 📊 | **Coverage and monitoring** | Per-deployment coverage of what is enforced, observing or assumed. Also prioritized signals and policy simulation, with webhook forwarding of alerts. [Coverage](docs/coverage-review.md) · [Monitoring](docs/monitoring.md) · [Webhooks](docs/alert-webhook.md) |
 
-> Rows covering assurance profiles, advisory review, the interpretability plane, runtime response, outbox reconciliation and evidence gates describe **unreleased** work on the current development branch. The [changelog](CHANGELOG.md) and the [status page](docs/status/index.html) say what is tested and what is not.
+> Released in [1.2.0](releases/v1.2.0/README.md): intent guardrails, claim budgets, OIDC, MCP connectors, replay and checkpoint exchange. Rows covering assurance profiles, advisory review, the interpretability plane, runtime response, outbox reconciliation and evidence gates describe **unreleased** work on the current development branch. The [changelog](CHANGELOG.md) and the [status page](docs/status/index.html) say what is tested and what is not.
 
 ## How it works
 
@@ -84,7 +88,7 @@ The first failure decides the outcome, and the full trace is stored. [Architectu
 
 | You are… | Start with |
 | --- | --- |
-| **An enterprise platform or risk team** putting agents in front of regulated workflows | The [regulated pilot guide](docs/regulated-pilot.md) and the paused starter baselines for banking, fintech and insurance in [release 1.1.0](releases/v1.1.0/README.md). |
+| **An enterprise platform or risk team** putting agents in front of regulated workflows | The [regulated pilot guide](docs/regulated-pilot.md) and the paused starter baselines for banking, fintech and insurance in [release 1.2.0](releases/v1.2.0/README.md). |
 | **A safety or evaluation team** that needs evidence an auditor will accept | [Validation attestation](docs/validation-attestation.md), the [evidence gates](docs/evidence-gates.md) and the [interpretability plane](docs/interpretability.md). |
 | **An agent or tool builder** wiring the boundary into a runtime | The [governed runtime](docs/agent-runtime.md), the [tool gateway](docs/tool-gateway.md) and the [integration contract](docs/integration.md). |
 | **Evaluating it yourself** | The [quickstart](#quickstart) below, then the dashboard with `npm run demo`. |
@@ -174,6 +178,8 @@ npm run evidence:gates   # runs evidence gates G1–G10 and reports pass/fail pe
 npm run verify:evidence  # offline check of a journal export against a trusted checkpoint
 npm run recovery         # checkpoint-verified SQLite backup and restore
 npm run load:local       # single-machine latency and burst smoke test
+npm run trace:replay     # counterfactual replay of trace fixtures through the policy simulator
+npm run audit:exchange   # upload a checkpoint to external storage and read it back
 ```
 
 The evidence gates are local, synthetic checks. They do not stand in for target-environment load tests, independent penetration testing or a real pilot. [What each gate proves](docs/evidence-gates.md) · [Pilot and market work that code cannot finish](docs/pilot-and-market.md)
@@ -182,7 +188,7 @@ The evidence gates are local, synthetic checks. They do not stand in for target-
 
 Run Canary self-hosted with Docker Compose, as API-only, or as an internal Node package. The dashboard is optional. [Packaging and deployment](docs/packaging.md) · [Operations](docs/operations.md) · [Recovery](docs/recovery.md)
 
-**Current limits:** Canary runs as a single-instance, single-workspace service on SQLite. Enterprise identity federation, multi-tenant isolation and high availability are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
+**Current limits:** Each Canary workspace runs as a single-instance service on SQLite. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. Live identity federation, shared multi-tenant storage and high availability are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
 
 ## Repository map
 

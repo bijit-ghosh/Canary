@@ -96,6 +96,8 @@ A [published agent revision](agent-inventory.md) binds ownership and allowed act
 
 ## Enforcement changes and trust
 
+[Intent and consent](intent-guardrails.md) tie independently recorded purpose evidence to the action digest. [Rolling budgets](claim-budgets.md) count recorded claims across runs inside the claim transaction. The [MCP gateway](mcp-connectors.md) exposes the same admission and approval path to tool clients. [OIDC workload identity](oidc.md) maps pinned issuer claims to existing scoped principals.
+
 The [human approval queue](human-approval.md) gives operators a time-bounded review of exact action bytes, impact, and rollback. Gate and claim both verify the approval against the current deployment and control versions.
 
 The [reference tool gateway](tool-gateway.md) separates agent credentials from tool credentials, requests atomic admission, and persists outcomes for delivery. Deployments must restrict downstream ingress for the gateway to be the exclusive execution path.
@@ -117,5 +119,7 @@ The [recovery command](recovery.md) copies a consistent SQLite snapshot, checks 
 Export from the dashboard or use `GET /api/evidence` with an operator, verifier, or auditor key. The offline verifier checks format 1 sequences and hashes using the same canonical serialization as the journal writer. Teams can compare an export against a checkpoint kept outside the service. Checkpoints authenticate the history through the anchored sequence. Later entries receive chain-consistency checks. [Offline verifier and checkpoint workflow](evidence-verification.md)
 
 ## Capacity and deployment model
+
+[Isolated workspace instances](workspace-isolation.md) use separate Compose networks, listeners, and SQLite volumes. The [audit exchange](audit-exchange.md) sends compact checkpoints to external storage. [Trace replay](trace-replay.md) exercises candidate policies in CI using bounded fixtures.
 
 The supported topology is one service instance with a durable SQLite volume. Dashboard action, validation, and gate tables show up to the latest 100 records per category. Evidence export includes the full journal. Plan for journal growth and whole-export size. Multi-workspace data isolation, per-user identity, and multi-instance availability require further architecture work. See [operations](operations.md).

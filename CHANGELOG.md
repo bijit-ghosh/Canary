@@ -15,6 +15,12 @@
 - Added an interpretability research plane with preregistration, provenance hashes and independent review. Findings never affect admission.
 - Added an external anchor register, an intent-to-outcome provenance view, multi-process race and restore tests, evidence gates and a local latency smoke script.
 
+## [1.2.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0)
+
+- Added scoped OIDC workload tokens, consent-backed intent guardrails, and rolling cross-run claim budgets.
+- Added MCP and provider tool adapters and per-workspace Compose isolation.
+- Added repeatable counterfactual CI replay and external checkpoint exchange with framework evidence indexes.
+
 ## [1.1.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0)
 
 - Added asynchronous, risk-tiered human approval with exact-action review and expiration.

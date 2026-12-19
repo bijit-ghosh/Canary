@@ -1,6 +1,6 @@
 {
   "name": "canary-assurance",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,7 +16,10 @@
     "assurance:review": "node scripts/assurance-review.js",
     "tool:gateway": "node scripts/tool-gateway.js",
     "evidence:gates": "node scripts/evidence-gates.js",
-    "load:local": "node scripts/local-load.js"
+    "load:local": "node scripts/local-load.js",
+    "trace:replay": "node scripts/trace-replay.js",
+    "audit:exchange": "node scripts/audit-exchange.js",
+    "alerts:forward": "node scripts/forward-alerts.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [
@@ -37,6 +40,8 @@
     "./evidence": "./src/evidence.js",
     "./validation-attestation": "./src/validation-attestation.js",
     "./runtime": "./src/runtime.js",
-    "./gateway": "./src/gateway.js"
+    "./gateway": "./src/gateway.js",
+    "./tool-connectors": "./src/tool-connectors.js",
+    "./audit-exchange": "./src/audit-exchange.js"
   }
 }

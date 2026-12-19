@@ -132,6 +132,14 @@ test('gateway payload rules reject malformed arguments before any admission', as
   assert.equal((await send('c', { to: 'x'.repeat(21) }))[0], 422);
   assert.equal((await send('d', { to: 'x', body: { nested: { deeper: 'x' } } }))[0], 422);
   assert.equal(admissions, 0, 'rejected arguments never reach Canary');
+  // The MCP tool path enforces the same rules before admission.
+  const viaMcp = await (await fetch('http://127.0.0.1:' + gateway.server.address().port + '/mcp', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + config.callerKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'canary_execute', arguments: { id: 'mcp-a', actionJson: JSON.stringify({ to: 'x', cc: 'y' }) } } }) })).json();
+  assert.equal(viaMcp.result.isError, true);
+  assert.equal(viaMcp.result.content[0].text, 'Tool arguments violate the gateway payload rules.');
+  assert.equal(admissions, 0, 'rejected MCP arguments never reach Canary');
   assert.equal((await send('e', { to: 'x', body: 'hello' }))[0], 503, 'valid arguments proceed to admission');
   assert.equal(admissions, 1);
 });

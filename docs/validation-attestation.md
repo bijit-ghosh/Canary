@@ -1,33 +1,46 @@
 # Signed validation evidence
 
-Require Ed25519 signatures on validation submissions from evaluator jobs. Configure `CANARY_VALIDATION_ATTESTATION` as a JSON object keyed by deployment. Each deployment contains a `keys` object mapping key IDs to Ed25519 public PEM values, plus an optional `maxAgeSeconds` (1–3600, default 300). Keep signing keys in evaluator-controlled secret storage. The verifier API credential and the signing key can be held and rotated separately.
+Pin the public key of an independent evaluation producer to a deployment. Canary checks the producer's Ed25519 signature in addition to the verifier's API authorization. A signature covers the deployment, policy version, check, verdict, evidence reference, key identifier, timestamp, and nonce.
+
+Set the server's `CANARY_VALIDATION_ATTESTATION` environment variable to a JSON object keyed by deployment ID. Each entry contains a `keys` object mapping stable IDs to PEM-encoded Ed25519 public keys, plus an optional `maxAgeSeconds` from 1 to 3600. The default is 300 seconds.
 
 ```json
 {
-  "payments-pilot": {
+  "payment-pilot": {
     "maxAgeSeconds": 300,
-    "keys": { "evaluator-1": "<Ed25519 SPKI public key PEM>" }
+    "keys": { "release-evaluator": "-----BEGIN PUBLIC KEY-----\n<public key bytes>\n-----END PUBLIC KEY-----" }
   }
 }
 ```
 
-Keep PEM newlines JSON-escaped when passing the configuration as an environment variable.
+Once a deployment is configured, its signed-evidence requirement persists in SQLite. Include the pinned public keys in the service configuration when restoring or restarting. A missing rule, missing key, or changed key fingerprint makes prior evidence ineligible for that deployment. During rotation, add the new key under a distinct ID, collect current signed evidence for each required check, and then remove the retired key. Keep the private key with the evaluation producer.
 
-Submit the existing validation fields and an `attestation` object with `keyId`, canonical UTC `issuedAt` including milliseconds, a unique base64url-compatible `nonce` of 16–128 characters, and a base64url Ed25519 `signature`. Canary allows up to 30 seconds of forward clock skew. The signature covers the deployment, policy version, check, verdict, evidence reference, key ID, issuance time, and nonce. The pinned key fingerprint and signature are recorded in the journal. When the body includes structured `evaluation` metadata ([assurance modes](assurance-modes.md#evaluation-evidence)), `validationSigningBytes` produces `canary.validation.v2` bytes that also cover the normalized suite, dataset digest, held-out flag, metric, score, threshold, direction and uncertainty. Without `evaluation`, the v1 bytes are unchanged.
+## Sign and submit
+
+A producer creates a fresh nonce and a UTC timestamp with milliseconds. The Canary runtime permits up to 30 seconds of future clock skew. Use the Node subpath below or sign the same byte representation with the producer's approved tooling.
+
+When the body includes structured `evaluation` metadata ([assurance modes](assurance-modes.md#evaluation-evidence)), `validationSigningBytes` produces `canary.validation.v2` bytes. These also cover the normalized suite, dataset digest, held-out flag, metric, score, threshold, direction, uncertainty and artifact digest. Without `evaluation`, the v1 bytes are unchanged.
 
 ```js
 import { randomUUID, sign } from 'node:crypto';
 import { validationSigningBytes } from 'canary-assurance/validation-attestation';
 
-const validation = {
-  deployment: 'payments-pilot', version: 1,
-  check: 'capability', verdict: 'pass', evidence: 'eval-run-42',
+const body = {
+  deployment: 'payment-pilot',
+  version: 1,
+  check: 'capability',
+  verdict: 'pass',
+  evidence: 'evaluation-run:2026-12-17-001',
 };
-const envelope = { keyId: 'evaluator-1', issuedAt: new Date().toISOString(), nonce: randomUUID() };
-const signature = sign(null, validationSigningBytes(validation, envelope), evaluatorPrivateKey).toString('base64url');
-await verifierClient.submitValidation({ ...validation, attestation: { ...envelope, signature } });
+const envelope = {
+  keyId: 'release-evaluator',
+  issuedAt: new Date().toISOString(),
+  nonce: randomUUID(),
+};
+const signature = sign(null, validationSigningBytes(body, envelope), privateKey).toString('base64url');
+// Submit { ...body, attestation: { ...envelope, signature } } to POST /api/validations.
 ```
 
-On startup, Canary persists enrollment for each configured deployment. Existing unsigned validations become untrusted there. Removing a deployment’s key configuration leaves its admission blocked until valid pinned keys and trusted evidence are available. Replacing or removing a pin invalidates evidence tied to that pin. Other deployments continue to use the existing verifier-key submission path. Submit newly signed evidence after rotating keys. The deployment policy still determines how long an accepted validation supports admission.
+The payload is a UTF-8 compact JSON array in this order: `"canary.validation.v1"`, deployment, integer policy version, check, verdict, evidence, key ID, timestamp, nonce. Trim the deployment, check, verdict, and evidence strings before serializing. Encode the 64-byte signature as unpadded base64url. Generate a new nonce when preparing a new submission. A valid signature with a previously accepted nonce returns a conflict. The replay record and validation are committed together.
 
-[Identity and route scopes](identity.md) · [Architecture](architecture.md)
+The readiness evaluator checks pin eligibility whenever it checks evidence for a protected deployment. Evidence admission, policy simulation, execution claims, and recovery from incidents use this readiness check. Freshness at intake uses `maxAgeSeconds`. Continued eligibility follows the deployment's regular validation expiration and current key pins. The journal records the evaluated result and associated attestation with the accepted key fingerprint.

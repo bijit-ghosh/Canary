@@ -2,6 +2,7 @@
 
 | Version | Scope |
 | --- | --- |
+| [1.2.0](v1.2.0/README.md) | Enterprise assurance expansion across the ten workstreams |
 | [1.1.0](v1.1.0/README.md) | Credential-holding gateway, human approval, and runtime governance |
 | [1.0.0](v1.0.0/README.md) | Scoped identity, risk treatment, policy simulation, assurance operations, and recovery |
 | [0.2.0](v0.2.0/README.md) | Regulated-sector pilot baselines, versioned compliance evidence, and offline evidence verification |

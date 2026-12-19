@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { authenticateOidc, loadOidcIssuers, registerOidcPrincipal } from './oidc.js';
 
 const requiredRoles = ['ingest', 'operator', 'verifier'];
 const validRoles = [...requiredRoles, 'auditor', 'advisor', 'researcher'];
@@ -19,14 +20,20 @@ function readPrincipals(path) {
   if (!file || file.version !== 1 || !Array.isArray(file.principals)) {
     throw new Error('The Canary credentials file must contain version 1 and a principals array.');
   }
+  const issuers = loadOidcIssuers(file.oidcIssuers);
   const ids = new Set();
-  return file.principals.map((principal, index) => {
+  const principals = file.principals.map((principal, index) => {
     if (!principal || typeof principal.id !== 'string' || !identityPattern.test(principal.id) ||
         ids.has(principal.id) || !validRoles.includes(principal.role) ||
-        typeof principal.keySha256 !== 'string' || !fingerprintPattern.test(principal.keySha256) ||
         !Array.isArray(principal.allow) || !principal.allow.length ||
         principal.allow.some(route => typeof route !== 'string' || !routePattern.test(route))) {
       throw new Error('Invalid named principal at index ' + index + '.');
+    }
+    const staticKey = principal.keySha256 !== undefined;
+    const federated = principal.oidc !== undefined;
+    if (staticKey === federated ||
+        (staticKey && (typeof principal.keySha256 !== 'string' || !fingerprintPattern.test(principal.keySha256)))) {
+      throw new Error('Each named principal requires either a key fingerprint or an OIDC subject mapping.');
     }
     let expiresAt = Infinity;
     if (principal.expiresAt !== undefined) {
@@ -46,12 +53,16 @@ function readPrincipals(path) {
       throw new Error('Only an ingest principal can be marked as a gateway, using gateway: true, at index ' + index + '.');
     }
     ids.add(principal.id);
-    return {
-      id: principal.id, role: principal.role, digest: Buffer.from(principal.keySha256, 'hex'),
-      expiresAt, deployments: deployments === undefined ? null : new Set(deployments), gateway: principal.gateway === true,
+    const record = {
+      id: principal.id, role: principal.role, expiresAt,
+      deployments: deployments === undefined ? null : new Set(deployments), gateway: principal.gateway === true,
       allow: principal.allow.map(route => route.split(/ |\//)),
     };
+    if (staticKey) record.digest = Buffer.from(principal.keySha256, 'hex');
+    else registerOidcPrincipal(issuers, principal.oidc, record);
+    return record;
   });
+  return { issuers, principals };
 }
 
 export function createIdentity(env, demo) {
@@ -68,33 +79,37 @@ export function createIdentity(env, demo) {
   const path = env.CANARY_CREDENTIALS_FILE;
   if (requireNamed && !path) throw new Error('CANARY_REQUIRE_NAMED_CREDENTIALS needs CANARY_CREDENTIALS_FILE.');
 
+  // Static-key principals need distinct digests. OIDC-mapped principals carry no key digest.
   function assemble(named) {
-    const all = [...legacy, ...named];
-    if (new Set(all.map(principal => principal.digest.toString('hex'))).size !== all.length) {
+    const all = [...legacy, ...named.principals];
+    const keyed = all.filter(principal => principal.digest);
+    if (new Set(keyed.map(principal => principal.digest.toString('hex'))).size !== keyed.length) {
       throw new Error('Every Canary credential must have a distinct key.');
     }
     const time = Date.now();
     if (requiredRoles.some(role => !all.some(principal => principal.role === role && principal.expiresAt > time))) {
       throw new Error('Configure an active Canary credential for each of ingest, operator, and verifier.');
     }
-    return all;
+    return { all, keyed, issuers: named.issuers };
   }
-  let principals = assemble(path ? readPrincipals(path) : []);
+  let current = assemble(path ? readPrincipals(path) : { issuers: new Map(), principals: [] });
 
   // Re-reads the named-principal file so rotation and revocation take effect without a restart.
   // A file that fails validation leaves the previous set active and throws for the caller to log.
   function reload() {
     if (!path) throw new Error('No CANARY_CREDENTIALS_FILE is configured.');
-    principals = assemble(readPrincipals(path));
-    return { principals: principals.filter(principal => principal.id).length };
+    current = assemble(readPrincipals(path));
+    return { principals: current.all.filter(principal => principal.id).length };
   }
 
   function authenticate(header) {
     const key = header?.match(/^Bearer (.+)$/i)?.[1];
     if (!key) return null;
     const candidate = digest(key);
-    const principal = principals.find(entry => timingSafeEqual(candidate, entry.digest));
-    if (!principal || principal.expiresAt <= Date.now() || principal.id && key.length < 24) return null;
+    const principal = current.keyed.find(entry => timingSafeEqual(candidate, entry.digest));
+    const now = Date.now();
+    if (!principal) return authenticateOidc(key, current.issuers, now);
+    if (principal.expiresAt <= now || principal.id && key.length < 24) return null;
     return principal;
   }
 

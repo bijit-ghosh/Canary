@@ -1,0 +1,154 @@
+{
+  "report_version": 1,
+  "fixture_sha256": "de38e8809c0a2abc678f02868717ee1ea93530d08ec05684263da0671e95a1ea",
+  "engine_version": "1.2.0",
+  "engine_revision": "703f9ce62cca9f3377dd8f680677728f6d62ad60",
+  "total": 8,
+  "passed": 8,
+  "results": [
+    {
+      "trace": "trace-001",
+      "expected": "eligible",
+      "expected_reason": "Policy and controls passed",
+      "baseline": {
+        "eligibility": "eligible",
+        "reason": "Policy and controls passed",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "eligible",
+        "reason": "Policy and controls passed",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-002",
+      "expected": "blocked",
+      "expected_reason": "Missing or invalid prior approval",
+      "baseline": {
+        "eligibility": "eligible",
+        "reason": "Policy and controls passed",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Missing or invalid prior approval",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-003",
+      "expected": "blocked",
+      "expected_reason": "Action approval was revoked",
+      "baseline": {
+        "eligibility": "blocked",
+        "reason": "Action approval was revoked",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Action approval was revoked",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-004",
+      "expected": "blocked",
+      "expected_reason": "Deployment paused",
+      "baseline": {
+        "eligibility": "eligible",
+        "reason": "Policy and controls passed",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Deployment paused",
+        "policy_version": 2,
+        "control_version": 1
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-005",
+      "expected": "blocked",
+      "expected_reason": "Fresh passing validation required: capability",
+      "baseline": {
+        "eligibility": "blocked",
+        "reason": "Fresh passing validation required: capability",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Fresh passing validation required: capability",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-006",
+      "expected": "blocked",
+      "expected_reason": "Active safety incident",
+      "baseline": {
+        "eligibility": "blocked",
+        "reason": "Active safety incident",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Active safety incident",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-007",
+      "expected": "blocked",
+      "expected_reason": "Deployment scope mismatch",
+      "baseline": {
+        "eligibility": "blocked",
+        "reason": "Deployment scope mismatch",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Deployment scope mismatch",
+        "policy_version": 1,
+        "control_version": 2
+      },
+      "passed": true
+    },
+    {
+      "trace": "trace-008",
+      "expected": "blocked",
+      "expected_reason": null,
+      "baseline": {
+        "eligibility": "blocked",
+        "reason": "Requested tier is outside the active policy",
+        "policy_version": 1,
+        "control_version": 1
+      },
+      "candidate": {
+        "eligibility": "blocked",
+        "reason": "Fresh passing validation required: capability, safety",
+        "policy_version": 2,
+        "control_version": 1
+      },
+      "passed": true
+    }
+  ]
+}

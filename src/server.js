@@ -14,6 +14,8 @@ import { validationAttestations } from './validation-attestation.js';
 import { coverageReview } from './coverage.js';
 import { agentInventory } from './agents.js';
 import { approvalQueue } from './approval-queue.js';
+import { intentGuardrails } from './intent.js';
+import { claimBudgets } from './claim-budgets.js';
 import { safetyEngine } from './safety.js';
 import { assuranceProfiles } from './assurance-profile.js';
 import { advisoryAssessments } from './advisory.js';
@@ -193,7 +195,9 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   profileFor: deployment => profiles.current(deployment),
   advisory: (...args) => advisories.assess(...args),
   evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
-  agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
+  intentAdmission: (...args) => intent.evaluate(...args),
+  agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
+    claimBudget.admissionIssue(deployment, input),
   actor: () => requestIdentity.getStore() ?? null,
   quorumIssue: (id, quorum) => reviews.quorumIssue(id, quorum),
   resolutionIssue: incidentId => monitor.resolutionIssue(incidentId),
@@ -213,6 +217,8 @@ const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident
   profileFor: deployment => profiles.current(deployment) });
 
 const agents = agentInventory({ db, sql, field, fail, now, record });
+const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
+const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
 // Records where a journal checkpoint was published outside Canary (for example a transparency
@@ -326,6 +332,7 @@ function ingest(body) {
       fail(409, 'Outcome must identify the registered agent and deployment for its run.');
     }
   }
+  if (body.intent != null) event.intent = field(body, 'intent', 64);
   const payload = JSON.stringify(event);
   const existing = sql('SELECT * FROM events WHERE id = ?').get(event.id);
   if (existing) {
@@ -560,6 +567,10 @@ const server = createServer(async (request, response) => {
       }
       return send(200, reviews.publicStatus(id));
     }
+    if (request.method === 'GET' && ['/api/intent/rules', '/api/claim-budgets'].includes(path)) {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, path === '/api/intent/rules' ? { rules: intent.list() } : { budgets: claimBudget.dashboard() });
+    }
     if (request.method === 'GET' && path === '/api/dashboard') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const requirements = compliance.dashboard();
@@ -579,6 +590,9 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/claim-budgets': ['operator', body => ({ data: claimBudget.publish(body) })],
+      '/api/intent/rules': ['operator', body => ({ data: intent.publish(body) })],
+      '/api/intent/attestations': ['verifier', body => ({ data: intent.attest(body) })],
       '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
       '/api/evidence/anchors': ['operator', body => ({ data: anchor(body) })],
       '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],

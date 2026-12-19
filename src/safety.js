@@ -10,7 +10,8 @@ const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
 
 export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
   agentAdmissionIssue = () => null, humanReview = () => null, profileFor = defaultProfile, advisory = noAdvice,
-  evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null }) {
+  evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null,
+  intentAdmission = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -233,7 +234,12 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const scope = current && JSON.parse(current.scope);
     const validation = current && readiness(current, '', time);
     const review = humanReview(deployment, eventId, input, current, control, time);
-    if (review?.expires && validation?.expires) validation.expires = Math.min(validation.expires, review.expires);
+    const intent = intentAdmission(deployment, eventId, input, current, control, time);
+    for (const restriction of [review, intent]) {
+      if (restriction?.expires && validation?.expires) {
+        validation.expires = Math.min(validation.expires, restriction.expires);
+      }
+    }
     const advice = current ? advisory(deployment, eventId, input, profile, approval) : noAdvice();
     const approvalRequired = Boolean(control?.require_approval) || profile.approvals === 'all';
     const approvalMatches = approval && approval.reference === input.approvalRef &&
@@ -248,6 +254,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ['approval_revocation', () => revocationFor(eventId) ? approvalRevoked : null],
       ['human_review_queue', () => review?.issue ?? null],
       ['validation_freshness', () => validation.issue],
+      ['intent_attestation', () => intent?.issue ?? null],
       ['agent_revision', () => agentAdmissionIssue(deployment, input)],
       ['action_control', () => !control ? 'Missing action control' : null],
       ['execution_path', () => simulated || profile.executionPath !== 'gateway' || caller().gateway ? null
@@ -270,11 +277,11 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       control_version: control?.version ?? null, profile_version: profile.version,
       approval_required: approvalRequired, approval_mode: profile.approvals, approval_quorum: profile.approvalQuorum ?? 1,
       execution_path: profile.executionPath ?? 'any', caller: simulated ? null : caller().label,
-      checks: trace, validation_checks: validation?.checks ?? [],
+      checks: trace, validation_checks: validation?.checks ?? [], intent_attestation_id: intent?.id ?? null,
       semantic_review: advice,
       basis: 'Deterministic rule trace over recorded state; advisory assessments can only add a denial or escalation.',
     };
-    return { current, control, validation, reason, review, profile, advice, explanation };
+    return { current, control, validation, reason, review, profile, advice, explanation, intent };
   }
 
   function proposedAction(body) {
@@ -285,6 +292,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       tier: field(body, 'tier'), approvalRef: body.approvalRef == null ? null : field(body, 'approvalRef'),
       actionDigest: actionDigest(body) };
     if (body.runId != null) input.runId = field(body, 'runId');
+    if (body.intent != null) input.intent = field(body, 'intent', 64);
     if (sql('SELECT 1 FROM gates WHERE event_id = ?').get(eventId) ||
         sql('SELECT 1 FROM events WHERE id = ?').get(eventId)) {
       fail(409, 'Event ID already used. Query gate status to reconcile a delivery timeout.');
@@ -342,7 +350,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   function gate(body) {
     const { deployment, eventId, input } = proposedAction(body);
     const evaluation = evaluate(deployment, eventId, input);
-    const { current, validation, reason, review } = evaluation;
+    const { current, validation, reason, review, intent } = evaluation;
     const control = evaluation.control;
     if (review?.issue && reason === review.issue) fail(409, review.issue);
     const at = now();
@@ -354,7 +362,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       .get(eventId, deployment, current?.version ?? null, JSON.stringify(input), control?.version ?? null,
         reason ? 'deny' : 'allow', reason ?? 'Policy and controls passed', at, expiresAt, profile.version,
         JSON.stringify(explanation), caller().label, Number(caller().gateway));
-    record('ingest', 'gate.decision', result);
+    record('ingest', 'gate.decision', intent?.id ? { ...result, intent_attestation_id: intent.id } : result);
     return withoutExplanation(result);
   }
 
@@ -439,7 +447,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     }
     const result = sql('INSERT INTO execution_claims VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
       .get(id, digest, gate.version, gate.control_version, claimedAt, expiresAt);
-    record('ingest', 'execution.claimed', { ...result, deployment: gate.deployment });
+    record('ingest', 'execution.claimed', { ...result, deployment: gate.deployment,
+      ...(eligibility.intent?.id ? { intent_attestation_id: eligibility.intent.id } : {}) });
     return { status: 201, data: { ...result, decision: 'allow' } };
   }
 
@@ -450,7 +459,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     if (!deployment && !requireGate && !revoked) return null;
     const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(event.id);
     const request = gate && JSON.parse(gate.request);
-    const matches = request && ['action', ...scopes, 'approvalRef', 'tier', 'actionDigest', 'runId']
+    const matches = request && ['action', ...scopes, 'approvalRef', 'tier', 'actionDigest', 'runId', 'intent']
       .every(key => request[key] === event[key]);
     const issue = revoked ? approvalRevoked
       : !deployment ? 'Missing required execution gate'
