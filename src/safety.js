@@ -11,6 +11,7 @@ const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
 export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
   agentAdmissionIssue = () => null, humanReview = () => null, profileFor = defaultProfile, advisory = noAdvice,
   evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null,
+  modelAssuranceProfile = () => null, modelAssuranceIssue = () => null,
   intentAdmission = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
@@ -139,7 +140,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         (!previous && tier !== tiers[0])) fail(409, 'Start in sandbox and advance one tier at a time.');
     if (previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier)) {
       if (active(deployment) || previous.paused) fail(409, 'Resolve the incident and resume before scaling.');
-      const invalid = readiness(previous, '', time).issue;
+      const invalid = readiness(previous, '', time).issue ?? modelAssuranceIssue(deployment, JSON.parse(previous.scope));
       if (invalid) fail(409, invalid);
     }
   }
@@ -353,6 +354,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const { current, validation, reason, review, intent } = evaluation;
     const control = evaluation.control;
     if (review?.issue && reason === review.issue) fail(409, review.issue);
+    const modelProfile = modelAssuranceProfile(deployment);
+    if (modelProfile) input.modelAssuranceRevision = modelProfile.revision;
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
     const { profile, explanation } = evaluation;
@@ -431,6 +434,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         ? 'Claim must come from the principal that requested the gate'
       : invalidated ? 'Gate invalidated by an emergency hold'
       : claimedAt >= gate.expires_at ? 'Gate has expired'
+      : (input.modelAssuranceRevision ?? null) !== (modelAssuranceProfile(gate.deployment)?.revision ?? null)
+        ? 'Model assurance profile changed after the gate'
       : eligibility.reason ?? (eligibility.current.version !== gate.version ||
         eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed'
         : eligibility.profile.version !== (gate.profile_version ?? 0) ? 'Assurance profile changed since the gate' : null);
@@ -448,6 +453,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const result = sql('INSERT INTO execution_claims VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
       .get(id, digest, gate.version, gate.control_version, claimedAt, expiresAt);
     record('ingest', 'execution.claimed', { ...result, deployment: gate.deployment,
+      ...(input.modelAssuranceRevision ? { model_assurance_revision: input.modelAssuranceRevision } : {}),
       ...(eligibility.intent?.id ? { intent_attestation_id: eligibility.intent.id } : {}) });
     return { status: 201, data: { ...result, decision: 'allow' } };
   }

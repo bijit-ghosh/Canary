@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [1.3.0 RC 1](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1)
+
+- Added versioned model disclosures, client data restrictions, independent evidence reviews, and a model profile decision trace.
 
 - Fixed: the offline evidence verifier rejected the checkpoint returned by `GET /api/evidence/checkpoint` because of its `journal_at` field. It now accepts that field; other extra fields are still refused.
 - Fixed: the README integration example failed with a scope mismatch because it skipped the one-time deployment setup. It now includes the setup, ships as `examples/integrate.js`, and a test runs it against a demo server.

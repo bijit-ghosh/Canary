@@ -165,6 +165,8 @@ The runtime copies the bytes it receives. Just before dispatch it checks that th
 
 ## Configure assurance per deployment
 
+The [1.3.0 release candidate](releases/v1.3.0-rc.1/README.md) adds versioned training disclosures and client data restrictions. See [model assurance](docs/model-assurance.md) for the inventory, review, and trace APIs.
+
 Operators publish a versioned profile with `POST /api/assurance/profiles`. A deployment with no profile keeps the original defaults. Canary refuses to relax a mode while the deployment has an open incident. [Full reference](docs/assurance-modes.md)
 
 | Setting | Default | Stricter options |
