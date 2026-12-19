@@ -1,0 +1,60 @@
+Canary — improvement note
+
+Purpose: identify improvements needed to move Canary from controlled pilot to enterprise use.
+
+Basis: docs/architecture.md and the project status report (main, 19 Dec 2026). This is a document-based assessment, not an independent code or production audit.
+
+Reported baseline: 23 repository tests and CI passed; gateway tests covered denial, replay and restart. Enterprise ingress, TLS, live workloads and performance remain unverified.
+
+1. Prove enforcement in a sandbox: make the gateway the only authorized tool caller, remove agent downstream credentials, and independently test direct-call denial, exact-byte binding and replay. Reconcile dispatch-before-outbox crashes.
+
+2. Harden deployment: add or validate federation and workload identity, scoped roles, credential rotation, TLS and ingress. Define workspace isolation and a path beyond single-instance SQLite where availability and durability require it.
+
+3. Validate reliability: set service objectives and test concurrency, outages, restart and backup/restore. Specify idempotency, degraded-mode behavior and recovery targets for uncertain downstream outcomes.
+
+4. Strengthen assurance: externally anchor the journal and independently verify exports. Route incidents and approvals to enterprise workflows with owners and timeouts; preserve intent-to-outcome provenance and fresh recovery evidence.
+
+5. Run a real-workload pilot, then expand adapters, policy simulation, budgets and shadow replay. Gate wider rollout on measured bypass denial, approval latency, recovery, coverage and overhead.
+
+Possible target: identity-aware policy control, exclusive tool gateways, durable isolated state, externally anchored audit and independent verification. Add high availability and tenancy only when validated needs justify them.
+
+Policy and agents recommendation: use a hybrid architecture with deterministic control. Agents or model judges assess semantic risk and gather evidence; a versioned policy at the gateway decides on a frozen evidence snapshot. Hard gates enforce scope and approval requirements, which agents cannot override. Route uncertainty, disagreement or high-impact cases to denial or human review.
+
+Why: this combines replayable enforcement and audit with broader semantic coverage. Swarm agreement can share blind spots, so independently test the judges and monitor correlated failures. Record evidence, model and policy versions, and outcomes; continuously evaluate the system.
+
+Implementation scope: Apply this hybrid to both enterprise deployments and AI safety lab initiatives, adapting policies, risk thresholds and approvals to each use case. For enterprises, integrate identity, role-based access, managed tools and incident and audit workflows. For labs, configure evaluation-specific policies, evidence capture, independent review and controlled release gates. Keep the same deterministic enforcement boundary in both, and validate agent performance and failure modes on representative workloads before expansion.
+
+Preliminary release-readiness review (19 Dec 2026; main 59468fa)
+
+Scope: This is a targeted review, not a complete repository audit. Read gateway, runtime, identity and approval-queue code; sampled gateway and pilot tests and the CI workflow. Tests were not independently run. The repository is already public. Findings below are release gates or validation gaps, not confirmed vulnerabilities.
+
+1. Enforce the real tool boundary. gateway.js holds the tool credential and runtime.js binds exact bytes to a fresh claim; gateway.test.js exercises a mock tool. For each real integration, isolate credentials and network access to the gateway and test bypass, replay, expiry, changed approvals and uncertain downstream outcomes. A voluntary wrapper alone is not an enforcement boundary. Also validate target-specific payload semantics, not just digest equality.
+
+2. Harden identity and approvals. identity.js supports named scoped principals, but legacy role keys have no expiry or route-level allowlist, and the named-principal file is loaded at startup. For enterprise use, require least-privilege named identities, rotation and timely revocation; verify reviewer identity, separation of duties, TLS and approval changes end to end.
+
+3. Prove recovery and independent assurance. server.js uses local SQLite/WAL and the gateway uses a durable outbox; gateway.test.js exercises a restart, not production availability. Test backup/restore, uncertain-outcome reconciliation, isolation, concurrency and load in the target environment. Set RTO/RPO, externally anchor audit evidence and obtain an independent security assessment before enterprise claims.
+
+Release posture: GitHub showed CI/test passing at 59468fa. The workflow runs Node 24 on Ubuntu, tests, quickstart, Docker and package checks. This is useful evidence, not production validation. For today's release, describe the supported scope and limitations as a bounded pilot; defer enterprise-readiness claims until the gates are demonstrated.
+
+Evidence pointers (partial file reads): src/gateway.js:20-160; src/runtime.js:34-69; src/identity.js:53-85; src/server.js:25-29; src/approval-queue.js:28-93; test/gateway.test.js:10-116; CI workflow ci.yml:11-33.
+
+Validation assurance: per-deployment Ed25519 attestation is opt-in. An unconfigured deployment that has never enrolled keys can accept unsigned validation; after enrollment, removing keys fails closed. For sensitive production use, require signed, independently performed validation, verify the deployment configuration and exercise enrollment, rotation and missing-key behavior before release. This is a configuration and assurance gap, not proof of an exploit. See src/validation-attestation.js:69-83 and the trusts check.
+
+Recovery evidence: src/recovery.js builds and verifies a standalone SQLite snapshot; test/recovery.test.js exercises live WAL, checkpointed restore, tamper and overwrite rejection locally. The test was read, not independently run. Validate full service and gateway recovery, off-site backups and measured RTO/RPO in the target environment. A checkpoint anchors only through its recorded sequence (src/evidence.js:16-47).
+
+Admission and approval evidence: test/atomic-admission.test.js:10-87 checks a duplicate concurrent admission in an in-memory server and verifies denial and journal records. test/approval-queue.test.js:6-58 checks role restrictions, expiry, denial and stale review after control changes. These tests were read, not independently run; they do not establish multi-process or production-load behavior, real connector mediation, or enterprise human-identity separation.
+
+Holistic improvement plan — proposed, not implemented
+Target: 10/10. Release gates must be demonstrated in target environments; the repository review and reported tests above do not establish production readiness.
+
+P0: Gateway-only egress, scoped identity, exact-action approvals and one-use claims. Test bypass and replay.
+P1: Reconcile outcomes; anchor evidence; test recovery and review.
+Explain policy decisions and link traces. Pilot with labs and enterprises; measure ROI and pricing.
+
+Safety lab improvements — proposed
+Objectives: detect and contain unsafe behavior, measure residual risk, support reproducible research, and enable rapid recovery.
+Evaluation plane: version models, datasets, tests and thresholds. Run before release and on change; bind results to the model and deployment.
+Runtime: isolate experiments; monitors flag risk for policy and escalation. Test stop and rollback.
+Interpretability plane: connect lab tools and model hooks where access permits; version methods and test fidelity.
+Modes: audit, approval and controls can be  enabled as needed; show active coverage.
+Gate: agree thresholds; measure held-out failure rates and response time; review independently.
