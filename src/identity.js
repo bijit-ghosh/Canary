@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const requiredRoles = ['ingest', 'operator', 'verifier'];
-const validRoles = [...requiredRoles, 'auditor', 'advisor'];
+const validRoles = [...requiredRoles, 'auditor', 'advisor', 'researcher'];
 const scopedRoles = ['ingest', 'advisor'];
 const identityPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const fingerprintPattern = /^[a-f0-9]{64}$/;
@@ -42,10 +42,13 @@ function readPrincipals(path) {
         new Set(deployments).size !== deployments.length)) {
       throw new Error('Invalid deployment scope for named principal at index ' + index + '.');
     }
+    if (principal.gateway !== undefined && (principal.gateway !== true || principal.role !== 'ingest')) {
+      throw new Error('Only an ingest principal can be marked as a gateway, using gateway: true, at index ' + index + '.');
+    }
     ids.add(principal.id);
     return {
       id: principal.id, role: principal.role, digest: Buffer.from(principal.keySha256, 'hex'),
-      expiresAt, deployments: deployments === undefined ? null : new Set(deployments),
+      expiresAt, deployments: deployments === undefined ? null : new Set(deployments), gateway: principal.gateway === true,
       allow: principal.allow.map(route => route.split(/ |\//)),
     };
   });

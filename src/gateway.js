@@ -15,8 +15,41 @@ class GatewayError extends Error {
   }
 }
 
+// Target-specific argument rules checked before admission, so a malformed request never
+// consumes a claim. Digest equality alone does not prove the arguments make sense for the tool.
+function compilePayloadRules(rules) {
+  if (rules === undefined) return () => null;
+  const list = value => value === undefined || (Array.isArray(value) && value.every(item => typeof item === 'string' && item));
+  if (!rules || typeof rules !== 'object' || Array.isArray(rules) ||
+      Object.keys(rules).some(key => !['requiredKeys', 'allowedKeys', 'maxStringLength', 'maxDepth'].includes(key)) ||
+      !list(rules.requiredKeys) || !list(rules.allowedKeys) ||
+      (rules.maxStringLength !== undefined && (!Number.isSafeInteger(rules.maxStringLength) || rules.maxStringLength < 1)) ||
+      (rules.maxDepth !== undefined && (!Number.isSafeInteger(rules.maxDepth) || rules.maxDepth < 1))) {
+    throw new Error('Configure payloadRules with requiredKeys, allowedKeys, maxStringLength or maxDepth.');
+  }
+  const allowed = rules.allowedKeys && new Set([...rules.allowedKeys, ...(rules.requiredKeys ?? [])]);
+  return payload => {
+    const keys = Object.keys(payload);
+    if ((rules.requiredKeys ?? []).some(key => !keys.includes(key))) return 'missing required argument';
+    if (allowed && keys.some(key => !allowed.has(key))) return 'argument outside the allowlist';
+    const walk = (value, depth) => {
+      if (depth > (rules.maxDepth ?? 32)) return 'arguments nested too deeply';
+      if (typeof value === 'string') return value.length > (rules.maxStringLength ?? Infinity) ? 'argument string too long' : null;
+      if (value && typeof value === 'object') {
+        for (const item of Object.values(value)) {
+          const issue = walk(item, depth + 1);
+          if (issue) return issue;
+        }
+      }
+      return null;
+    };
+    return walk(payload, 1);
+  };
+}
+
 export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, targetKey,
-  scope, agent, action, outboxPath, allowLoopbackHttp = false }) {
+  scope, agent, action, outboxPath, allowLoopbackHttp = false, payloadRules, adminKey }) {
+  const checkPayload = compilePayloadRules(payloadRules);
   const keys = [callerKey, canaryKey, targetKey];
   if (keys.some(key => typeof key !== 'string' || !/^[!-~]{24,}$/.test(key)) ||
       new Set(keys).size !== keys.length) throw new Error('Use three distinct gateway credentials of at least 24 characters.');
@@ -154,6 +187,8 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
           actionJson: payload.actionJson, blastRadius: payload.blastRadius, rollbackPlan: payload.rollbackPlan });
         return send(202, review);
       }
+      const violation = checkPayload(payload);
+      if (violation) throw new GatewayError(422, 'Tool arguments violate the gateway payload rules: ' + violation + '.');
       await runtime.execute({ id, action, actionBytes, approvalRef, runId });
       send(200, { id, status: 'forwarded', outcome: 'queued' });
     } catch (error) {

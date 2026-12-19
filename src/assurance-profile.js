@@ -13,6 +13,9 @@ export const profileDefaults = Object.freeze({
   minConfidence: 0.6,
   runtimeMonitor: 'record',
   evaluationEvidence: 'optional',
+  approvalQuorum: 1,
+  executionPath: 'any',
+  signedValidation: 'optional',
 });
 
 const choices = {
@@ -21,6 +24,8 @@ const choices = {
   escalateAt: riskLevels,
   runtimeMonitor: ['record', 'hold'],
   evaluationEvidence: ['optional', 'required'],
+  executionPath: ['any', 'gateway'],
+  signedValidation: ['optional', 'required'],
 };
 
 function normalize(body, fail) {
@@ -34,6 +39,7 @@ function normalize(body, fail) {
     if ((key === 'minAssessors' || key === 'minAssessorFamilies') && (!Number.isInteger(value) || value < 1 || value > 9)) {
       fail(400, key + ' must be an integer from 1 to 9.');
     }
+    if (key === 'approvalQuorum' && ![1, 2].includes(value)) fail(400, 'approvalQuorum must be 1 or 2.');
     if (key === 'minConfidence' && (typeof value !== 'number' || !(value >= 0 && value <= 1))) {
       fail(400, 'minConfidence must be a number from 0 to 1.');
     }
@@ -85,7 +91,8 @@ export function assuranceProfiles({ db, sql, field, fail, now, record, attestati
   function relaxations(previous, next) {
     const rank = (key, value) => choices[key]?.indexOf(value) ?? value;
     const relaxed = [];
-    for (const key of ['approvals', 'semanticReview', 'runtimeMonitor', 'evaluationEvidence', 'minAssessors', 'minAssessorFamilies']) {
+    for (const key of ['approvals', 'semanticReview', 'runtimeMonitor', 'evaluationEvidence', 'minAssessors',
+      'minAssessorFamilies', 'approvalQuorum', 'executionPath', 'signedValidation']) {
       if (rank(key, next[key]) < rank(key, previous[key])) relaxed.push(key);
     }
     if (riskLevels.indexOf(next.escalateAt) > riskLevels.indexOf(previous.escalateAt)) relaxed.push('escalateAt');
@@ -106,16 +113,28 @@ export function assuranceProfiles({ db, sql, field, fail, now, record, attestati
     const profile = current(deployment);
     const approvalActions = sql('SELECT action FROM controls WHERE require_approval = 1 ORDER BY action').all()
       .map(row => row.action);
-    const signed = attestationRequired(deployment);
+    const keys = attestationRequired(deployment);
+    const signed = keys || profile.signedValidation === 'required';
+    const controls = sql('SELECT action, version, require_approval, review_tier FROM controls ORDER BY action').all();
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const paths = sql(`SELECT COUNT(*) AS claims, COALESCE(SUM(gates.via_gateway), 0) AS via_gateway,
+      COALESCE(SUM(gates.principal LIKE '%:%'), 0) AS named FROM execution_claims JOIN gates USING (event_id)
+      WHERE gates.deployment = ? AND execution_claims.claimed_at >= ?`).get(deployment, since);
     const boundaries = [
       { control: 'deterministic_admission', state: 'enforced',
         detail: 'Scope, tier, incident, pause, validation freshness, controls and agent revision are checked at gate and claim.' },
-      { control: 'single_use_claim', state: 'enforced', detail: 'One claim per attempt bound to the exact action digest.' },
+      { control: 'single_use_claim', state: 'enforced',
+        detail: 'One claim per attempt bound to the exact action digest; a gate requested by a named principal can be claimed only by that principal.' },
+      { control: 'execution_path', state: profile.executionPath === 'gateway' ? 'enforced' : 'disabled',
+        detail: profile.executionPath === 'gateway'
+          ? 'Gates and claims must come from an ingest principal registered as a gateway.'
+          : 'Any ingest credential can request admission.' },
       { control: 'audit_journal', state: 'enforced',
         detail: 'Hash-chained journal is always on; it cannot be disabled because every other claim depends on it.' },
       { control: 'human_approval', state: profile.approvals === 'all' ? 'enforced' : approvalActions.length ? 'partial' : 'disabled',
-        detail: profile.approvals === 'all' ? 'Every action in this deployment requires a digest-bound approval.'
-          : 'Approval required only for controlled actions: ' + (approvalActions.join(', ') || 'none') + '.' },
+        detail: (profile.approvals === 'all' ? 'Every action in this deployment requires a digest-bound approval.'
+          : 'Approval required only for controlled actions: ' + (approvalActions.join(', ') || 'none') + '.') +
+          (profile.approvalQuorum > 1 ? ' Approvals need two distinct reviewers through the review queue.' : '') },
       { control: 'semantic_review', state: profile.semanticReview === 'required' ? 'enforced'
         : profile.semanticReview === 'advisory' ? 'observing' : 'disabled',
         detail: profile.semanticReview === 'off' ? 'Advisory risk assessments are not consulted.'
@@ -128,15 +147,19 @@ export function assuranceProfiles({ db, sql, field, fail, now, record, attestati
         detail: profile.evaluationEvidence === 'required' ? 'Passing validations must carry held-out evaluation metadata that meets its threshold.'
           : 'Structured evaluation metadata is accepted but not required.' },
       { control: 'signed_validation', state: signed ? 'enforced' : 'disabled',
-        detail: signed ? 'Validations require an Ed25519 attestation from an enrolled key.' : 'Unsigned validation is accepted.' },
+        detail: keys ? 'Validations require an Ed25519 attestation from an enrolled key.'
+          : signed ? 'Signed validation is required but no keys are configured, so validations are untrusted (fail closed).'
+          : 'Unsigned validation is accepted.' },
     ];
     return {
       deployment, policy_version: policy.version, profile,
-      boundaries,
+      boundaries, action_controls: controls,
+      claims_last_30_days: { total: paths.claims, via_gateway_principal: paths.via_gateway, named_principal: paths.named },
       gaps: boundaries.filter(boundary => ['disabled', 'optional', 'observing', 'partial'].includes(boundary.state))
         .map(boundary => boundary.control),
       external_assumptions: [
         'The trusted adapter or gateway is the only path to the tool; Canary cannot verify network exclusivity.',
+        'A gateway credential identifies the caller, not the network path; protect it like the tool credential.',
         'Already-dispatched work is stopped by the workflow, not by Canary.',
       ],
       limitations: [

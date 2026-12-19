@@ -181,7 +181,10 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   advisory: (...args) => advisories.assess(...args),
   evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
-  validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
+  actor: () => requestIdentity.getStore() ?? null,
+  quorumIssue: (id, quorum) => reviews.quorumIssue(id, quorum),
+  validationTrusted: (deployment, id) => (profiles.current(deployment).signedValidation !== 'required' ||
+    validationAttestation.required(deployment)) && validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
 const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
@@ -246,7 +249,12 @@ function approve(body, fromReview = false) {
   return approval;
 }
 
-const reviews = approvalQueue({ db, sql, field, fail, now, record, approve: body => approve(body, true) });
+const reviews = approvalQueue({ db, sql, field, fail, now, record, approve: body => approve(body, true),
+  voter: () => {
+    const principal = requestIdentity.getStore();
+    return principal?.id ? 'operator:' + principal.id : 'operator';
+  },
+  quorumFor: deployment => profiles.current(deployment).approvalQuorum });
 
 function ingest(body) {
   const event = Object.fromEntries(

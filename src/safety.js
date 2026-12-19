@@ -10,7 +10,7 @@ const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
 
 export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
   agentAdmissionIssue = () => null, humanReview = () => null, profileFor = defaultProfile, advisory = noAdvice,
-  evaluationIssue = () => null }) {
+  evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -63,6 +63,14 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   const gateColumns = sql("PRAGMA table_info('gates')").all().map(column => column.name);
   if (!gateColumns.includes('profile_version')) db.exec('ALTER TABLE gates ADD COLUMN profile_version INTEGER');
   if (!gateColumns.includes('explanation')) db.exec('ALTER TABLE gates ADD COLUMN explanation TEXT');
+  if (!gateColumns.includes('principal')) db.exec('ALTER TABLE gates ADD COLUMN principal TEXT');
+  if (!gateColumns.includes('via_gateway')) db.exec('ALTER TABLE gates ADD COLUMN via_gateway INTEGER');
+  // Label for the authenticated caller; named principals are bound to their gates.
+  const caller = () => {
+    const principal = actor();
+    return { label: principal?.id ? principal.role + ':' + principal.id : principal?.role ?? null,
+      named: Boolean(principal?.id), gateway: Boolean(principal?.gateway) };
+  };
   const withoutExplanation = row => {
     if (!row) return row;
     const { explanation, ...rest } = row;
@@ -219,7 +227,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   // first failing check decides; later checks are reported as not evaluated.
   function evaluate(deployment, eventId, input, {
     current = lookup(deployment), control = findControl(input.action), time = Date.now(),
-    profile = profileFor(deployment),
+    profile = profileFor(deployment), simulated = false,
   } = {}) {
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
     const scope = current && JSON.parse(current.scope);
@@ -242,7 +250,10 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ['validation_freshness', () => validation.issue],
       ['agent_revision', () => agentAdmissionIssue(deployment, input)],
       ['action_control', () => !control ? 'Missing action control' : null],
-      ['prior_approval', () => approvalRequired && !approvalMatches ? 'Missing or invalid prior approval' : null],
+      ['execution_path', () => simulated || profile.executionPath !== 'gateway' || caller().gateway ? null
+        : 'Execution must come through a registered gateway credential'],
+      ['prior_approval', () => approvalRequired && !approvalMatches ? 'Missing or invalid prior approval'
+        : approvalRequired && profile.approvalQuorum > 1 ? quorumIssue(eventId, profile.approvalQuorum) : null],
       ['semantic_review', () => advice.issue],
     ];
     let reason = null;
@@ -257,7 +268,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       decision: reason ? 'deny' : 'allow', reason: reason ?? 'Policy and controls passed',
       evaluated_at: new Date(time).toISOString(), policy_version: current?.version ?? null,
       control_version: control?.version ?? null, profile_version: profile.version,
-      approval_required: approvalRequired, approval_mode: profile.approvals,
+      approval_required: approvalRequired, approval_mode: profile.approvals, approval_quorum: profile.approvalQuorum ?? 1,
+      execution_path: profile.executionPath ?? 'any', caller: simulated ? null : caller().label,
       checks: trace, validation_checks: validation?.checks ?? [],
       semantic_review: advice,
       basis: 'Deterministic rule trace over recorded state; advisory assessments can only add a denial or escalation.',
@@ -322,8 +334,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     return {
       simulated: true,
       evaluated_at: new Date(time).toISOString(),
-      live: summarize(evaluate(deployment, eventId, input, { current: livePolicy, control: liveControl, time })),
-      candidate: summarize(evaluate(deployment, eventId, input, { current: draftPolicy, control: draftControl, time })),
+      live: summarize(evaluate(deployment, eventId, input, { current: livePolicy, control: liveControl, time, simulated: true })),
+      candidate: summarize(evaluate(deployment, eventId, input, { current: draftPolicy, control: draftControl, time, simulated: true })),
     };
   }
 
@@ -337,10 +349,11 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
     const { profile, explanation } = evaluation;
     const result = sql(`INSERT INTO gates (event_id, deployment, version, request, control_version, decision,
-      reason, at, expires_at, profile_version, explanation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
+      reason, at, expires_at, profile_version, explanation, principal, via_gateway)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
       .get(eventId, deployment, current?.version ?? null, JSON.stringify(input), control?.version ?? null,
         reason ? 'deny' : 'allow', reason ?? 'Policy and controls passed', at, expiresAt, profile.version,
-        JSON.stringify(explanation));
+        JSON.stringify(explanation), caller().label, Number(caller().gateway));
     record('ingest', 'gate.decision', result);
     return withoutExplanation(result);
   }
@@ -391,6 +404,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       : observed ? 'Execution already reported'
       : gate?.decision !== 'allow' ? 'No allowed gate for this action'
       : input.actionDigest !== digest ? 'Action digest does not match the gate'
+      : gate.principal?.includes(':') && gate.principal !== caller().label
+        ? 'Claim must come from the principal that requested the gate'
       : invalidated ? 'Gate invalidated by an emergency hold'
       : claimedAt >= gate.expires_at ? 'Gate has expired'
       : eligibility.reason ?? (eligibility.current.version !== gate.version ||
@@ -448,6 +463,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         .get(JSON.stringify({ note, at: now() }), body.id);
     } else {
       if (incident.status !== 'contained') fail(409, 'Contain the incident before verification.');
+      const outstanding = resolutionIssue(incident.id);
+      if (outstanding) fail(409, outstanding);
       const issue = readiness(lookup(incident.deployment), JSON.parse(incident.response).at).issue;
       if (issue) fail(409, issue);
       updated = sql("UPDATE safety_incidents SET status = 'resolved', resolution = ? WHERE id = ? RETURNING *")
