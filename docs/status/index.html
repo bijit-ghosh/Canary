@@ -22,10 +22,10 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <body>
 <main>
 <header>
-  <p class="kicker">Canary · Board briefing · Release 1.2.0</p>
-  <h1>Assurance for autonomous AI actions</h1>
-  <p class="lead">Canary checks whether an AI agent’s proposed action is authorized, within limits, and backed by evidence before a connected enterprise tool executes it.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code></p>
+  <p class="kicker">Board briefing</p>
+  <h1>Canary 1.2.0 | Board status</h1>
+  <p class="lead">Canary checks proposed AI actions before connected business systems carry them out. It records the decision and the reported outcome for audit.</p>
+  <p class="meta">Updated <time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
@@ -33,28 +33,23 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="architecture">How Canary works</h2>
   <figure>
     <div class="flow">
-      <div class="node model"><h3>Models &amp; agents</h3><p>The enterprise’s model or agent proposes an action through HTTP or MCP.</p></div>
+      <div class="node model"><h3>Models &amp; agents</h3><p>An AI agent asks to take an action.</p></div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="node canary"><h3>Canary assurance platform</h3><p>Verify workload identity and check policy, purpose, consent, and rolling limits. Pause high-risk actions for review. Issue a single-use execution authorization.</p></div>
+      <div class="node canary"><h3>Canary assurance platform</h3><p>Canary checks the request and pauses high-risk actions for human approval.</p></div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="node enterprise"><h3>Enterprise systems</h3><p>The gateway holds the tool credential and dispatches the authorized action to a configured enterprise tool.</p></div>
+      <div class="node enterprise"><h3>Enterprise systems</h3><p>The connected business system acts once Canary clears the request.</p></div>
     </div>
-    <p class="evidence"><strong>End-to-end evidence</strong> · Canary links the authorization and reported outcome in its journal, forwards monitoring alerts, and can export audit checkpoints.</p>
-    <figcaption>Enforcement depends on the enterprise restricting downstream tool permissions to the gateway.</figcaption>
+    <p class="evidence"><strong>End-to-end evidence</strong> · Canary records why an action was allowed and what the business system reported back.</p>
+    <figcaption>The business must configure the connected system so agents can act only through Canary.</figcaption>
   </figure>
 </section>
 
 <section aria-labelledby="changes">
   <h2 id="changes">What changed in 1.2.0</h2>
-  <table>
-    <thead><tr><th scope="col">Area</th><th scope="col">Before · 1.1.0</th><th scope="col">Latest · 1.2.0</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Enforcement</th><td>HTTP gateway and risk-tiered human review.</td><td>MCP gateway and Node adapters for OpenAI-style and Anthropic tool definitions.</td></tr>
-      <tr><th scope="row">Alignment</th><td>Exact-action approval and per-run claim budgets.</td><td>Independent purpose and consent attestations, plus rolling caps across runs.</td></tr>
-      <tr><th scope="row">Deployment</th><td>Single-workspace SQLite pilot with configured credentials.</td><td>Scoped OIDC workload identity and isolated Compose workspaces with separate state and credentials.</td></tr>
-      <tr><th scope="row">Audit &amp; monitoring</th><td>Journal, policy simulations, and monitoring signals.</td><td>Repeatable trace replay, durable alert forwarding, and external checkpoint readback with illustrative regulatory evidence indexes.</td></tr>
-    </tbody>
-  </table>
+  <div class="columns">
+    <div><h3>What was already in place</h3><p>Canary 1.1.0 sent high-risk actions to a human reviewer and recorded the approval before the tool could act.</p></div>
+    <div><h3>What the latest release adds</h3><p>Canary 1.2.0 connects to more agent setups, checks the stated purpose and consent, and limits repeated actions across runs. It can also send alerts and export audit evidence.</p></div>
+  </div>
 </section>
 
 <div class="columns">
@@ -64,23 +59,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Risks and open gaps</h2>
-    <p><span class="status unverified">Unverified in production.</span> Exclusive tool access, live federation and connectors, independent retention, and failover. Semantic intent evaluation, complete lineage, and shared high-availability storage remain open.</p>
+    <p><span class="status unverified">Unverified in production.</span> We still need to verify that Canary works with live business systems, that audit records are retained independently, and that the service can recover from an outage.</p>
   </section>
 </div>
 
 <section class="priority" aria-labelledby="decision">
-  <h2 id="decision">Recommended decision</h2>
-  <p>Approve one controlled enterprise sandbox. Canary keeps tool credentials inside the gateway and requires a separate verifier for purpose and consent.</p>
-  <ol>
-    <li>Choose one consequential workflow and prove that the gateway is its only authorized tool caller.</li>
-    <li>Validate reviewer routing, workload identity, and independent audit retention with the enterprise.</li>
-    <li>Require failover, capacity, and semantic intent evidence before wider rollout.</li>
-  </ol>
+  <h2 id="decision">Decision requested</h2>
+  <p>Approve a pilot for one business workflow. Before expanding, verify that agents cannot bypass Canary, that approvals reach the right people, and that audit evidence is retained.</p>
 </section>
 
 <details>
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
+  <p>The release keeps business system credentials inside the gateway and uses a separate verifier for purpose and consent. The next priorities are to qualify one live integration, confirm audit retention, and test recovery before expanding.</p>
   <ul>
     <li>MCP and provider adapters in <code>src/mcp.js</code> and <code>src/tool-connectors.js</code>.</li>
     <li>Intent and rolling limits in <code>src/intent.js</code> and <code>src/claim-budgets.js</code>.</li>
@@ -89,6 +80,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
     <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
     <li><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time> · Verified and packaged Canary 1.2.0 at <code>703f9ce</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
