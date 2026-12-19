@@ -19,6 +19,15 @@ Send the caller key as a bearer credential, a unique `Idempotency-Key` header, a
 
 Sensitive actions can start with the [human approval workflow](human-approval.md).
 
+## Argument rules and administration
+
+`payloadRules` (`CANARY_GATEWAY_PAYLOAD_RULES` in the reference script) accepts `requiredKeys`, `allowedKeys`, `maxStringLength` and `maxDepth`. The gateway checks the tool arguments against these rules before it requests admission. A violation returns 422 and does not use up a claim. These checks complement the digest binding; they do not replace validation by the tool itself.
+
+An optional `adminKey` (`CANARY_GATEWAY_ADMIN_KEY`) must differ from the other gateway keys. It enables two routes:
+
+- `GET /admin/outbox` returns pending, rejected, dispatching and uncertain counts and rows.
+- `POST /admin/reconcile` takes `{ "id", "outcome", "note" }` and calls `resolve` for an uncertain attempt.
+
 ## Enforcement boundary
 
 Give the tool credential to the gateway alone. Restrict downstream ingress and execution permissions so agents and other paths cannot invoke the protected tool directly. Keep the registered deployment tied to the fixed target configuration. Require downstream idempotency and cancellation or reconciliation procedures. This is an HTTP reference deployment for one tool action. Enterprise network enforcement and any MCP interface require integration testing at the deployment boundary.

@@ -14,7 +14,9 @@
     "verify:evidence": "node scripts/verify-evidence.js",
     "recovery": "node scripts/database-recovery.js",
     "assurance:review": "node scripts/assurance-review.js",
-    "tool:gateway": "node scripts/tool-gateway.js"
+    "tool:gateway": "node scripts/tool-gateway.js",
+    "evidence:gates": "node scripts/evidence-gates.js",
+    "load:local": "node scripts/local-load.js"
   },
   "description": "Independent assurance for autonomous actions",
   "files": [

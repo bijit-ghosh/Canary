@@ -66,3 +66,43 @@ Each row's final status is in the [status page](status/index.html).
 | D5 | Selectable modes with versions, effective time, coverage and gaps | Branch: assurance profiles | 1 |
 | D6 | Identity, policy version, digest, expiry and one-use claim bindings; gateway mediation; outbox; idempotency; ambiguous outcomes investigated; anchored evidence | Main plus branch principal binding, uncertain holds, anchors | 1, 4 |
 | D7 | Evidence gates: bypass, replay and recovery, failure and load, adversarial evaluations, drills, interpretability baselines, residual risk | Branch: [evidence gates](evidence-gates.md) with local results. Target runs are External. | 5 |
+
+## Final status on the branch
+
+Status definitions:
+
+- **Done (local)**: implemented and covered by passing local tests.
+- **Partial**: some of the item is implemented; the rest is named in the reason.
+- **Remaining**: needs work outside this repository. See [pilot and market work](pilot-and-market.md).
+
+| ID | Status | Reason |
+| --- | --- | --- |
+| N1 | Partial | Gateway principal binding, payload rules, intent-before-dispatch and uncertain holds are tested locally. Network exclusivity for real tools is unproven. |
+| N2 | Partial | Named-only mode, reload, scoped advisor and researcher roles, and gateway principals are done. Federation, TLS, ingress, tenancy and HA remain. |
+| N3 | Partial | Two-process race, restart, restore and a local latency smoke pass, and degraded modes are documented. SLO, RTO and RPO values and target load remain. |
+| N4 | Partial | Checkpoint endpoint, anchor register, provenance view and response acknowledgements are done. The external store and enterprise routing remain. |
+| N5 | Remaining | Evidence gates are defined. Pilot, adapters and shadow replay need real workloads. |
+| H1 | Done (local) | Frozen advice snapshot, a fixed escalation rule, and hard gates that come first in the evaluation order. |
+| H2 | Partial | Assessor families and miss tracking are done. Independent judge evaluation remains. |
+| H3 | Partial | Per-deployment profiles cover enterprise and lab modes. Sector presets and lab release workflows remain. |
+| R1 | Partial | Gateway payload rules are done. Per-integration semantics and isolation remain. |
+| R2 | Partial | Named-only mode, reload, quorum and voter attribution are done. TLS and enterprise reviewer identity remain. |
+| R3 | Partial | Restore, concurrency and anchors are done. Load, RTO/RPO targets and an independent assessment remain. |
+| R4 | Done (local) | Docs and the status page describe the work as a bounded pilot on an unmerged branch. |
+| R5 | Done (local) | `signedValidation: required` fails closed without keys. Key enrollment and rotation drills in production remain. |
+| R6 | Partial | Local restore-and-restart test. Off-site backups and measured RTO/RPO remain. |
+| R7 | Partial | Two-process claim race and quorum are tested. A real connector and production load remain. |
+| P0 | Partial | As N1 and R2. |
+| P1 | Partial | Reconciliation, anchors, explanations and trace links are done. Pilots, ROI and pricing remain. |
+| L1 | Done (local) | Evaluation suite, dataset and artifact digests, thresholds and uncertainty, signed v2. Canary does not run evaluations. |
+| L2 | Partial | Monitor holds, response acknowledgements and drills are done. Real stop and rollback remain. |
+| L3 | Partial | Research register, provenance and review are done. Model hooks and fidelity baselines remain. |
+| L4 | Done (local) | Assurance profiles with a coverage report. |
+| L5 | Partial | Response-time and miss metrics are done. Agreed thresholds and independent review remain. |
+| D1 | Partial | Every element has a record or control in Canary except interpretability hooks into the model. |
+| D2 | Done (local) | Signed thresholds, uncertainty and artifacts. Expiry is set by the policy lifetime, and a new policy version requires new validations. |
+| D3 | Partial | Pause is enforced. Stop, revoke and rollback are requested and tracked but performed by the workflow. |
+| D4 | Partial | As L3. |
+| D5 | Done (local) | Versions, effective time, coverage and gaps. |
+| D6 | Partial | Bindings and the outbox are done. External anchoring is a register, not a service. |
+| D7 | Partial | Ten gates have local tests. Target, load, drill and independent evidence remain. |

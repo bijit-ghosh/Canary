@@ -8,6 +8,11 @@
 - Added runtime safety signals that can hold a deployment through the incident workflow, and structured evaluation evidence covered by signed validation v2.
 - The tool gateway now persists intent before dispatch and holds uncertain outcomes for explicit reconciliation.
 - Added named-only credential mode, credential reload on SIGHUP or file change, and a journal checkpoint endpoint.
+- Claims are bound to the named principal that requested the gate. Added profile modes for a gateway-only execution path, two-person approval quorum, and required signed validation (fails closed).
+- The gateway checks argument rules before admission and offers admin routes for outbox status and reconciliation.
+- Runtime holds request stop, revoke and rollback responses. Workflows acknowledge them before an incident can be resolved, and drills measure response times.
+- Added an interpretability research plane with preregistration, provenance hashes and independent review. Findings never affect admission.
+- Added an external anchor register, an intent-to-outcome provenance view, multi-process race and restore tests, evidence gates and a local latency smoke script.
 
 ## [1.1.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0)
 

@@ -23,6 +23,8 @@
 
 - [Monitoring and alignment signals](monitoring.md)
 - [Assurance modes, advisory review, runtime monitor and decision explanations](assurance-modes.md)
+- [Interpretability research plane](interpretability.md) and [evidence gates](evidence-gates.md)
+- [Improvement inventory](improvement-inventory.md) and [pilot and market work outside the code](pilot-and-market.md)
 
 - [Operations and incident runbooks](operations.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)

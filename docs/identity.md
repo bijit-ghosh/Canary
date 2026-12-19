@@ -48,9 +48,13 @@ Set `deployments` for a named `ingest` principal that should act on a fixed set 
 
 A named ingestion principal without `deployments`, or an existing shared ingestion key, retains workspace-wide ingestion access. Operator, verifier, and auditor keys use role and route permissions. Provision separate instances for full data isolation between workspaces.
 
-## Advisor credentials
+## Advisor and researcher credentials
 
-The optional `advisor` role (`CANARY_ADVISOR_KEY` or a named principal) can submit [advisory risk assessments](assurance-modes.md) and nothing else that changes admission. Named `advisor` principals, like `ingest` principals, can carry `deployments`.
+The optional `advisor` role (`CANARY_ADVISOR_KEY` or a named principal) can submit [advisory risk assessments](assurance-modes.md) and nothing else that changes admission. The optional `researcher` role (`CANARY_RESEARCHER_KEY` or a named principal) can register and report [interpretability experiments](interpretability.md), and nothing else. Named `advisor` and `researcher` principals, like `ingest` principals, can carry `deployments`. Neither role can export evidence or read the dashboard.
+
+## Gateway principals and claim binding
+
+Mark a named ingest principal with `"gateway": true` when only a credential-holding gateway uses it. A deployment whose assurance profile sets `executionPath: gateway` accepts gates and claims only from such principals. Each gate records its caller. A gate requested by a named principal can be claimed only by the same principal.
 
 ## Rotate or revoke
 
