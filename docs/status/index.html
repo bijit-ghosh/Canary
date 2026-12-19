@@ -25,7 +25,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <p class="kicker">Board briefing</p>
   <h1>Canary 1.2.0 | Board status</h1>
   <p class="lead">Canary checks proposed AI actions before connected business systems carry them out. It records the decision and the reported outcome for audit.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code> · Reviewed main commit <code>e60e7ae39e9dae6ccef029c30ed1ca96b00372f4</code> (unreleased work merged after 1.2.0)</p>
+  <p class="meta">Updated <time datetime="2026-12-19T23:31:24Z">2026-12-19T23:31:24Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code> · Reviewed source commit <code>c1fc8e5de1735a0c22a3af69eb22128b033eec51</code> (unreleased work after 1.2.0)</p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
@@ -62,7 +62,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Release verification</h2>
-    <p><span class="status verified">Verified.</span> At release: 34 tests and eight synthetic replay cases passed. Two Compose workspaces isolated state and rejected each other’s keys. Package checksums and the unpacked Node quickstart passed. After the merge: 48 tests on Node 22 and 24, ten local evidence gates, the replay check and GitHub CI passed. All of these use synthetic data.</p>
+    <p><span class="status verified">Verified.</span> At release: 34 tests and eight synthetic replay cases passed. Two Compose workspaces isolated state and rejected each other’s keys. Package checksums and the unpacked Node quickstart passed. After the merge: 49 tests on Node 22 and 24, ten local evidence gates, the replay check and GitHub CI passed. A clean-room client test then found two problems, both now fixed: the README example skipped a required setup step, and the evidence checker rejected Canary’s own checkpoint file. All of these checks use synthetic data.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Risks and open gaps</h2>
@@ -89,6 +89,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T23:31:24Z">2026-12-19T23:31:24Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>; 49 of 49 tests passed.</li>
     <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
     <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
     <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
@@ -98,7 +99,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
-    <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
   </ol>
 </details>
 <footer><a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0">Release and packages</a> · <a href="../architecture.md">Technical architecture</a> · <a href="../../releases/v1.2.0/README.md">Ten-workstream release scope</a></footer>
