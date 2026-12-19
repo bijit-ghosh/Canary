@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Added versioned per-deployment assurance profiles (approvals, semantic review, runtime monitor, evaluation evidence) and a coverage report of enforced boundaries, gaps and assumptions.
+- Added advisory semantic risk assessments with an `advisor` role, frozen evidence snapshots, deterministic escalation to human approval, and per-assessor miss tracking.
+- Added stored decision explanations for every gate and an explanation endpoint for operators, verifiers and auditors; policy simulation now returns the check trace.
+- Added runtime safety signals that can hold a deployment through the incident workflow, and structured evaluation evidence covered by signed validation v2.
+- The tool gateway now persists intent before dispatch and holds uncertain outcomes for explicit reconciliation.
+- Added named-only credential mode, credential reload on SIGHUP or file change, and a journal checkpoint endpoint.
+
 ## [1.1.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0)
 
 - Added asynchronous, risk-tiered human approval with exact-action review and expiration.

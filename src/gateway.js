@@ -35,8 +35,22 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS tool_outbox (id TEXT PRIMARY KEY, payload TEXT NOT NULL, rejected_status INTEGER);
   `);
-  const enqueue = outbox.prepare('INSERT INTO tool_outbox (id, payload) VALUES (?, ?)');
-  const pending = outbox.prepare('SELECT id, payload FROM tool_outbox WHERE rejected_status IS NULL ORDER BY rowid LIMIT 25');
+  // States: dispatching (intent persisted before the side effect), uncertain (crash or transport
+  // failure during dispatch; needs reconciliation with the tool), ready (outcome awaiting delivery).
+  const columns = outbox.prepare("PRAGMA table_info('tool_outbox')").all().map(column => column.name);
+  if (!columns.includes('state')) outbox.exec("ALTER TABLE tool_outbox ADD COLUMN state TEXT NOT NULL DEFAULT 'ready'");
+  if (!columns.includes('resolution')) outbox.exec('ALTER TABLE tool_outbox ADD COLUMN resolution TEXT');
+  // Any intent still dispatching belongs to a previous process that stopped mid-dispatch.
+  outbox.exec("UPDATE tool_outbox SET state = 'uncertain' WHERE state = 'dispatching'");
+  const intend = outbox.prepare("INSERT INTO tool_outbox (id, payload, state) VALUES (?, ?, 'dispatching')");
+  const markUncertain = outbox.prepare("UPDATE tool_outbox SET state = 'uncertain' WHERE id = ? AND state = 'dispatching'");
+  const enqueue = outbox.prepare(`INSERT INTO tool_outbox (id, payload, state) VALUES (?, ?, 'ready')
+    ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, state = 'ready' WHERE tool_outbox.state = 'dispatching'`);
+  const pending = outbox.prepare(`SELECT id, payload FROM tool_outbox WHERE rejected_status IS NULL AND state = 'ready'
+    ORDER BY rowid LIMIT 25`);
+  const uncertainRows = outbox.prepare("SELECT id, payload FROM tool_outbox WHERE state = 'uncertain' ORDER BY rowid");
+  const settle = outbox.prepare(`UPDATE tool_outbox SET payload = ?, state = 'ready', resolution = ?
+    WHERE id = ? AND state = 'uncertain'`);
   const remove = outbox.prepare('DELETE FROM tool_outbox WHERE id = ?');
   const reject = outbox.prepare('UPDATE tool_outbox SET rejected_status = ? WHERE id = ?');
   let flushing;
@@ -73,9 +87,13 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
         });
         if (upstream.body) void upstream.body.cancel().catch(() => {});
       } catch {
+        markUncertain.run(idempotencyKey);
         throw new GatewayError(502, 'Tool outcome is uncertain. Reconcile using the original attempt ID.');
       }
       if (!upstream.ok) throw new GatewayError(502, 'The tool returned a failure. Reconcile before any new attempt.');
+    },
+    beforeDispatch(intent) {
+      intend.run(intent.id, JSON.stringify(intent));
     },
     deliverOutcome(event) {
       enqueue.run(event.id, JSON.stringify(event));
@@ -156,5 +174,23 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     if (flushing) void flushing.finally(() => outbox.close()).catch(() => {});
     else outbox.close();
   });
-  return { server, flush };
+  // Attempts whose downstream effect is unknown. They are never reported automatically.
+  function uncertain() {
+    return uncertainRows.all().map(row => ({ id: row.id, intent: JSON.parse(row.payload) }));
+  }
+
+  // Records an outcome confirmed out of band with the tool (for example, by idempotency key).
+  function resolve(id, outcome, note) {
+    if (!['succeeded', 'failed'].includes(outcome) || typeof note !== 'string' || !note.trim() || note.length > 2000) {
+      throw new TypeError('Resolve with succeeded or failed and a nonempty reconciliation note.');
+    }
+    const row = uncertainRows.all().find(entry => entry.id === id);
+    if (!row) throw new Error('No uncertain attempt has this ID.');
+    const intent = JSON.parse(row.payload);
+    settle.run(JSON.stringify({ ...intent, outcome }), note.trim(), id);
+    void flush().catch(() => {});
+    return { id, outcome };
+  }
+
+  return { server, flush, uncertain, resolve };
 }

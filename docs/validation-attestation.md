@@ -13,7 +13,7 @@ Require Ed25519 signatures on validation submissions from evaluator jobs. Config
 
 Keep PEM newlines JSON-escaped when passing the configuration as an environment variable.
 
-Submit the existing validation fields and an `attestation` object with `keyId`, canonical UTC `issuedAt` including milliseconds, a unique base64url-compatible `nonce` of 16–128 characters, and a base64url Ed25519 `signature`. Canary allows up to 30 seconds of forward clock skew. The signature covers the deployment, policy version, check, verdict, evidence reference, key ID, issuance time, and nonce. The pinned key fingerprint and signature are recorded in the journal.
+Submit the existing validation fields and an `attestation` object with `keyId`, canonical UTC `issuedAt` including milliseconds, a unique base64url-compatible `nonce` of 16–128 characters, and a base64url Ed25519 `signature`. Canary allows up to 30 seconds of forward clock skew. The signature covers the deployment, policy version, check, verdict, evidence reference, key ID, issuance time, and nonce. The pinned key fingerprint and signature are recorded in the journal. When the body includes structured `evaluation` metadata ([assurance modes](assurance-modes.md#evaluation-evidence)), `validationSigningBytes` produces `canary.validation.v2` bytes that also cover the normalized suite, dataset digest, held-out flag, metric, score, threshold, direction and uncertainty. Without `evaluation`, the v1 bytes are unchanged.
 
 ```js
 import { randomUUID, sign } from 'node:crypto';

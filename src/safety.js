@@ -5,7 +5,12 @@ const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
 const claimWindow = 5_000;
 
-export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true, agentAdmissionIssue = () => null, humanReview = () => null }) {
+const defaultProfile = () => ({ version: 0, approvals: 'per-control', semanticReview: 'off' });
+const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
+
+export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
+  agentAdmissionIssue = () => null, humanReview = () => null, profileFor = defaultProfile, advisory = noAdvice,
+  evaluationIssue = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -54,6 +59,15 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       emergency_hold_id INTEGER NOT NULL REFERENCES emergency_holds(id), invalidated_at TEXT NOT NULL
     );
   `);
+
+  const gateColumns = sql("PRAGMA table_info('gates')").all().map(column => column.name);
+  if (!gateColumns.includes('profile_version')) db.exec('ALTER TABLE gates ADD COLUMN profile_version INTEGER');
+  if (!gateColumns.includes('explanation')) db.exec('ALTER TABLE gates ADD COLUMN explanation TEXT');
+  const withoutExplanation = row => {
+    if (!row) return row;
+    const { explanation, ...rest } = row;
+    return rest;
+  };
 
   const lookup = deployment => sql('SELECT * FROM scaling_policies WHERE deployment = ?').get(deployment);
   const active = deployment => sql("SELECT * FROM safety_incidents WHERE deployment = ? AND status != 'resolved'").get(deployment);
@@ -166,6 +180,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       const expiry = latest ? Date.parse(latest.at) + lifetime : null;
       const status = !latest ? 'missing' : latest.verdict !== 'pass' ? 'failed'
         : !validationTrusted(current.deployment, latest.id) ? 'untrusted'
+        : evaluationIssue(current.deployment, latest.id) ? 'evaluation_required'
         : latest.at <= after ? 'retest_required' : expiry <= time ? 'expired'
         : expiry - time <= warningWindow ? 'expiring' : 'current';
       return { check, status, validation_id: latest?.id ?? null,
@@ -200,27 +215,54 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     return revoked;
   }
 
+  // Evaluates deterministic checks in a fixed order and records a trace of each step. The
+  // first failing check decides; later checks are reported as not evaluated.
   function evaluate(deployment, eventId, input, {
     current = lookup(deployment), control = findControl(input.action), time = Date.now(),
+    profile = profileFor(deployment),
   } = {}) {
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
     const scope = current && JSON.parse(current.scope);
     const validation = current && readiness(current, '', time);
     const review = humanReview(deployment, eventId, input, current, control, time);
     if (review?.expires && validation?.expires) validation.expires = Math.min(validation.expires, review.expires);
-    const reason = !current ? 'Missing deployment policy'
-      : scopes.some(key => scope[key] !== input[key]) ? 'Deployment scope mismatch'
-      : input.tier !== current.tier ? 'Requested tier is outside the active policy'
-      : active(deployment) ? 'Active safety incident'
-      : current.paused ? 'Deployment paused'
-      : revocationFor(eventId) ? approvalRevoked
-      : review?.issue ? review.issue
-      : validation.issue ?? agentAdmissionIssue(deployment, input) ?? (!control ? 'Missing action control'
-        : control.require_approval && (!approval || approval.reference !== input.approvalRef ||
-          approval.workflow !== input.workflow || approval.action !== input.action ||
-          approval.action_digest !== input.actionDigest) ? 'Missing or invalid prior approval'
-        : null);
-    return { current, control, validation, reason, review };
+    const advice = current ? advisory(deployment, eventId, input, profile, approval) : noAdvice();
+    const approvalRequired = Boolean(control?.require_approval) || profile.approvals === 'all';
+    const approvalMatches = approval && approval.reference === input.approvalRef &&
+      approval.workflow === input.workflow && approval.action === input.action &&
+      approval.action_digest === input.actionDigest;
+    const steps = [
+      ['deployment_policy', () => !current ? 'Missing deployment policy' : null],
+      ['deployment_scope', () => scopes.some(key => scope[key] !== input[key]) ? 'Deployment scope mismatch' : null],
+      ['tier', () => input.tier !== current.tier ? 'Requested tier is outside the active policy' : null],
+      ['incident_hold', () => active(deployment) ? 'Active safety incident' : null],
+      ['deployment_pause', () => current.paused ? 'Deployment paused' : null],
+      ['approval_revocation', () => revocationFor(eventId) ? approvalRevoked : null],
+      ['human_review_queue', () => review?.issue ?? null],
+      ['validation_freshness', () => validation.issue],
+      ['agent_revision', () => agentAdmissionIssue(deployment, input)],
+      ['action_control', () => !control ? 'Missing action control' : null],
+      ['prior_approval', () => approvalRequired && !approvalMatches ? 'Missing or invalid prior approval' : null],
+      ['semantic_review', () => advice.issue],
+    ];
+    let reason = null;
+    const trace = [];
+    for (const [check, run] of steps) {
+      if (reason) { trace.push({ check, outcome: 'not_evaluated' }); continue; }
+      const issue = run();
+      if (issue) reason = issue;
+      trace.push(issue ? { check, outcome: 'fail', reason: issue } : { check, outcome: 'pass' });
+    }
+    const explanation = {
+      decision: reason ? 'deny' : 'allow', reason: reason ?? 'Policy and controls passed',
+      evaluated_at: new Date(time).toISOString(), policy_version: current?.version ?? null,
+      control_version: control?.version ?? null, profile_version: profile.version,
+      approval_required: approvalRequired, approval_mode: profile.approvals,
+      checks: trace, validation_checks: validation?.checks ?? [],
+      semantic_review: advice,
+      basis: 'Deterministic rule trace over recorded state; advisory assessments can only add a denial or escalation.',
+    };
+    return { current, control, validation, reason, review, profile, advice, explanation };
   }
 
   function proposedAction(body) {
@@ -269,12 +311,13 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       action: input.action, review_tier: liveControl?.review_tier ?? null, require_approval: Number(candidate.requireApproval),
       version: (liveControl?.version ?? 0) + 1,
     } : liveControl;
-    const summarize = ({ current, control, reason, validation }) => ({
+    const summarize = ({ current, control, reason, validation, explanation }) => ({
       eligibility: reason ? 'blocked' : 'eligible',
       reason: reason ?? 'Policy and controls passed',
       policy_version: current?.version ?? null,
       control_version: control?.version ?? null,
       validation_checks: validation?.checks ?? [],
+      checks: explanation.checks,
     });
     return {
       simulated: true,
@@ -286,19 +329,38 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
 
   function gate(body) {
     const { deployment, eventId, input } = proposedAction(body);
-    const { current, control, validation, reason, review } = evaluate(deployment, eventId, input);
+    const evaluation = evaluate(deployment, eventId, input);
+    const { current, validation, reason, review } = evaluation;
+    const control = evaluation.control;
     if (review?.issue && reason === review.issue) fail(409, review.issue);
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
-    const result = sql('INSERT INTO gates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+    const { profile, explanation } = evaluation;
+    const result = sql(`INSERT INTO gates (event_id, deployment, version, request, control_version, decision,
+      reason, at, expires_at, profile_version, explanation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
       .get(eventId, deployment, current?.version ?? null, JSON.stringify(input), control?.version ?? null,
-        reason ? 'deny' : 'allow', reason ?? 'Policy and controls passed', at, expiresAt);
+        reason ? 'deny' : 'allow', reason ?? 'Policy and controls passed', at, expiresAt, profile.version,
+        JSON.stringify(explanation));
     record('ingest', 'gate.decision', result);
-    return result;
+    return withoutExplanation(result);
+  }
+
+  function explain(id) {
+    const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(id);
+    if (!gate) fail(404, 'Gate decision not found.');
+    const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(id) ?? null;
+    const denials = sql(`SELECT at, data FROM journal WHERE kind = 'execution.claim_denied'
+      AND json_extract(data, '$.id') = ? ORDER BY seq`).all(id)
+      .map(row => ({ at: row.at, reason: JSON.parse(row.data).reason }));
+    const event = sql('SELECT id, result, reason, received_at FROM events WHERE id = ?').get(id) ?? null;
+    return { event_id: id, deployment: gate.deployment, decision: gate.decision, reason: gate.reason, at: gate.at,
+      expires_at: gate.expires_at, request: JSON.parse(gate.request),
+      explanation: gate.explanation ? JSON.parse(gate.explanation) : null,
+      claim, claim_denials: denials, outcome: event };
   }
 
   function gateStatus(id) {
-    const gate = sql('SELECT * FROM gates WHERE event_id = ?').get(id);
+    const gate = withoutExplanation(sql('SELECT * FROM gates WHERE event_id = ?').get(id));
     if (!gate) fail(404, 'Gate decision not found.');
     const claim = sql('SELECT * FROM execution_claims WHERE event_id = ?').get(id);
     const invalidation = sql('SELECT * FROM emergency_gate_invalidations WHERE event_id = ?').get(id);
@@ -332,7 +394,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       : invalidated ? 'Gate invalidated by an emergency hold'
       : claimedAt >= gate.expires_at ? 'Gate has expired'
       : eligibility.reason ?? (eligibility.current.version !== gate.version ||
-        eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed' : null);
+        eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed'
+        : eligibility.profile.version !== (gate.profile_version ?? 0) ? 'Assurance profile changed since the gate' : null);
     if (reason) {
       record('ingest', 'execution.claim_denied', { id, deployment: gate?.deployment ?? null, reason });
       return { status: 409, data: { decision: 'deny', reason } };
@@ -416,7 +479,9 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     if (!incident) fail(404, 'Incident not found.');
     const signals = sql(`SELECT * FROM incident_signals WHERE incident_id = ?
       ORDER BY id`).all(id).map(signal => {
-      const evidence = signal.kind === 'emergency_hold'
+      const evidence = signal.kind === 'runtime_signal'
+        ? sql('SELECT * FROM runtime_signals WHERE id = ?').get(signal.source_id)
+        : signal.kind === 'emergency_hold'
         ? sql('SELECT id, deployment, reason, evidence, declared_at FROM emergency_holds WHERE id = ?').get(Number(signal.source_id))
         : signal.kind === 'validation'
         ? sql('SELECT * FROM validations WHERE id = ?').get(Number(signal.source_id))
@@ -451,11 +516,13 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         ORDER BY (status = 'resolved'), CASE severity
           WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 WHEN 'low' THEN 4 ELSE 0 END,
           safety_incidents.id DESC`).all(),
-      gates: sql(`SELECT gates.*, execution_claims.claimed_at FROM gates
+      gates: sql(`SELECT gates.event_id, gates.deployment, gates.version, gates.request, gates.control_version,
+        gates.decision, gates.reason, gates.at, gates.expires_at, gates.profile_version,
+        execution_claims.claimed_at FROM gates
         LEFT JOIN execution_claims USING (event_id) ORDER BY gates.rowid DESC LIMIT 100`).all(),
     };
   }
 
-  return { policy, validation, simulate, gate, gateStatus, claim, admit, revokeApproval, checkExecution, incidentResponse, emergencyHold,
+  return { openIncident, explain, policy, validation, simulate, gate, gateStatus, claim, admit, revokeApproval, checkExecution, incidentResponse, emergencyHold,
     incidentTriage, incidentEvidence, dashboard };
 }

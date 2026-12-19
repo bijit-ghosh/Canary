@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, watchFile } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
 import { createIdentity } from './identity.js';
@@ -15,10 +15,31 @@ import { coverageReview } from './coverage.js';
 import { agentInventory } from './agents.js';
 import { approvalQueue } from './approval-queue.js';
 import { safetyEngine } from './safety.js';
+import { assuranceProfiles } from './assurance-profile.js';
+import { advisoryAssessments } from './advisory.js';
+import { runtimeMonitor } from './runtime-monitor.js';
+import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
 const identity = createIdentity(process.env, demo);
+function reloadCredentials(source) {
+  try {
+    const { principals } = identity.reload();
+    console.log(`Canary reloaded ${principals} named credentials (${source}).`);
+  } catch (error) {
+    console.error(`Canary kept the previous credentials; reload failed (${source}): ${error.message}`);
+  }
+}
+if (identity.credentialsPath) {
+  process.on('SIGHUP', () => reloadCredentials('SIGHUP'));
+  const seconds = Number(process.env.CANARY_CREDENTIALS_RELOAD_SECONDS ?? 0);
+  if (Number.isInteger(seconds) && seconds > 0) {
+    watchFile(identity.credentialsPath, { interval: seconds * 1000 }, (current, previous) => {
+      if (current.mtimeMs !== previous.mtimeMs) reloadCredentials('file change');
+    }).unref();
+  }
+}
 const requestIdentity = new AsyncLocalStorage();
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -105,6 +126,16 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/monitor/signals' || path === '/api/advisories') {
+    if (!principal.deployments.has(field(body, 'deployment'))) {
+      fail(403, 'This credential is not scoped for the deployment.');
+    }
+    if (path === '/api/monitor/signals' && body.eventId != null) {
+      const gate = sql('SELECT deployment FROM gates WHERE event_id = ?').get(field(body, 'eventId'));
+      if (gate && !principal.deployments.has(gate.deployment)) fail(403, 'This credential is not scoped for the deployment.');
+    }
+    return;
+  }
   if (path === '/api/approval-requests') {
     const requested = field(body, 'deployment');
     const existing = reviews.lookup(field(body, 'id'));
@@ -146,18 +177,30 @@ transaction(() => {
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   humanReview: (...args) => reviews.evaluate(...args),
+  profileFor: deployment => profiles.current(deployment),
+  advisory: (...args) => advisories.assess(...args),
+  evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
   validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
+const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
+  attestationRequired: deployment => validationAttestation.required(deployment) });
+const advisories = advisoryAssessments({ db, sql, field, fail, now, record });
+const evaluations = evaluationEvidence({ db, sql, fail, record });
+const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident: safety.openIncident,
+  profileFor: deployment => profiles.current(deployment) });
 
 const agents = agentInventory({ db, sql, field, fail, now, record });
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
 function submitValidation(body) {
+  const evaluation = normalizeEvaluation(body.evaluation, field, fail);
+  if (evaluation) evaluations.check(field(body, 'verdict'), evaluation);
   const attestation = validationAttestation.verify(body);
   const validation = safety.validation(body);
   if (attestation) validationAttestation.record(validation.id, attestation);
+  if (evaluation) return { ...validation, evaluation: evaluations.store(validation.id, evaluation) };
   return validation;
 }
 const compliance = complianceRegister({ db, sql, field, fail, now, record });
@@ -348,6 +391,28 @@ const server = createServer(async (request, response) => {
     if (!principal) fail(401, 'A valid Canary access key is required.');
     if (!identity.permits(principal, request.method, path)) fail(403, 'This credential is not scoped for the route.');
     const { role } = principal;
+    const explanationPath = path.match(/^\/api\/gates\/([^/]+)\/explanation$/);
+    if (request.method === 'GET' && explanationPath) {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      let id;
+      try { id = decodeURIComponent(explanationPath[1]); }
+      catch { fail(400, 'Invalid gate ID.'); }
+      return send(200, safety.explain(field({ id }, 'id')));
+    }
+    if (request.method === 'GET' && path === '/api/evidence/checkpoint') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      const last = sql('SELECT seq, hash, at FROM journal ORDER BY seq DESC LIMIT 1').get();
+      if (!last) fail(404, 'The journal is empty.');
+      return send(200, { format: 1, seq: last.seq, hash: last.hash, journal_at: last.at });
+    }
+    if (request.method === 'GET' && path === '/api/assurance/coverage') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, profiles.coverage(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
+    }
+    if (request.method === 'GET' && path === '/api/advisories/performance') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, advisories.performance());
+    }
     if (request.method === 'GET' && path.startsWith('/api/gates/')) {
       if (role !== 'ingest') fail(403, 'An ingestion key is required.');
       let id;
@@ -365,7 +430,7 @@ const server = createServer(async (request, response) => {
       return send(200, safety.incidentEvidence(id));
     }
     if (request.method === 'GET' && path === '/api/evidence') {
-      if (role === 'ingest') fail(403, 'An operator, verifier, or auditor key is required.');
+      if (role === 'ingest' || role === 'advisor') fail(403, 'An operator, verifier, or auditor key is required.');
       response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
       return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
     }
@@ -441,6 +506,9 @@ const server = createServer(async (request, response) => {
     }
     const routes = {
       '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
+      '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
+      '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
+      '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],
       '/api/coverage/reconcile': ['verifier', body => ({ data: coverage.reconcile(body) })],
       '/api/policies/regressions': ['operator', body => ({ data: coverage.regress(body) })],

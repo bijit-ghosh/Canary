@@ -22,6 +22,7 @@
 ## Operate and audit
 
 - [Monitoring and alignment signals](monitoring.md)
+- [Assurance modes, advisory review, runtime monitor and decision explanations](assurance-modes.md)
 
 - [Operations and incident runbooks](operations.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)

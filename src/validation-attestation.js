@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto';
+import { normalizeEvaluation } from './evaluation-evidence.js';
 
 const keyIdPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const noncePattern = /^[A-Za-z0-9_-]{16,128}$/;
@@ -48,10 +49,24 @@ function loadConfiguration(configuration) {
   return rules;
 }
 
+// v1 signs the validation fields. When structured evaluation metadata is present, v2 also
+// signs its normalized fields so the threshold, score and dataset cannot be altered in transit.
 export function validationSigningBytes(body, { keyId, issuedAt, nonce }) {
-  const payload = ['canary.validation.v1', body.deployment.trim(), body.version,
-    body.check.trim(), body.verdict.trim(), body.evidence.trim(), keyId, issuedAt, nonce];
-  return Buffer.from(JSON.stringify(payload), 'utf8');
+  const base = [body.deployment.trim(), body.version, body.check.trim(), body.verdict.trim(), body.evidence.trim()];
+  if (body.evaluation == null) {
+    return Buffer.from(JSON.stringify(['canary.validation.v1', ...base, keyId, issuedAt, nonce]), 'utf8');
+  }
+  const failure = message => { throw Object.assign(new Error(message), { status: 400 }); };
+  const text = (value, key) => {
+    if (typeof value[key] !== 'string' || !value[key].trim() || value[key].length > 120) {
+      failure('evaluation.' + key + ' must be a nonempty string.');
+    }
+    return value[key].trim();
+  };
+  const evaluation = normalizeEvaluation(body.evaluation, text, failure);
+  const signed = ['suite', 'suiteVersion', 'datasetDigest', 'heldOut', 'metric', 'score', 'threshold',
+    'higherIsBetter', 'uncertainty'].map(key => evaluation[key]);
+  return Buffer.from(JSON.stringify(['canary.validation.v2', ...base, signed, keyId, issuedAt, nonce]), 'utf8');
 }
 
 export function validationAttestations({ db, sql, field, fail, now, record: appendJournal, configuration }) {
@@ -103,7 +118,8 @@ export function validationAttestations({ db, sql, field, fail, now, record: appe
     const sender = rule.keys.get(envelope.keyId);
     if (!sender) fail(403, 'Validation attestation key is untrusted.');
     const normalized = { deployment, version: body.version,
-      check: field(body, 'check'), verdict: field(body, 'verdict'), evidence: field(body, 'evidence', 2000) };
+      check: field(body, 'check'), verdict: field(body, 'verdict'), evidence: field(body, 'evidence', 2000),
+      ...(body.evaluation == null ? {} : { evaluation: body.evaluation }) };
     const signature = Buffer.from(envelope.signature, 'base64url');
     if (signature.toString('base64url') !== envelope.signature ||
         !verifySignature(null, validationSigningBytes(normalized, envelope), sender.key, signature)) {
@@ -133,5 +149,7 @@ export function validationAttestations({ db, sql, field, fail, now, record: appe
     return Boolean(provenance && rule.keys.get(provenance.key_id)?.fingerprint === provenance.key_fingerprint);
   }
 
-  return { verify, record, trusts };
+  const required = deployment => rules.has(deployment) || requiresAttestation(deployment);
+
+  return { verify, record, trusts, required };
 }
