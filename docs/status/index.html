@@ -59,9 +59,9 @@
   <h1>Canary project status</h1>
   <p>Canary is a self-hosted assurance platform for autonomous AI actions. This report compares the public <code>main</code> branch with the session branch. It covers the safety, interpretability and assurance work done for the 19 December improvement list and the proposed hybrid architecture draft. Everything below was checked in this session against Git, code and test output. Anything not checked is marked unverified or unknown.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:26:05Z">2026-12-19T15:26:05Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>claude/gallant-cray-dwq82z</code> · unmerged, not released, not deployed</dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>5ca01bbfb30f25721cd72b3f56f590ecd2814004</code> (on origin, verified with <code>git ls-remote</code>)</dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>50267efeef04448c4af08a3da2665ed2195cfe71</code> (pushed; PR #1 head, CI passed)</dd></div>
     <div><dt>Compared with</dt><dd><code>origin/main</code> at <code>2284c6fc95db7c9fc408fff4eb4d77085234e7f7</code></dd></div>
     <div><dt>Branch delta</dt><dd>7 commits · 41 files · +2680 / −78 lines</dd></div>
     <div><dt>Test scope</dt><dd>Local, one Linux container. Node 22.23.5 and 24.24.0. Synthetic data only.</dd></div>
@@ -74,7 +74,7 @@
 
 <section id="features">
   <h2>Feature status: main versus session branch</h2>
-  <p class="muted">The "Main" column describes <code>origin/main</code> at <code>2284c6f</code>. The "Branch" column describes <code>5ca01bb</code>, which is pushed to the session branch only. Test numbers refer to the <a href="#checks">test list</a>.</p>
+  <p class="muted">The "Main" column describes <code>origin/main</code> at <code>2284c6f</code>. The "Branch" column describes <code>50267ef</code>, which is pushed to the session branch and is the head of open pull request #1 (not merged). Test numbers refer to the <a href="#checks">test list</a>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Feature</th><th scope="col">Main</th><th scope="col">Branch</th><th scope="col">Working, per tests</th><th scope="col">Limitations and remaining validation</th></tr></thead>
     <tbody>
@@ -122,21 +122,21 @@
 </section>
 
 <section id="checks">
-  <h2>Checks run on <code>5ca01bb</code></h2>
+  <h2>Checks run on <code>50267ef</code></h2>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><code>npm test</code> on Node 22.23.5</th><td><span class="verified">37 tests, 37 passed, 0 failed, 0 skipped</span></td></tr>
-      <tr><th scope="row"><code>node --test</code> on Node 24.24.0 (CI version)</th><td><span class="verified">37 tests, 37 passed, 0 failed</span></td></tr>
-      <tr><th scope="row">Two-process race test, repeated</th><td><span class="verified">3 extra runs, all passed</span></td></tr>
+      <tr><th scope="row"><code>npm test</code> on Node 22.23.5</th><td><span class="verified">38 tests, 38 passed, 0 failed, 0 skipped</span></td></tr>
+      <tr><th scope="row"><code>node --test</code> on Node 24.24.0 (CI version)</th><td><span class="verified">38 tests, 38 passed, 0 failed</span></td></tr>
+      <tr><th scope="row">Two-process race test, repeated</th><td><span class="verified">3 extra runs, all passed</span> (on <code>5ca01bb</code>; covered again by the full suite here)</td></tr>
       <tr><th scope="row"><code>npm run evidence:gates</code></th><td><span class="verified">10 of 10 gates passed locally</span>. Target evidence: not demonstrated.</td></tr>
-      <tr><th scope="row">Quickstart (Node 22 and 24), doc links, <code>node --check public/app.js</code></th><td><span class="verified">Passed</span></td></tr>
-      <tr><th scope="row"><code>npm pack --dry-run</code>; <code>package-release.sh</code>; checksums; quickstart from the packaged archive</th><td><span class="verified">Passed</span>. 83 files, 363.7 kB.</td></tr>
+      <tr><th scope="row">Quickstart (Node 24), doc links, dashboard header screenshot</th><td><span class="verified">Passed</span></td></tr>
+      <tr><th scope="row"><code>npm pack --dry-run</code>; <code>package-release.sh</code>; checksums; quickstart from the packaged archive</th><td><span class="verified">Passed</span>. <code>npm pack --dry-run</code> on this commit: 88 files, 370.5 kB. The release script and checksums were last run on <code>5ca01bb</code>.</td></tr>
       <tr><th scope="row"><code>docker build</code></th><td><span class="failed">Not run</span>: no Docker daemon in this container.</td></tr>
-      <tr><th scope="row">GitHub Actions CI</th><td><span class="unverified">Unknown</span>: the workflow does not trigger on this branch.</td></tr>
+      <tr><th scope="row">GitHub Actions CI</th><td><span class="verified">Passed</span>: workflow run 50504452837, job <code>test</code>, on <code>50267ef</code> through PR #1.</td></tr>
     </tbody>
   </table></div>
-  <h3>Tests (T1–T37, Node 22 run)</h3>
+  <h3>Tests (T1–T38, Node 22 run)</h3>
   <ol class="muted">
     <li>identity-bound claims, gateway-only execution, two-person approval and fail-closed signing</li>
     <li>gateway payload rules reject malformed arguments before any admission</li>
@@ -175,6 +175,7 @@
     <li>outcome delivery failure retains the original outcome for retry without dispatch</li>
     <li>strict scaling, gate expiry, and incident containment and recovery</li>
     <li>protected deployments require current signed evidence and stay protected on key removal</li>
+    <li>the dashboard serves the logo mark as a static, script-free SVG under the same-origin content security policy</li>
   </ol>
 </section>
 
@@ -197,6 +198,7 @@
     <li><strong>4 · Outbox and evidence.</strong> Gateway admin routes, the anchor register in <code>src/server.js</code>, and the provenance view in <code>src/safety.js</code>.</li>
     <li><strong>5 · Tests and gates.</strong> <code>test/adversarial.test.js</code>, <code>test/recovery-assurance.test.js</code>, <code>scripts/evidence-gates.js</code> and <code>scripts/local-load.js</code>.</li>
     <li><strong>6 · Documentation.</strong> <code>docs/assurance-modes.md</code>, <code>docs/interpretability.md</code>, <code>docs/evidence-gates.md</code>, <code>docs/improvement-inventory.md</code> and <code>docs/pilot-and-market.md</code>.</li>
+    <li><strong>7 · Brand and README.</strong> Original logo in <code>docs/assets/canary-logo-dark.svg</code>, <code>canary-logo-light.svg</code> and <code>canary-mark.svg</code>. Dashboard favicon in <code>public/favicon.svg</code>, served by <code>src/server.js</code>. <code>README.md</code> is reorganized and labels unreleased work. The supermemory README was used for layout ideas only; no text or artwork was copied.</li>
   </ul>
 </section>
 
@@ -224,7 +226,7 @@
     </li>
     <li><span class="failed">Tooling defect, fixed:</span> the gate runner miscounted tests under Node 24's default reporter. TAP output is now pinned.</li>
     <li><span class="failed">Not runnable here:</span> the Docker build (no daemon) and GitHub Actions on this branch.</li>
-    <li>No product-code failures remained open at <code>5ca01bb</code>.</li>
+    <li>No product-code failures remained open at <code>50267ef</code>.</li>
   </ul>
 </section>
 
@@ -254,6 +256,7 @@
 <section id="history">
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T15:26:05Z">2026-12-19T15:26:05Z (UTC)</time> · Added the Canary logo, dashboard favicon and a restructured README at <code>50267ef</code>. 38 of 38 tests on Node 22 and 24, 10 of 10 local gates and CI passed.</li>
     <li><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time> · Worked through all improvement and draft items in six stages on <code>claude/gallant-cray-dwq82z</code> at <code>5ca01bb</code>. 37 of 37 tests and 10 of 10 local gates passed.</li>
     <li><time datetime="2026-12-19T11:27:37Z">2026-12-19T11:27:37Z (UTC)</time> · Added assurance modes, advisory review, decision explanations, runtime holds and gateway reconciliation at <code>1c38ca5</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
