@@ -23,9 +23,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Canary 1.3.0 RC 1 | Board status</h1>
-  <p class="lead">Canary checks proposed AI actions before connected business systems carry them out. It records the decision and the reported outcome for audit.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>71a886adac12f228661668798fd21631ca029d19</code> · Fixes after RC 1 at <code>c1fc8e5de1735a0c22a3af69eb22128b033eec51</code></p>
+  <h1>Canary 1.3.0 RC 2 client validation</h1>
+  <p class="lead">Canary started in fresh Docker and Node installations, governed a test workflow, and preserved verifiable evidence after restart and recovery.</p>
+  <p class="meta">Updated <time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>0a5d0baa7096fac42f91ae5aae323f67c6193f9b</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
@@ -45,41 +45,41 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 </section>
 
 <section aria-labelledby="changes">
-  <h2 id="changes">What changed in 1.3.0 RC 1</h2>
+  <h2 id="changes">What changed in 1.3.0 RC 2</h2>
   <div class="columns">
-    <div><h3>What was already in place</h3><p>Canary 1.2.0 governed agent actions through a gateway, paused high-risk requests for review, and recorded their outcomes.</p></div>
-    <div><h3>What the latest release adds</h3><p>Canary can now record how a model was trained and how client data may be used, based on evidence provided. It can block an action when required evidence is missing or expired, and link the decision to the model profile. A research area records reviewed interpretability experiments, and runtime signals can trigger an incident hold.</p></div>
+    <div><h3>What was already in place</h3><p>RC 1 could start and govern a test action. Its offline verifier rejected the checkpoint exported by its own API.</p></div>
+    <div><h3>What the latest release adds</h3><p>RC 2 packages the compatible verifier, a working Node integration example, and a repeatable installation and recovery check.</p></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Release verification</h2>
-    <p><span class="status verified">Verified.</span> All 49 tests passed, including a model assurance scenario for expired reviews, unknown data terms, and a profile update after authorization. Package checksums and the packaged quickstart passed. After RC 1, a clean-room client test found two problems, now fixed on main: the README example skipped a required setup step, and the evidence checker rejected Canary’s own checkpoint file. The RC 1 packages predate these fixes.</p>
+    <p><span class="status verified">Verified.</span> Fresh Docker and Node installs passed. Chromium rendered the signed-in dashboard, one governed action ran, a repeat claim was refused, and the audit checkpoint survived a restart and restore. All 50 tests passed.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Risks and open gaps</h2>
-    <p><span class="status unverified">Unverified in production.</span> Live provider disclosures, automated model evaluations, enterprise retention, and recovery remain open.</p>
+    <p><span class="status unverified">Unverified in production.</span> Enterprise ingress and tool exclusivity, live integrations, independent audit retention, failover, and recovery times.</p>
   </section>
 </div>
 
 <section class="priority" aria-labelledby="decision">
-  <h2 id="decision">Decision requested</h2>
-  <p>Approve reference testing for one provider and workflow. Verify the client data terms, connect independent evaluations, and validate exclusive tool access and retention before wider deployment.</p>
-</section>
+  <h2 id="decision">Next steps</h2>
+  <p>Run one enterprise workflow in a controlled pilot. Verify exclusive tool access and live integrations first, then qualify independent retention and production recovery.</p>
+  </section>
 
 <details>
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>src/model-assurance.js</code> stores versioned profiles and independent reviews.</li>
-    <li><code>src/safety.js</code> checks current model evidence before gating, claiming, and tier promotion.</li>
-    <li><code>src/server.js</code> exposes the protected inventory and decision trace.</li>
-    <li><code>src/interpretability.js</code> and <code>src/runtime-monitor.js</code> add research evidence and incident response.</li>
-    <li><code>test/model-assurance.test.js</code> exercises the reference workflow.</li>
+    <li><code>examples/client-install-check.js</code> exercises a fresh client installation.</li>
+    <li><code>docs/client-installation.md</code> documents install, acceptance, restart, and restore.</li>
+    <li><code>src/evidence.js</code> supplies the compatible checkpoint verifier packaged in RC 2.</li>
+    <li><code>docs/client-validation-report.md</code> describes the individual validation results.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Validated clean client installation, restart, and recovery on RC 2.</li>
     <li><time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>.</li>
     <li><time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Packaged and verified the combined model assurance release candidate.</li>
     <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
@@ -89,10 +89,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
     <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
-    <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
   </ol>
 </details>
-<footer><a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1">Release and packages</a> · <a href="../architecture.md">Technical architecture</a> · <a href="../../releases/v1.3.0-rc.1/README.md">Release scope and remaining work</a></footer>
+<footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>
 </main>
 <script>
   const printButton = document.querySelector('#print');
