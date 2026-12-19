@@ -39,7 +39,7 @@ test('gateway holds uncertain dispatches for reconciliation instead of reporting
       workflow: 'test', model: 'model', infrastructure: 'local', harness: 'test', tier: 'sandbox' },
     agent: 'agent', action: 'draft', outboxPath,
     callerKey: 'caller-key-0000000000000000', targetKey: 'tool-key-000000000000000000',
-    canaryKey: 'ingest-key-0000000000000000' };
+    canaryKey: 'ingest-key-0000000000000000', adminKey: 'admin-key-00000000000000000' };
   async function start() {
     const gateway = createToolGateway(config);
     gateway.server.listen(0, '127.0.0.1');
@@ -75,7 +75,18 @@ test('gateway holds uncertain dispatches for reconciliation instead of reporting
   assert.deepEqual(gateway.uncertain().map(entry => entry.id).sort(), ['crashed', 'transport-lost']);
   assert.equal(delivered.length, 0);
 
-  gateway.resolve('transport-lost', 'succeeded', 'Tool ledger shows idempotency key transport-lost applied once');
+  const admin = (path, key, body) => fetch('http://127.0.0.1:' + gateway.server.address().port + path, {
+    method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body) });
+  assert.equal((await admin('/admin/outbox', config.callerKey)).status, 401);
+  const outbox = await (await admin('/admin/outbox', config.adminKey)).json();
+  assert.deepEqual(outbox.uncertain.map(entry => entry.id).sort(), ['crashed', 'transport-lost']);
+  assert.equal(outbox.dispatching, 0);
+  assert.equal((await admin('/admin/reconcile', config.adminKey, { id: 'transport-lost', outcome: 'maybe', note: 'x' })).status, 400);
+  assert.equal((await admin('/admin/reconcile', config.adminKey, { id: 'nope', outcome: 'failed', note: 'x' })).status, 404);
+  const settled = await admin('/admin/reconcile', config.adminKey,
+    { id: 'transport-lost', outcome: 'succeeded', note: 'Tool ledger shows idempotency key transport-lost applied once' });
+  assert.equal(settled.status, 200);
   await gateway.flush();
   assert.equal(delivered.length, 1);
   assert.equal(delivered[0].id, 'transport-lost');

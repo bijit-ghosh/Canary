@@ -366,10 +366,25 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       AND json_extract(data, '$.id') = ? ORDER BY seq`).all(id)
       .map(row => ({ at: row.at, reason: JSON.parse(row.data).reason }));
     const event = sql('SELECT id, result, reason, received_at FROM events WHERE id = ?').get(id) ?? null;
+    const optional = (statement, ...args) => {
+      try { return sql(statement).all(...args); } catch { return []; }
+    };
+    const request = JSON.parse(gate.request);
+    // Intent-to-outcome provenance: every record linked to this attempt, in one view.
+    const provenance = {
+      approval: sql('SELECT event_id, reference, approved_at, action_digest FROM approvals WHERE event_id = ?').get(id) ?? null,
+      review: optional(`SELECT id, state, risk_tier, approval_ref, opened_at, decided_at FROM approval_requests WHERE id = ?`, id)[0] ?? null,
+      review_votes: optional('SELECT voter, decision, voted_at FROM approval_votes WHERE request_id = ? ORDER BY voted_at', id),
+      advisories: optional(`SELECT id, assessor, assessor_family, assessor_version, risk, confidence, submitted_at
+        FROM advisories WHERE event_id = ? ORDER BY id`, id),
+      runtime_signals: optional('SELECT id, kind, severity, incident_id, received_at FROM runtime_signals WHERE event_id = ? ORDER BY received_at', id),
+      run_id: request.runId ?? null,
+      finding: sql('SELECT status, owner, retest_id FROM findings WHERE event_id = ?').get(id) ?? null,
+    };
     return { event_id: id, deployment: gate.deployment, decision: gate.decision, reason: gate.reason, at: gate.at,
-      expires_at: gate.expires_at, request: JSON.parse(gate.request),
+      expires_at: gate.expires_at, principal: gate.principal ?? null, request,
       explanation: gate.explanation ? JSON.parse(gate.explanation) : null,
-      claim, claim_denials: denials, outcome: event };
+      claim, claim_denials: denials, outcome: event, provenance };
   }
 
   function gateStatus(id) {

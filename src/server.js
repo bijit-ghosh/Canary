@@ -215,6 +215,35 @@ const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident
 const agents = agentInventory({ db, sql, field, fail, now, record });
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
+// Records where a journal checkpoint was published outside Canary (for example a transparency
+// log entry or a write-once bucket object). Canary checks the hash against its own journal now
+// and on every listing, so a later rewrite of the journal shows up as a mismatch.
+db.exec(`CREATE TABLE IF NOT EXISTS evidence_anchors (
+  seq INTEGER NOT NULL, hash TEXT NOT NULL, anchor_ref TEXT NOT NULL, anchored_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL, PRIMARY KEY (seq, anchor_ref)
+)`);
+function anchor(body) {
+  if (!Number.isSafeInteger(body.seq) || body.seq < 1) fail(400, 'seq must be a positive journal sequence.');
+  if (typeof body.hash !== 'string' || !/^[a-f0-9]{64}$/.test(body.hash)) fail(400, 'hash must be a SHA-256 hex digest.');
+  const anchorRef = field(body, 'anchorRef', 500);
+  const anchoredAt = field(body, 'anchoredAt');
+  if (!Number.isFinite(Date.parse(anchoredAt))) fail(400, 'anchoredAt must be an ISO timestamp.');
+  const entry = sql('SELECT hash FROM journal WHERE seq = ?').get(body.seq);
+  if (!entry) fail(404, 'Journal entry not found.');
+  if (entry.hash !== body.hash) fail(409, 'The anchored hash does not match the journal.');
+  const prior = sql('SELECT * FROM evidence_anchors WHERE seq = ? AND anchor_ref = ?').get(body.seq, anchorRef);
+  if (prior) return prior;
+  const row = sql('INSERT INTO evidence_anchors VALUES (?, ?, ?, ?, ?) RETURNING *')
+    .get(body.seq, body.hash, anchorRef, anchoredAt, now());
+  record('operator', 'evidence.anchored', row);
+  return row;
+}
+function anchors() {
+  return sql(`SELECT evidence_anchors.*, journal.hash = evidence_anchors.hash AS matches
+    FROM evidence_anchors LEFT JOIN journal USING (seq) ORDER BY evidence_anchors.seq`).all()
+    .map(row => ({ ...row, matches: row.matches === 1 }));
+}
+
 function submitValidation(body) {
   const evaluation = normalizeEvaluation(body.evaluation, field, fail);
   if (evaluation) evaluations.check(field(body, 'verdict'), evaluation);
@@ -425,6 +454,10 @@ const server = createServer(async (request, response) => {
       catch { fail(400, 'Invalid gate ID.'); }
       return send(200, safety.explain(field({ id }, 'id')));
     }
+    if (request.method === 'GET' && path === '/api/evidence/anchors') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, { anchors: anchors() });
+    }
     if (request.method === 'GET' && path === '/api/evidence/checkpoint') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       const last = sql('SELECT seq, hash, at FROM journal ORDER BY seq DESC LIMIT 1').get();
@@ -546,6 +579,7 @@ const server = createServer(async (request, response) => {
     }
     const routes = {
       '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
+      '/api/evidence/anchors': ['operator', body => ({ data: anchor(body) })],
       '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
       '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
       '/api/interpretability/experiments': ['researcher', body => ({ data: interpretability.register(body) })],

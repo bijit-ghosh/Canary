@@ -50,9 +50,9 @@ function compilePayloadRules(rules) {
 export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, targetKey,
   scope, agent, action, outboxPath, allowLoopbackHttp = false, payloadRules, adminKey }) {
   const checkPayload = compilePayloadRules(payloadRules);
-  const keys = [callerKey, canaryKey, targetKey];
+  const keys = [callerKey, canaryKey, targetKey, ...(adminKey === undefined ? [] : [adminKey])];
   if (keys.some(key => typeof key !== 'string' || !/^[!-~]{24,}$/.test(key)) ||
-      new Set(keys).size !== keys.length) throw new Error('Use three distinct gateway credentials of at least 24 characters.');
+      new Set(keys).size !== keys.length) throw new Error('Use distinct gateway credentials (caller, Canary, tool and optional admin) of at least 24 characters.');
   if (!outboxPath || outboxPath === ':memory:') throw new Error('Configure a durable gateway outbox path.');
   const target = new URL(targetUrl);
   const loopback = allowLoopbackHttp && target.protocol === 'http:' && target.hostname === '127.0.0.1';
@@ -61,6 +61,7 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
   }
 
   const expectedCaller = digest(callerKey);
+  const expectedAdmin = adminKey === undefined ? null : digest(adminKey);
   const canary = createCanaryClient({ baseUrl: canaryUrl, key: canaryKey });
   const outbox = new DatabaseSync(outboxPath);
   outbox.exec(`
@@ -139,6 +140,21 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
       response.end(JSON.stringify(data));
     };
     try {
+      if (request.url === '/admin/outbox' || request.url === '/admin/reconcile') {
+        const token = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
+        if (!expectedAdmin || !token || !timingSafeEqual(digest(token), expectedAdmin)) {
+          throw new GatewayError(401, 'Invalid gateway admin credential.');
+        }
+        if (request.method === 'GET' && request.url === '/admin/outbox') return send(200, status());
+        if (request.method !== 'POST' || request.url !== '/admin/reconcile') throw new GatewayError(404, 'Route not found.');
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        let body;
+        try { body = JSON.parse(Buffer.concat(chunks).toString()); }
+        catch { throw new GatewayError(400, 'Send a JSON body.'); }
+        try { return send(200, resolve(body?.id, body?.outcome, body?.note)); }
+        catch (error) { throw new GatewayError(error instanceof TypeError ? 400 : 404, error.message); }
+      }
       const statusPath = request.method === 'GET' && request.url.startsWith('/approval-requests/');
       const reviewPath = request.method === 'POST' && request.url === '/approval-requests';
       if (!statusPath && !reviewPath && (request.method !== 'POST' || request.url !== '/execute')) {
@@ -209,6 +225,16 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     if (flushing) void flushing.finally(() => outbox.close()).catch(() => {});
     else outbox.close();
   });
+  function status() {
+    const count = sql => outbox.prepare(sql).get().count;
+    return {
+      pending: count("SELECT COUNT(*) AS count FROM tool_outbox WHERE state = 'ready' AND rejected_status IS NULL"),
+      rejected: outbox.prepare('SELECT id, rejected_status FROM tool_outbox WHERE rejected_status IS NOT NULL ORDER BY rowid').all(),
+      dispatching: count("SELECT COUNT(*) AS count FROM tool_outbox WHERE state = 'dispatching'"),
+      uncertain: uncertain(),
+    };
+  }
+
   // Attempts whose downstream effect is unknown. They are never reported automatically.
   function uncertain() {
     return uncertainRows.all().map(row => ({ id: row.id, intent: JSON.parse(row.payload) }));
@@ -227,5 +253,5 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     return { id, outcome };
   }
 
-  return { server, flush, uncertain, resolve };
+  return { server, flush, uncertain, resolve, status };
 }
