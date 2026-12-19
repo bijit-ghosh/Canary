@@ -1,5 +1,9 @@
 # Changelog
 
+
+## [1.3.0 RC 2](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2)
+
+- Added clean-client acceptance checks and packaged the working Node integration example and checkpoint interoperability fix.
 ## [1.3.0 RC 1](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1)
 
 - Added versioned model disclosures, client data restrictions, independent evidence reviews, and a model profile decision trace.

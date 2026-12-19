@@ -2,6 +2,7 @@
 
 | Version | Scope |
 | --- | --- |
+| [1.3.0 RC 2](v1.3.0-rc.2/README.md) | Clean installation acceptance and checkpoint interoperability |
 | [1.3.0 RC 1](v1.3.0-rc.1/README.md) | Versioned model assurance, client data restrictions, and event traces |
 | [1.2.0](v1.2.0/README.md) | Enterprise assurance expansion across the ten workstreams |
 | [1.1.0](v1.1.0/README.md) | Credential-holding gateway, human approval, and runtime governance |

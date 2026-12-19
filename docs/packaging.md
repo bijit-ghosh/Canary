@@ -11,6 +11,8 @@ Canary ships as one service and a small Node client. Enterprises can adopt each 
 
 ## Run the self-hosted package
 
+For an end-to-end release installation and recovery check, use the [client acceptance runbook](client-installation.md).
+
 Install Docker with the Compose plugin. Copy the template and add strong, distinct values from your secret manager. Leave the optional auditor key empty to disable it.
 
 ```sh
@@ -51,7 +53,7 @@ Teams can begin by validating a single sandbox workflow, add enforcement at that
 
 ### Node client
 
-Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-1.2.0.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
+Install the tarball into the adapter’s project with `npm install /path/to/canary-assurance-VERSION.tgz`, or vendor `src/client.js`. Any other language can use the [HTTP contract](integration.md).
 
 ```js
 import { createCanaryClient } from 'canary-assurance/client';
