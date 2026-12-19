@@ -18,7 +18,11 @@ export function verifyEvidence(evidence, checkpoint) {
     throw new Error('Expected a format 1 Canary evidence export.');
   }
   const anchored = checkpoint !== undefined;
-  if (anchored && (!hasFields(checkpoint, ['format', 'seq', 'hash']) || checkpoint.format !== 1 ||
+  // GET /api/evidence/checkpoint adds an informational journal_at timestamp; any other extra field is refused.
+  const stamped = checkpoint && typeof checkpoint === 'object' && Object.hasOwn(checkpoint, 'journal_at');
+  if (anchored && (!hasFields(checkpoint, stamped ? ['format', 'seq', 'hash', 'journal_at'] : ['format', 'seq', 'hash']) ||
+      (stamped && (typeof checkpoint.journal_at !== 'string' || Number.isNaN(Date.parse(checkpoint.journal_at)))) ||
+      checkpoint.format !== 1 ||
       !Number.isSafeInteger(checkpoint.seq) || checkpoint.seq < 1 ||
       typeof checkpoint.hash !== 'string' || !hashPattern.test(checkpoint.hash))) {
     throw new Error('Expected a format 1 checkpoint with a positive sequence and a SHA-256 hash.');

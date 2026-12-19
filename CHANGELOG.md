@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: the offline evidence verifier rejected the checkpoint returned by `GET /api/evidence/checkpoint` because of its `journal_at` field. It now accepts that field; other extra fields are still refused.
+- Fixed: the README integration example failed with a scope mismatch because it skipped the one-time deployment setup. It now includes the setup, ships as `examples/integrate.js`, and a test runs it against a demo server.
 - Added an original Canary logo: an inverted-triangle mark with an eye and beak, in gold, dark and single-color variants plus dark and light lockups under `docs/assets/` ([brand notes](docs/assets/BRAND.md)). The mark is the dashboard favicon and header mark. The README is reorganized around audiences, integration, assurance modes, roles and evidence commands, with unreleased work labeled.
 - Added versioned per-deployment assurance profiles (approvals, semantic review, runtime monitor, evaluation evidence) and a coverage report of enforced boundaries, gaps and assumptions.
 - Added advisory semantic risk assessments with an `advisor` role, frozen evidence snapshots, deterministic escalation to human approval, and per-assessor miss tracking.

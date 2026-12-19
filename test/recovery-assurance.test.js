@@ -79,6 +79,11 @@ test('live snapshot restores assurance state, keeps claims single-use and detect
   const verified = await snapshotDatabase(join(directory, 'live.sqlite'), restoredPath, { format: 1, seq: checkpoint.seq, hash: checkpoint.hash });
   const snapshotMs = performance.now() - started;
   assert.equal(verified.trustedThrough, checkpoint.seq);
+  // The checkpoint exactly as the endpoint returns it must verify the export; other extra fields stay refused.
+  const liveExport = await live.api('evidence', 'auditor');
+  assert.equal(verifyEvidence(liveExport, checkpoint).trustedThrough, checkpoint.seq);
+  assert.throws(() => verifyEvidence(liveExport, { ...checkpoint, note: 'x' }), /format 1 checkpoint/);
+  assert.throws(() => verifyEvidence(liveExport, { ...checkpoint, journal_at: 'not a time' }), /format 1 checkpoint/);
   await live.stop();
 
   const restartStarted = performance.now();
