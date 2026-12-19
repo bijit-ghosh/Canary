@@ -65,7 +65,7 @@ export function validationSigningBytes(body, { keyId, issuedAt, nonce }) {
   };
   const evaluation = normalizeEvaluation(body.evaluation, text, failure);
   const signed = ['suite', 'suiteVersion', 'datasetDigest', 'heldOut', 'metric', 'score', 'threshold',
-    'higherIsBetter', 'uncertainty'].map(key => evaluation[key]);
+    'higherIsBetter', 'uncertainty', 'artifactDigest'].map(key => evaluation[key]);
   return Buffer.from(JSON.stringify(['canary.validation.v2', ...base, signed, keyId, issuedAt, nonce]), 'utf8');
 }
 

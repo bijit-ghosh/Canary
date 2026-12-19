@@ -126,9 +126,15 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
-  if (path === '/api/monitor/signals' || path === '/api/advisories') {
+  if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses') {
     if (!principal.deployments.has(field(body, 'deployment'))) {
       fail(403, 'This credential is not scoped for the deployment.');
+    }
+    if (path === '/api/monitor/responses') {
+      if (!principal.deployments.has(monitor.deploymentOf(field(body, 'signalId')))) {
+        fail(403, 'This credential is not scoped for the deployment.');
+      }
+      return;
     }
     if (path === '/api/monitor/signals' && body.eventId != null) {
       const gate = sql('SELECT deployment FROM gates WHERE event_id = ?').get(field(body, 'eventId'));
@@ -183,6 +189,7 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
   actor: () => requestIdentity.getStore() ?? null,
   quorumIssue: (id, quorum) => reviews.quorumIssue(id, quorum),
+  resolutionIssue: incidentId => monitor.resolutionIssue(incidentId),
   validationTrusted: (deployment, id) => (profiles.current(deployment).signedValidation !== 'required' ||
     validationAttestation.required(deployment)) && validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
@@ -417,6 +424,10 @@ const server = createServer(async (request, response) => {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       return send(200, profiles.coverage(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
     }
+    if (request.method === 'GET' && path === '/api/monitor/responses') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, monitor.responses(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
+    }
     if (request.method === 'GET' && path === '/api/advisories/performance') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, advisories.performance());
@@ -517,6 +528,7 @@ const server = createServer(async (request, response) => {
       '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
       '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
       '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
+      '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],
       '/api/coverage/reconcile': ['verifier', body => ({ data: coverage.reconcile(body) })],
       '/api/policies/regressions': ['operator', body => ({ data: coverage.regress(body) })],

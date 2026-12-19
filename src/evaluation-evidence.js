@@ -3,7 +3,7 @@
 
 const hexDigest = /^[a-f0-9]{64}$/;
 const evaluationFields = ['suite', 'suiteVersion', 'datasetDigest', 'heldOut', 'metric', 'score', 'threshold',
-  'higherIsBetter', 'uncertainty'];
+  'higherIsBetter', 'uncertainty', 'artifactDigest'];
 
 export function normalizeEvaluation(value, field, fail) {
   if (value === undefined) return null;
@@ -16,7 +16,11 @@ export function normalizeEvaluation(value, field, fail) {
     datasetDigest: value.datasetDigest, heldOut: value.heldOut, metric: field(value, 'metric'),
     score: value.score, threshold: value.threshold,
     higherIsBetter: value.higherIsBetter ?? true, uncertainty: value.uncertainty ?? 0,
+    artifactDigest: value.artifactDigest ?? null,
   };
+  if (evaluation.artifactDigest !== null && (typeof evaluation.artifactDigest !== 'string' || !hexDigest.test(evaluation.artifactDigest))) {
+    fail(400, 'evaluation.artifactDigest must be a lowercase SHA-256 hex digest of the result artifacts.');
+  }
   if (typeof evaluation.datasetDigest !== 'string' || !hexDigest.test(evaluation.datasetDigest)) {
     fail(400, 'evaluation.datasetDigest must be a lowercase SHA-256 hex digest.');
   }
@@ -46,6 +50,9 @@ export function evaluationEvidence({ db, sql, fail, record }) {
       higher_is_better INTEGER NOT NULL, uncertainty REAL NOT NULL
     );
   `);
+  if (!sql("PRAGMA table_info('validation_evaluations')").all().some(column => column.name === 'artifact_digest')) {
+    db.exec('ALTER TABLE validation_evaluations ADD COLUMN artifact_digest TEXT');
+  }
 
   function check(verdict, evaluation) {
     if (!evaluation) return;
@@ -55,9 +62,11 @@ export function evaluationEvidence({ db, sql, fail, record }) {
   }
 
   function store(validationId, evaluation) {
-    const row = sql('INSERT INTO validation_evaluations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
+    const row = sql(`INSERT INTO validation_evaluations (validation_id, suite, suite_version, dataset_digest, held_out,
+      metric, score, threshold, higher_is_better, uncertainty, artifact_digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
       .get(validationId, evaluation.suite, evaluation.suiteVersion, evaluation.datasetDigest, Number(evaluation.heldOut),
-        evaluation.metric, evaluation.score, evaluation.threshold, Number(evaluation.higherIsBetter), evaluation.uncertainty);
+        evaluation.metric, evaluation.score, evaluation.threshold, Number(evaluation.higherIsBetter), evaluation.uncertainty,
+        evaluation.artifactDigest);
     record('verifier', 'safety.evaluation', row);
     return row;
   }

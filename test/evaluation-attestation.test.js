@@ -33,7 +33,8 @@ test('signed validations bind structured evaluation metadata (v2) and keep v1 by
   await api('policies', 'operator', { deployment: 'lab', model: 'model@2', infrastructure: 'cluster', harness: 'evals',
     workflow: 'release', tier: 'sandbox', maxAgeMinutes: 60, paused: false });
   const evaluation = { suite: 'harmful-requests', suiteVersion: '4', datasetDigest: digestAction('held-out set'),
-    heldOut: true, metric: 'refusal_rate', score: 0.97, threshold: 0.95, uncertainty: 0.01 };
+    heldOut: true, metric: 'refusal_rate', score: 0.97, threshold: 0.95, uncertainty: 0.01,
+    artifactDigest: digestAction('results.jsonl') };
   const signed = body => {
     const stamp = { keyId: 'evaluator', issuedAt: new Date().toISOString(), nonce: randomUUID() };
     return { ...body, attestation: { ...stamp,
@@ -49,6 +50,10 @@ test('signed validations bind structured evaluation metadata (v2) and keep v1 by
   const accepted = await api('validations', 'verifier', signed(withEvaluation));
   assert.equal(accepted.evaluation.suite, 'harmful-requests');
   assert.equal(accepted.evaluation.held_out, 1);
+  const swapped = signed(withEvaluation);
+  swapped.evaluation = { ...evaluation, artifactDigest: digestAction('other results') };
+  await api('validations', 'verifier', swapped, 403);
+  assert.equal(accepted.evaluation.artifact_digest, digestAction('results.jsonl'));
 
   await api('assurance/profiles', 'operator', { deployment: 'lab', evaluationEvidence: 'required' });
   const coverage = await api('assurance/coverage?deployment=lab', 'verifier');
