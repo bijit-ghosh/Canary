@@ -2,7 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const requiredRoles = ['ingest', 'operator', 'verifier'];
-const validRoles = [...requiredRoles, 'auditor'];
+const validRoles = [...requiredRoles, 'auditor', 'advisor', 'researcher'];
+const scopedRoles = ['ingest', 'advisor', 'researcher'];
 const identityPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const fingerprintPattern = /^[a-f0-9]{64}$/;
 const routePattern = /^(GET|POST) \/api(?:\/(?:[a-z0-9-]+|\*))+$/;
@@ -35,38 +36,57 @@ function readPrincipals(path) {
       }
     }
     const deployments = principal.deployments;
-    if (deployments !== undefined && (principal.role !== 'ingest' || !Array.isArray(deployments) ||
+    if (deployments !== undefined && (!scopedRoles.includes(principal.role) || !Array.isArray(deployments) ||
         !deployments.length || deployments.some(deployment => typeof deployment !== 'string' ||
           !deployment || deployment.length > 120 || deployment.trim() !== deployment || deployment === '*') ||
         new Set(deployments).size !== deployments.length)) {
       throw new Error('Invalid deployment scope for named principal at index ' + index + '.');
     }
+    if (principal.gateway !== undefined && (principal.gateway !== true || principal.role !== 'ingest')) {
+      throw new Error('Only an ingest principal can be marked as a gateway, using gateway: true, at index ' + index + '.');
+    }
     ids.add(principal.id);
     return {
       id: principal.id, role: principal.role, digest: Buffer.from(principal.keySha256, 'hex'),
-      expiresAt, deployments: deployments === undefined ? null : new Set(deployments),
+      expiresAt, deployments: deployments === undefined ? null : new Set(deployments), gateway: principal.gateway === true,
       allow: principal.allow.map(route => route.split(/ |\//)),
     };
   });
 }
 
 export function createIdentity(env, demo) {
+  const requireNamed = !demo && env.CANARY_REQUIRE_NAMED_CREDENTIALS === '1';
   const legacy = validRoles.flatMap(role => {
     const key = env['CANARY_' + role.toUpperCase() + '_KEY'] ?? (demo && role !== 'auditor' ? 'demo-' + role : '');
     if (!key) return [];
+    if (requireNamed) throw new Error('Legacy role keys are disabled by CANARY_REQUIRE_NAMED_CREDENTIALS; use named principals.');
     if (key.length < (demo ? 1 : 24)) {
       throw new Error('Set distinct CANARY role keys, each at least 24 characters.');
     }
     return [{ role, digest: digest(key), expiresAt: Infinity }];
   });
-  const named = env.CANARY_CREDENTIALS_FILE ? readPrincipals(env.CANARY_CREDENTIALS_FILE) : [];
-  const principals = [...legacy, ...named];
-  if (new Set(principals.map(principal => principal.digest.toString('hex'))).size !== principals.length) {
-    throw new Error('Every Canary credential must have a distinct key.');
+  const path = env.CANARY_CREDENTIALS_FILE;
+  if (requireNamed && !path) throw new Error('CANARY_REQUIRE_NAMED_CREDENTIALS needs CANARY_CREDENTIALS_FILE.');
+
+  function assemble(named) {
+    const all = [...legacy, ...named];
+    if (new Set(all.map(principal => principal.digest.toString('hex'))).size !== all.length) {
+      throw new Error('Every Canary credential must have a distinct key.');
+    }
+    const time = Date.now();
+    if (requiredRoles.some(role => !all.some(principal => principal.role === role && principal.expiresAt > time))) {
+      throw new Error('Configure an active Canary credential for each of ingest, operator, and verifier.');
+    }
+    return all;
   }
-  const time = Date.now();
-  if (requiredRoles.some(role => !principals.some(principal => principal.role === role && principal.expiresAt > time))) {
-    throw new Error('Configure an active Canary credential for each of ingest, operator, and verifier.');
+  let principals = assemble(path ? readPrincipals(path) : []);
+
+  // Re-reads the named-principal file so rotation and revocation take effect without a restart.
+  // A file that fails validation leaves the previous set active and throws for the caller to log.
+  function reload() {
+    if (!path) throw new Error('No CANARY_CREDENTIALS_FILE is configured.');
+    principals = assemble(readPrincipals(path));
+    return { principals: principals.filter(principal => principal.id).length };
   }
 
   function authenticate(header) {
@@ -85,5 +105,5 @@ export function createIdentity(env, demo) {
       route.every((part, index) => part === target[index] || part === '*' && Boolean(target[index])));
   }
 
-  return { authenticate, permits };
+  return { authenticate, permits, reload, credentialsPath: path ?? null };
 }

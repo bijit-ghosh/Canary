@@ -5,189 +5,275 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canary project status</title>
 <style>
-  :root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #13191d; color: #eef2f2; }
+  :root { color-scheme: dark; font: 15px/1.55 system-ui, sans-serif; background: #13191d; color: #eef2f2; }
   body { margin: 0; }
-  main { width: min(70rem, calc(100% - 2rem)); margin: 2rem auto; }
-  header, section { padding: clamp(1rem, 3vw, 1.6rem); background: #1b252b; border: 1px solid #3b4a52; border-radius: .85rem; margin-bottom: 1rem; }
+  main { width: min(78rem, calc(100% - 2rem)); margin: 2rem auto; }
+  header, section { padding: clamp(1rem, 3vw, 1.5rem); background: #1b252b; border: 1px solid #3b4a52; border-radius: .85rem; margin-bottom: 1rem; }
   header { border-top: .25rem solid #f2d978; }
-  h1, h2 { margin: 0 0 .55rem; line-height: 1.2; }
-  h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+  h1, h2, h3 { margin: 0 0 .55rem; line-height: 1.2; }
+  h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
   h2 { font-size: 1.22rem; }
-  p, ol, ul { margin: .55rem 0; }
-  li + li { margin-top: .42rem; }
-  .meta { display: grid; gap: .5rem 1.4rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 1rem 0 0; }
-  dt { color: #b9c9ce; }
+  h3 { font-size: 1.02rem; margin-top: 1rem; }
+  p, ol, ul { margin: .5rem 0; }
+  li + li { margin-top: .35rem; }
+  .meta { display: grid; gap: .5rem 1.4rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin: 1rem 0 0; }
+  dt { color: #b9c9ce; font-size: .9rem; }
   dd { margin: 0; overflow-wrap: anywhere; }
-  code { overflow-wrap: anywhere; color: #f2d978; }
-  button { background: #29383f; border: 1px solid #657984; border-radius: .4rem; color: inherit; padding: .35rem .65rem; font: inherit; cursor: pointer; }
-  button[aria-pressed="true"] { background: #f2d978; border-color: #f2d978; color: #151c20; }
-  :focus-visible { outline: 2px solid #f2d978; outline-offset: 3px; }
-  .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
+  code { overflow-wrap: anywhere; color: #f2d978; font-size: .92em; }
+  a { color: #9fd3ff; }
+  nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+  th, td { text-align: left; vertical-align: top; padding: .5rem .55rem; border-bottom: 1px solid #33434b; }
+  thead th { color: #b9c9ce; font-weight: 600; position: sticky; top: 0; background: #1b252b; }
+  tbody th { font-weight: 600; min-width: 11rem; }
+  .pill { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .yes { background: #1e4d3a; color: #9be4c6; }
+  .part { background: #4d421e; color: #ffd491; }
+  .no { background: #4d2525; color: #ffb3b3; }
+  .unk { background: #333f46; color: #cfd8dc; }
   .verified { color: #9be4c6; }
   .unverified { color: #ffd491; }
-  a { color: #a8d9ff; text-underline-offset: .17em; }
-  nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1rem; }
-  .summary { max-width: 75ch; color: #c5d2d5; }
-  .table-wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 40rem; }
-  th, td { text-align: left; vertical-align: top; padding: .65rem .75rem; border-bottom: 1px solid #3b4a52; }
-  th { color: #f2d978; }
-  tbody th { color: inherit; width: 19%; }
-  .stage { white-space: nowrap; }
-  .badge { font-size: .88rem; }
-  @media print {
-    :root, header, section { color: #111; background: white; }
-    code, a, th, .verified, .unverified, .summary, dt { color: #111; }
-    main { width: 100%; margin: 0; }
-    nav, .filters { display: none; }
+  .failed { color: #ffb3b3; }
+  button { background: #29383f; border: 1px solid #657984; border-radius: .4rem; color: inherit; padding: .3rem .6rem; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: #f2d978; border-color: #f2d978; color: #151c20; }
+  :focus-visible { outline: 2px solid #f2d978; outline-offset: 3px; }
+  .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
+  .muted { color: #b9c9ce; }
+  @media (prefers-color-scheme: light) {
+    :root { color-scheme: light; background: #f3f5f6; color: #132026; }
+    header, section { background: #fff; border-color: #cfd8dc; }
+    thead th { background: #fff; }
+    code { color: #7a5b00; } a { color: #0b5cad; } dt, .muted, thead th { color: #4b5d64; }
+    th, td { border-color: #dde4e7; }
+    .yes { background: #d8f3e6; color: #0f5132; } .part { background: #fff1cc; color: #664d03; }
+    .no { background: #fbdcdc; color: #842029; } .unk { background: #e7ecee; color: #37474f; }
+    .verified { color: #0f5132; } .unverified { color: #8a5a00; } .failed { color: #842029; }
+    button { background: #eef2f3; border-color: #9fb0b7; }
   }
-  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
 <header>
   <h1>Canary project status</h1>
-  <p class="summary">Canary is a self-hosted assurance platform for autonomous AI actions. This report covers what was built from the first pilot through the latest tool gateway, where it was published, what passed verification, and what still needs enterprise evidence.</p>
+  <p>Canary is a self-hosted assurance platform for autonomous AI actions. This report compares the public <code>main</code> branch with the session branch. It covers the safety, interpretability and assurance work done for the 19 December improvement list and the proposed hybrid architecture draft. Everything below was checked in this session against Git, code and test output. Anything not checked is marked unverified or unknown.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time></dd></div>
-    <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>88aaed44dc3aba898cc0a7929f2fda47c2591dcf</code></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time></dd></div>
+    <div><dt>Reviewed branch</dt><dd><code>claude/gallant-cray-dwq82z</code> · unmerged, not released, not deployed</dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>5ca01bbfb30f25721cd72b3f56f590ecd2814004</code> (on origin, verified with <code>git ls-remote</code>)</dd></div>
+    <div><dt>Compared with</dt><dd><code>origin/main</code> at <code>2284c6fc95db7c9fc408fff4eb4d77085234e7f7</code></dd></div>
+    <div><dt>Branch delta</dt><dd>7 commits · 41 files · +2680 / −78 lines</dd></div>
+    <div><dt>Test scope</dt><dd>Local, one Linux container. Node 22.23.5 and 24.24.0. Synthetic data only.</dd></div>
   </dl>
   <nav aria-label="Report sections">
-    <a href="#releases">Releases</a><a href="#timeline">Build history</a><a href="#inventory">Feature inventory</a>
-    <a href="#flow">How it works</a><a href="#verification">Verification</a><a href="#readiness">Enterprise readiness</a>
+    <a href="#features">Feature status</a><a href="#validation">Validation</a><a href="#checks">Checks run</a>
+    <a href="#items">Item accounting</a><a href="#failures">Failures</a><a href="#risks">Risks</a><a href="#next">Next steps</a><a href="#history">History</a>
   </nav>
 </header>
-<section id="releases">
-  <h2>What is published</h2>
-  <ul>
-    <li><strong>Initial 0.1 baseline.</strong> First runtime, action assessment, findings, remediation, and dashboard. <a href="../../releases/v0.1.0/README.md">Baseline notes</a>.</li>
-    <li><strong>0.2.0 · Regulated-sector pre-release.</strong> Banking, fintech, insurance, and cross-sector pilots with approval-bound action controls and compliance mappings. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v0.2.0">GitHub pre-release</a>.</li>
-    <li><strong>1.0.0 · Previous stable release.</strong> Adds named credentials, independent risk review, policy simulation, metrics, and checkpoint-verified recovery. The release provides a checksummed Node package and Docker Compose bundle. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.0.0">Stable downloads</a>.</li>
-    <li><strong>1.1.0 · Stable release.</strong> Packages governed execution and risk-tiered human approval. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0">Release and downloads</a>.</li>
-    <li><strong>Current main branch.</strong> Adds the governed runtime, stronger safety controls, agent inventory, coverage review, monitoring, claim budgets, atomic admission, and the credential-holding gateway. <a href="https://github.com/bijit-ghosh/Canary/tree/main">Published source</a>.</li>
-  </ul>
+
+<section id="features">
+  <h2>Feature status: main versus session branch</h2>
+  <p class="muted">The "Main" column describes <code>origin/main</code> at <code>2284c6f</code>. The "Branch" column describes <code>5ca01bb</code>, which is pushed to the session branch only. Test numbers refer to the <a href="#checks">test list</a>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Feature</th><th scope="col">Main</th><th scope="col">Branch</th><th scope="col">Working, per tests</th><th scope="col">Limitations and remaining validation</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Deterministic admission and one-use claims</th><td><span class="pill yes">Yes</span></td><td><span class="pill yes">Extended</span> Claims are bound to the principal that requested the gate and to the assurance profile version.</td><td>T1, T3, T4, T11. A two-process race (16 requests × 10 attempts) issued exactly one claim per attempt. Replay after restart was refused.</td><td>Multi-host and target-load behavior unknown.</td></tr>
+      <tr><th scope="row">Selectable modes and visible coverage</th><td><span class="pill no">No</span></td><td><span class="pill yes">Yes</span> Versioned profile per deployment with 12 settings. The coverage report shows enforced, partial, observing and disabled boundaries, gaps, assumptions and history.</td><td>T1, T9, T16, T32. Invalid modes are rejected. Loosening a mode is refused during an incident. A profile change invalidates unclaimed gates.</td><td>The dashboard does not display profiles or coverage yet. Network exclusivity is reported as an assumption, not verified.</td></tr>
+      <tr><th scope="row">Scoped identity</th><td><span class="pill part">Partial</span> Named, expiring, route-scoped principals. Loaded at startup only.</td><td><span class="pill yes">Extended</span> Named-only mode, reload on SIGHUP or file change, gateway principals, scoped advisor and researcher roles.</td><td>T1, T14, T22, T23. Rotation revokes the old key. An invalid file keeps the previous set.</td><td>Reload on a live signal or file watch was not exercised; only <code>reload()</code> was tested. Federation, workload identity and TLS are not implemented.</td></tr>
+      <tr><th scope="row">Exact-action approval</th><td><span class="pill yes">Yes</span> Review queue bound to exact bytes, with expiry.</td><td><span class="pill yes">Extended</span> Two-person quorum through the queue, voter attribution, approval required for every action when configured.</td><td>T1, T7, T8, T9. Repeat votes from the same reviewer are refused. One denial ends the review. Direct approvals do not satisfy a quorum.</td><td>Enterprise reviewer identity proofing and notification routing are not implemented.</td></tr>
+      <tr><th scope="row">Gateway mediation</th><td><span class="pill yes">Yes</span> Credential-holding gateway for a single action.</td><td><span class="pill yes">Extended</span> Argument rules checked before admission. Admin routes for the outbox.</td><td>T2, T20. Direct calls without the key got 401. Rule violations returned 422 with zero admissions.</td><td>Mock tool only. Ingress exclusivity for real tools is not demonstrated.</td></tr>
+      <tr><th scope="row">Evidence freshness and verifier</th><td><span class="pill part">Partial</span> Opt-in attestation. An unenrolled deployment accepts unsigned validation.</td><td><span class="pill yes">Extended</span> <code>signedValidation: required</code> fails closed. Held-out evaluation metadata. Signed v2 covers thresholds, uncertainty and artifact digest.</td><td>T1, T16, T32, T36, T37. Tampered, stripped and swapped-artifact signatures were rejected. Verdicts that contradict the score were rejected.</td><td>Thresholds are not yet agreed. Real evaluation suites were not run.</td></tr>
+      <tr><th scope="row">Safety holds and runtime response</th><td><span class="pill part">Partial</span> Incidents and emergency holds.</td><td><span class="pill yes">Extended</span> Runtime signals in record or hold mode. Stop, revoke and rollback requests with acknowledgements. Resolution is blocked until all are acknowledged. Drills with response times.</td><td>T15, T32, T33. A held signal blocked gates and claims. A failed rollback blocked resolution. Drills reported median time to acknowledge.</td><td>Canary records responses; the workflow performs them. Real stop and rollback are not demonstrated.</td></tr>
+      <tr><th scope="row">Advisory swarm</th><td><span class="pill no">No</span></td><td><span class="pill yes">Yes</span> Advisor role, frozen snapshot, fixed escalation rule, independent assessor families, miss tracking.</td><td>T5, T9. Advice never satisfied a hard gate. Advisory mode never blocked. Injection-style rationale had no effect. Late advice could block a claim.</td><td>No judges are included. Judge quality on real workloads is unknown.</td></tr>
+      <tr><th scope="row">Interpretability research plane</th><td><span class="pill no">No</span></td><td><span class="pill part">Partial</span> Preregistration, provenance hashes, independent review (two replications and held-out data required), context links.</td><td>T24. Changes after the fact were refused. Tampering was detected. The admission trace never consults findings.</td><td>No model hooks, activation capture or fidelity computation. These belong to lab tooling.</td></tr>
+      <tr><th scope="row">Decision explanations and provenance</th><td><span class="pill no">No</span></td><td><span class="pill yes">Yes</span> Ordered check trace per gate. Provenance joins approval, votes, advice, signals, claim, denials, outcome and finding.</td><td>T1, T9, T29. Workflows cannot read explanations. Simulation returns the same trace.</td><td>These are audit traces of the rules, not explanations of model internals. Gates created before the upgrade have no explanation.</td></tr>
+      <tr><th scope="row">Outbox and reconciliation</th><td><span class="pill part">Partial</span> Durable outcome outbox.</td><td><span class="pill yes">Extended</span> Intent stored before dispatch. Uncertain outcomes are held, never guessed. Resolution through code or the admin HTTP route.</td><td>T19, T21. A lost connection and a simulated crash were both held as uncertain. Reconciling never dispatched again.</td><td>A real tool's idempotency and records were not used.</td></tr>
+      <tr><th scope="row">Audit integrity and anchoring</th><td><span class="pill part">Partial</span> Hash chain and offline checkpoint verifier.</td><td><span class="pill yes">Extended</span> Checkpoint endpoint and anchor register, re-checked on every listing.</td><td>T17, T18, T29. Rewriting an anchored entry failed verification and showed <code>matches: false</code>.</td><td>No external immutable store is connected, and the anchor reference in the test was simulated.</td></tr>
+      <tr><th scope="row">Backup and restore</th><td><span class="pill yes">Yes</span> Consistent snapshot with checks.</td><td><span class="pill yes">Extended test</span> Restore and restart in a separate process.</td><td>T29, T30. Claims stayed single-use after restore, and anchors and profiles survived. Local snapshot took about 9 ms and restart about 54 ms on a tiny database.</td><td>Off-site backups and measured RTO/RPO at real data size are not demonstrated.</td></tr>
+      <tr><th scope="row">Evidence gates and load smoke</th><td><span class="pill no">No</span></td><td><span class="pill yes">Yes</span> Ten gates in <code>npm run evidence:gates</code>, plus <code>npm run load:local</code>.</td><td>All ten gates passed locally on Node 24.24.0. Load smoke: 300 sequential admissions, p50 1.54 ms, p95 2.88 ms. Burst of 200 concurrent, all succeeded, about 563 per second.</td><td>Target evidence for every gate shows "not demonstrated". Load numbers are for this container only.</td></tr>
+      <tr><th scope="row">Dashboard</th><td><span class="pill yes">Yes</span></td><td><span class="pill unk">Unchanged</span></td><td><code>node --check public/app.js</code> passed. Dashboard API returned 200 after upgrade.</td><td>New features are API-only. Not checked in a browser.</td></tr>
+    </tbody>
+  </table></div>
 </section>
-<section id="timeline">
-  <h2>Build history from foundation to gateway</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th scope="col">Milestone</th><th scope="col">Capability delivered</th><th scope="col">Evidence in Git</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">First assurance loop</th><td>Record autonomous actions, identify control failures, remediate findings, and independently verify fixes.</td><td><code>a5f468c</code></td></tr>
-        <tr><th scope="row">Responsible scaling</th><td>Versioned deployment policy, validation freshness, pre-execution admission, incident holds, and exact-action claims.</td><td><code>7e0ebca</code>, <code>1b91230</code></td></tr>
-        <tr><th scope="row">Self-hosted product</th><td>Readiness and incident triage, HTTP API, dashboard or API-only mode, Node client, Compose, and export-only audit access.</td><td><code>ae8e064</code>, <code>84b3cf0</code></td></tr>
-        <tr><th scope="row">Independent evidence</th><td>Offline journal verification, checkpoint comparison, compliance mapping, and independent reassessments.</td><td><code>f604c32</code>, <code>a4f67ff</code></td></tr>
-        <tr><th scope="row">0.2.0 pilot package</th><td>Paused sector baselines and checksummed downloadable packages.</td><td><code>291e657</code>, <code>cef6c82</code></td></tr>
-        <tr><th scope="row">1.0.0 stable package</th><td>Scoped access, risk treatment and review, policy simulation, dashboard metrics, and verified database recovery.</td><td><code>9dfd352</code>, <code>76c64ef</code></td></tr>
-        <tr><th scope="row">Agent governance</th><td>Signed validations, approval revocation, emergency holds, deployment-scoped ingestion, agent revisions, and run traces.</td><td><code>416de25</code>, <code>64021e4</code></td></tr>
-        <tr><th scope="row">Blind-spot review</th><td>Compare independent tool observations against Canary evidence, and challenge policy changes with read-only regressions.</td><td><code>12b60a1</code></td></tr>
-        <tr><th scope="row">Monitoring and enforcement</th><td>Operational signals, per-run claim budgets, a one-request gate and claim, and a one-action gateway with an outcome outbox.</td><td><code>2187d3c</code>, <code>54a627a</code>, <code>aa872ba</code></td></tr>
-        <tr><th scope="row">1.1.0 release</th><td>Asynchronous approvals and a gateway pilot with direct-call denial and replay tests.</td><td><code>88aaed4</code></td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-<section id="inventory">
-  <h2>Feature inventory and working scope</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th scope="col">Area</th><th scope="col">Available and exercised</th><th scope="col">Distribution</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Policy and scaling</th><td>Versioned sandbox, limited, and production tiers with action controls, approval checks, freshness, and candidate simulation.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Risk, incidents, and compliance</th><td>Risk ownership and treatment, incident triage and containment, versioned compliance mappings, and independent verification with stale-evidence handling.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Evidence and recovery</th><td>Hash-chained audit export, external checkpoint comparison, and consistent SQLite backup and restore.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Delivery and identity</th><td>Self-hosted dashboard and API-only deployment, Node client, named expiring route credentials, audit roles, and sector pilot provisioning.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Runtime safety</th><td>Exact action bytes, scoped ingestion, signed validations, pending approval revocation, and emergency deployment holds.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Agent behavior</th><td>Versioned owners and allowlists, open-run requirements, linked gate and outcome traces, and per-run claim-count budgets.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Proactive assurance</th><td>Independent observation reconciliation, synthetic adversarial policy cases, and signals for active incidents, stale evidence, overdue outcomes, and exhausted budgets.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Human approvals</th><td>Operators review exact arguments, blast radius, and rollback. High and critical approvals expire and are checked again at claim time.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Enforcement gateway</th><td>One fixed action and downstream endpoint, single-use atomic claim, exact-byte dispatch, and persistent outcome retry. Verified with a synthetic local tool.</td><td class="stage">1.1.0 + main</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-<section id="flow">
-  <h2>How Canary works end to end</h2>
-  <ol>
-    <li><strong>Register.</strong> Define deployment scope, agent revision, tool actions, owners, scaling tier, and any per-run budget.</li>
-    <li><strong>Prove readiness.</strong> An independent evaluator submits current evidence. The operator records exact-action approval where required.</li>
-    <li><strong>Admit and execute.</strong> A trusted adapter or gateway submits the action digest. Canary evaluates the policy, records the decision, and returns a fresh single-use claim for approved bytes. The adapter enforces that decision before dispatch.</li>
-    <li><strong>Observe and reconcile.</strong> The workflow reports the outcome. Operators monitor gaps, compare downstream observations, and contain incidents when needed.</li>
-    <li><strong>Verify and audit.</strong> Independent review records remediation and compliance evidence. Auditors export the journal and check it against a trusted checkpoint.</li>
-  </ol>
-  <p>Run the synthetic workflow with <code>npm run quickstart</code>. Use <code>npm run demo</code> for the dashboard. <a href="../architecture.md">Architecture</a> · <a href="../regulated-pilot.md">Pilot guide</a> · <a href="../tool-gateway.md">Gateway guide</a></p>
-</section>
-<section>
-  <h2>What changed</h2>
-  <ul>
-    <li>Added risk-tiered pending reviews, exact action evidence, and expiry in <code>src/approval-queue.js</code>.</li>
-    <li>Enforced review at gate and claim time in <code>src/safety.js</code> and added authenticated queue routes in <code>src/server.js</code>.</li>
-    <li>Added gateway request and polling routes and the dashboard approval panel in <code>src/gateway.js</code> and <code>public/app.js</code>.</li>
-    <li>Added approval and pilot validation in <code>test/approval-queue.test.js</code> and <code>test/gateway.test.js</code>, with release documentation in <code>releases/v1.1.0/README.md</code>.</li>
-  </ul>
-</section>
-<section>
-  <h2>Decisions</h2>
-  <ul>
-    <li>Use five-minute critical and 15-minute high-risk review windows, bound to the exact bytes and current policy and control versions.</li>
-    <li>Use the operator queue and authenticated polling for decisions. Keep downstream credentials inside the tool gateway.</li>
-    <li><strong>Open decision.</strong> Choose the first enterprise sandbox tool and notification destination. Recommend verifying exclusive ingress and downstream idempotency before adding external notifications.</li>
-  </ul>
-</section>
-<section id="verification">
-  <h2>Verification</h2>
+
+<section id="validation">
+  <h2>Requested validations</h2>
   <div class="filters" id="filters" hidden>
     <button type="button" data-filter="all" aria-pressed="true">All</button>
-    <button type="button" data-filter="verified" aria-pressed="false">Verified</button>
-    <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
+    <button type="button" data-filter="verified" aria-pressed="false">Verified locally</button>
+    <button type="button" data-filter="unverified" aria-pressed="false">Remaining</button>
   </div>
-  <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> All 24 tests and the quickstart passed. The pilot rejected direct use of the caller credential, pending review, changed bytes, replay, and dispatch during Canary unavailability.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> Review tests exercised separate roles, denial, expiry, and changed control versions. A 1.0.0 database upgraded with existing control settings preserved.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> Release checksums matched, the unpacked Node quickstart ran, and the extracted Compose source bundle passed targeted integration tests and configuration validation.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> In-browser review flow, live enterprise ingress exclusivity, production TLS, native MCP, external approval-channel routing, and multi-tenant high availability.</li>
+  <ul id="checks-list">
+    <li data-check="verified"><strong class="verified">Action boundary and configurable coverage.</strong> The gateway path is enforced by principal. Arguments are checked before admission. Coverage discloses gaps (T1, T2, T9, T20).</li>
+    <li data-check="verified"><strong class="verified">Identity and claim binding.</strong> Cross-principal claims, digest swaps, scope smuggling and replays were refused, including across two processes and after restart (T1, T3, T4, T22).</li>
+    <li data-check="verified"><strong class="verified">Evidence freshness and verifier behavior.</strong> Expired, unsigned-when-required, non-held-out and tampered evidence blocked admission (T1, T16, T32, T36, T37).</li>
+    <li data-check="verified"><strong class="verified">Safety holds and recovery.</strong> Holds blocked admission and claims. Resolution required acknowledged responses and fresh validation (T15, T33, T36).</li>
+    <li data-check="verified"><strong class="verified">Advisory isolation.</strong> Advisor and researcher roles got 403 on gate, claim, validation, approval, profile, export and dashboard routes (T5, T24).</li>
+    <li data-check="verified"><strong class="verified">Interpretability provenance.</strong> Preregistration, hash re-checks, self-review refusal and the replication rule (T24).</li>
+    <li data-check="verified"><strong class="verified">Audit integrity.</strong> Offline chain verification against checkpoints, plus tamper detection in the export and the anchor register (T17, T18, T29).</li>
+    <li data-check="verified"><strong class="verified">Outbox, reconciliation and restore.</strong> Restart drain, uncertain holds, admin reconciliation, live snapshot and restart (T19, T21, T29, T30).</li>
+    <li data-check="verified"><strong class="verified">Upgrade.</strong> A database created by <code>main</code> opened under the branch. Dashboard, coverage (profile v0) and evidence verification (12 entries) all worked.</li>
+    <li data-check="unverified"><strong class="unverified">Remaining: target environment.</strong> Network exclusivity for each real tool, TLS and ingress, federation and workload identity, multi-host operation, off-site backups, measured RTO/RPO.</li>
+    <li data-check="unverified"><strong class="unverified">Remaining: load.</strong> Production-rate load, storage latency, long journals and export size.</li>
+    <li data-check="unverified"><strong class="unverified">Remaining: independent checks.</strong> Security assessment, judge evaluation on labeled data, reproduction of interpretability findings, verification of anchored exports by an auditor.</li>
+    <li data-check="unverified"><strong class="unverified">Remaining: CI and containers.</strong> GitHub Actions runs on <code>main</code> pushes and pull requests only, so it has not run on this branch. The Docker build could not run because no Docker daemon is available here.</li>
   </ul>
 </section>
-<section id="readiness">
-  <h2>Risks and red flags</h2>
-  <ul>
-    <li><strong>Deployment scope.</strong> Current supported topology is single-instance, single-workspace SQLite. Production adoption requires institutional validation and operational controls.</li>
-    <li><strong>Gateway exclusivity.</strong> Keep downstream credentials and execution permissions outside the agent. A crash after dispatch but before outbox persistence requires reconciliation with the tool.</li>
-    <li><strong>Monitoring coverage.</strong> Canary observes connected workflows and supplied evidence. Use an independent system of record to find actions outside that coverage.</li>
-    <li><strong>Remaining roadmap.</strong> Enterprise federation and workload identity, multi-tenant HA, external immutable audit anchoring, broad MCP and tool connectors, semantic intent and full provenance, and continuous shadow replay remain open work.</li>
-  </ul>
-</section>
-<section>
-  <h2>Next steps</h2>
-  <ol>
-    <li>Run one enterprise sandbox where the gateway is the only authorized tool caller, and verify direct attempts fail.</li>
-    <li>Connect the approval queue to an enterprise notification and escalation workflow.</li>
-    <li>Add aggregate impact limits and independently verified intent and consent provenance.</li>
+
+<section id="checks">
+  <h2>Checks run on <code>5ca01bb</code></h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>npm test</code> on Node 22.23.5</th><td><span class="verified">37 tests, 37 passed, 0 failed, 0 skipped</span></td></tr>
+      <tr><th scope="row"><code>node --test</code> on Node 24.24.0 (CI version)</th><td><span class="verified">37 tests, 37 passed, 0 failed</span></td></tr>
+      <tr><th scope="row">Two-process race test, repeated</th><td><span class="verified">3 extra runs, all passed</span></td></tr>
+      <tr><th scope="row"><code>npm run evidence:gates</code></th><td><span class="verified">10 of 10 gates passed locally</span>. Target evidence: not demonstrated.</td></tr>
+      <tr><th scope="row">Quickstart (Node 22 and 24), doc links, <code>node --check public/app.js</code></th><td><span class="verified">Passed</span></td></tr>
+      <tr><th scope="row"><code>npm pack --dry-run</code>; <code>package-release.sh</code>; checksums; quickstart from the packaged archive</th><td><span class="verified">Passed</span>. 83 files, 363.7 kB.</td></tr>
+      <tr><th scope="row"><code>docker build</code></th><td><span class="failed">Not run</span>: no Docker daemon in this container.</td></tr>
+      <tr><th scope="row">GitHub Actions CI</th><td><span class="unverified">Unknown</span>: the workflow does not trigger on this branch.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Tests (T1–T37, Node 22 run)</h3>
+  <ol class="muted">
+    <li>identity-bound claims, gateway-only execution, two-person approval and fail-closed signing</li>
+    <li>gateway payload rules reject malformed arguments before any admission</li>
+    <li>two processes sharing one database never issue two claims or two gates for one attempt</li>
+    <li>replay, digest swap, scope smuggling, unclaimed reports and restart replays are refused</li>
+    <li>advice cannot override hard gates, cannot block in advisory mode, and its text has no effect</li>
+    <li>agent revisions and run traces govern tool calls and preserve late outcomes</li>
+    <li>human review is role-separated, risk-tiered and expires before dispatch</li>
+    <li>revocation blocks gates and claims for a reserved action without rewriting historical evidence</li>
+    <li>selectable assurance modes, advisory escalation, runtime holds and decision explanations</li>
+    <li>assurance lifecycle and evidence chain</li>
+    <li>atomic admission preserves denial evidence, scope checks, and one claim per action</li>
+    <li>independent oversight follows the current mapped versions and evidence lifetime</li>
+    <li>coverage reconciliation surfaces blind spots and regression review creates no gates</li>
+    <li>deployment-scoped ingestion checks durable bindings before reading or mutating actions</li>
+    <li>emergency hold isolates the deployment and permanently invalidates pending allow gates</li>
+    <li>signed validations bind structured evaluation metadata (v2) and keep v1 bytes unchanged</li>
+    <li>verifies exported chains and distinguishes checkpoint coverage from later entries</li>
+    <li>offline command writes a fresh checkpoint and fails on an anchored truncation</li>
+    <li>gateway holds uncertain dispatches for reconciliation instead of reporting a guessed outcome</li>
+    <li>gateway keeps tool credentials server-side and dispatches only freshly claimed bytes</li>
+    <li>gateway restart drains a durable outcome without repeating dispatch</li>
+    <li>named-only identities rotate and revoke without a restart; advisors can be deployment-scoped</li>
+    <li>named principals limit routes and add identity to the existing journal format</li>
+    <li>interpretability research is preregistered, provenance-checked, independently reviewed and never authorizes</li>
+    <li>deployment metrics keep time windows and denominators distinct</li>
+    <li>monitoring prioritizes evidence gaps and clears overdue alerts after outcome delivery</li>
+    <li>sector pilots install paused and preserve existing controls and independent approval</li>
+    <li>policy simulation previews candidate conditions without changing admission or the journal</li>
+    <li>live snapshot restores assurance state, keeps claims single-use and detects journal tampering</li>
+    <li>recovery copies live WAL state, verifies journal checkpoints, and protects existing files</li>
+    <li>risk treatment requires current versions and independent review of linked evidence</li>
+    <li>runtime monitor and evaluation evidence modes</li>
+    <li>runtime responses are requested, acknowledged and required before resolution; drills measure response time</li>
+    <li>governed runtime enforces allowlist, immutable input, and claim deadline</li>
+    <li>outcome delivery failure retains the original outcome for retry without dispatch</li>
+    <li>strict scaling, gate expiry, and incident containment and recovery</li>
+    <li>protected deployments require current signed evidence and stay protected on key removal</li>
   </ol>
 </section>
+
+<section id="items">
+  <h2>Accounting for every list and draft item</h2>
+  <p>The full per-item mapping and reasons are in <a href="../improvement-inventory.md">docs/improvement-inventory.md</a>. Of 29 items:</p>
+  <ul>
+    <li><span class="pill yes">Done (local)</span> <strong>7</strong>: H1 hybrid deterministic decision, R4 bounded-pilot posture, R5 fail-closed signing, L1 evaluation plane records, L4 and D5 selectable modes with coverage, D2 signed evaluation results.</li>
+    <li><span class="pill part">Partial</span> <strong>21</strong>: N1–N4, H2, H3, R1–R3, R6, R7, P0, P1, L2, L3, L5, D1, D3, D4, D6, D7. Each is implemented in code and tested locally. What remains for each needs a target environment, real tools or workloads, or independent review.</li>
+    <li><span class="pill no">Remaining</span> <strong>1</strong>: N5 real-workload pilot, adapters and shadow replay. See <a href="../pilot-and-market.md">pilot and market work</a>, which also covers ROI and pricing (part of P1).</li>
+  </ul>
+</section>
+
 <section>
+  <h2>What changed (branch, by stage)</h2>
+  <ul>
+    <li><strong>1 · Boundary.</strong> Principal-bound claims, gateway-only execution path, two-person quorum and fail-closed signing in <code>src/safety.js</code>, <code>src/approval-queue.js</code>, <code>src/assurance-profile.js</code> and <code>src/identity.js</code>. Argument rules in <code>src/gateway.js</code>.</li>
+    <li><strong>2 · Evaluation and runtime.</strong> Response requests, acknowledgements and drills in <code>src/runtime-monitor.js</code>. Artifact digests in <code>src/evaluation-evidence.js</code> and <code>src/validation-attestation.js</code>.</li>
+    <li><strong>3 · Advisory and interpretability.</strong> Research plane in <code>src/interpretability.js</code>. Advisory isolation tests in <code>test/advisory-isolation.test.js</code>.</li>
+    <li><strong>4 · Outbox and evidence.</strong> Gateway admin routes, the anchor register in <code>src/server.js</code>, and the provenance view in <code>src/safety.js</code>.</li>
+    <li><strong>5 · Tests and gates.</strong> <code>test/adversarial.test.js</code>, <code>test/recovery-assurance.test.js</code>, <code>scripts/evidence-gates.js</code> and <code>scripts/local-load.js</code>.</li>
+    <li><strong>6 · Documentation.</strong> <code>docs/assurance-modes.md</code>, <code>docs/interpretability.md</code>, <code>docs/evidence-gates.md</code>, <code>docs/improvement-inventory.md</code> and <code>docs/pilot-and-market.md</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Decisions and open recommendations</h2>
+  <ul>
+    <li>Advice, research findings and runtime monitors can only deny, escalate or hold. None of them can authorize an action.</li>
+    <li>The audit journal cannot be turned off. Approvals, semantic review, monitoring, evaluation evidence, signing, quorum and execution path are selectable per deployment, with versions and coverage disclosure.</li>
+    <li>Uncertain gateway outcomes are never guessed. An operator resolves them after checking the tool's records.</li>
+    <li><strong>Open.</strong> Choose the first pilot deployment and its profile. Recommended starting profile: <code>executionPath: gateway</code>, <code>approvalQuorum: 2</code> for critical actions, semantic review in <code>advisory</code> mode, and <code>runtimeMonitor: hold</code>.</li>
+    <li><strong>Open.</strong> Agree on RTO, RPO, response-time targets and evaluation thresholds. The proposed starting values are in <a href="../evidence-gates.md">evidence gates</a>.</li>
+  </ul>
+</section>
+
+<section id="failures">
+  <h2>Failures found during this work</h2>
+  <ul>
+    <li><span class="failed">Test defects, fixed:</span>
+      <ul>
+        <li>The reconciliation test expected status 503, but the gateway correctly returns 502.</li>
+        <li>Two tests hung after a failure because of cleanup issues (a server not closed, and a child process stopped twice).</li>
+        <li>Demo fixtures lacked an auditor key and some policy fields.</li>
+        <li>An adversarial assertion expected "missing gate", but Canary correctly reports "missing claim" when a deployment is named.</li>
+      </ul>
+    </li>
+    <li><span class="failed">Tooling defect, fixed:</span> the gate runner miscounted tests under Node 24's default reporter. TAP output is now pinned.</li>
+    <li><span class="failed">Not runnable here:</span> the Docker build (no daemon) and GitHub Actions on this branch.</li>
+    <li>No product-code failures remained open at <code>5ca01bb</code>.</li>
+  </ul>
+</section>
+
+<section id="risks">
+  <h2>Risks and limitations</h2>
+  <ul>
+    <li><strong>Pilot scope.</strong> The supported setup is still a single instance on SQLite with one workspace, and all results come from synthetic local tests. Do not describe this as enterprise-ready.</li>
+    <li><strong>Gateway exclusivity.</strong> A gateway principal identifies the caller, not the network path. Protect its key like the tool credential.</li>
+    <li><strong>Correlated judges.</strong> Assessor families and miss tracking only reveal shared blind spots after outcomes arrive.</li>
+    <li><strong>Credential reload.</strong> An invalid file keeps the previous credentials, so a failed revocation shows only in the log.</li>
+    <li><strong>Visibility.</strong> The new features are API-only. Operators will not see profiles, responses or research in the dashboard yet.</li>
+    <li><strong>Performance of admin views.</strong> Explanation lookups scan the journal for claim denials. This is fine at test size; behavior on a large journal is unknown.</li>
+  </ul>
+</section>
+
+<section id="next">
+  <h2>Next steps (priority order)</h2>
+  <ol>
+    <li>Open a pull request so CI runs on Node 24 with the Docker and package checks, then review before any merge.</li>
+    <li>Run one enterprise sandbox where the gateway is the only path to a real tool. Run evidence gates G1, G3 and G9 there.</li>
+    <li>Agree on thresholds and RTO/RPO targets. Run a restore drill from off-site backups and a runtime-response drill.</li>
+    <li>Evaluate the semantic-review judges on a labeled held-out set before enabling <code>required</code> mode.</li>
+    <li>Add dashboard views for coverage, explanations, responses and research. Route incidents and approvals to enterprise tools.</li>
+  </ol>
+</section>
+
+<section id="history">
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time> · Worked through all improvement and draft items in six stages on <code>claude/gallant-cray-dwq82z</code> at <code>5ca01bb</code>. 37 of 37 tests and 10 of 10 local gates passed.</li>
+    <li><time datetime="2026-12-19T11:27:37Z">2026-12-19T11:27:37Z (UTC)</time> · Added assurance modes, advisory review, decision explanations, runtime holds and gateway reconciliation at <code>1c38ca5</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
-    <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
+    <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report at <code>cad300a</code>.</li>
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
-    <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
+    <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page at <code>12b60a1</code>.</li>
   </ol>
 </section>
 </main>
 <script>
   const filters = document.querySelector('#filters');
   const buttons = [...filters.querySelectorAll('button')];
-  const checks = [...document.querySelectorAll('#checks [data-check]')];
+  const items = [...document.querySelectorAll('#checks-list [data-check]')];
   filters.hidden = false;
   for (const button of buttons) {
     button.addEventListener('click', () => {
       for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-      for (const check of checks) check.hidden = button.dataset.filter !== 'all' && check.dataset.check !== button.dataset.filter;
+      for (const item of items) item.hidden = button.dataset.filter !== 'all' && item.dataset.check !== button.dataset.filter;
     });
   }
 </script>
