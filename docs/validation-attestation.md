@@ -19,6 +19,8 @@ Once a deployment is configured, its signed-evidence requirement persists in SQL
 
 A producer creates a fresh nonce and a UTC timestamp with milliseconds. The Canary runtime permits up to 30 seconds of future clock skew. Use the Node subpath below or sign the same byte representation with the producer's approved tooling.
 
+When the body includes structured `evaluation` metadata ([assurance modes](assurance-modes.md#evaluation-evidence)), `validationSigningBytes` produces `canary.validation.v2` bytes. These also cover the normalized suite, dataset digest, held-out flag, metric, score, threshold, direction, uncertainty and artifact digest. Without `evaluation`, the v1 bytes are unchanged.
+
 ```js
 import { randomUUID, sign } from 'node:crypto';
 import { validationSigningBytes } from 'canary-assurance/validation-attestation';

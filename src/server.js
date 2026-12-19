@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, watchFile } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { genesisHash, journalHash } from './evidence.js';
 import { createIdentity } from './identity.js';
@@ -18,10 +18,32 @@ import { intentGuardrails } from './intent.js';
 import { modelAssurance } from './model-assurance.js';
 import { claimBudgets } from './claim-budgets.js';
 import { safetyEngine } from './safety.js';
+import { assuranceProfiles } from './assurance-profile.js';
+import { advisoryAssessments } from './advisory.js';
+import { runtimeMonitor } from './runtime-monitor.js';
+import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
+import { interpretabilityPlane } from './interpretability.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
 const identity = createIdentity(process.env, demo);
+function reloadCredentials(source) {
+  try {
+    const { principals } = identity.reload();
+    console.log(`Canary reloaded ${principals} named credentials (${source}).`);
+  } catch (error) {
+    console.error(`Canary kept the previous credentials; reload failed (${source}): ${error.message}`);
+  }
+}
+if (identity.credentialsPath) {
+  process.on('SIGHUP', () => reloadCredentials('SIGHUP'));
+  const seconds = Number(process.env.CANARY_CREDENTIALS_RELOAD_SECONDS ?? 0);
+  if (Number.isInteger(seconds) && seconds > 0) {
+    watchFile(identity.credentialsPath, { interval: seconds * 1000 }, (current, previous) => {
+      if (current.mtimeMs !== previous.mtimeMs) reloadCredentials('file change');
+    }).unref();
+  }
+}
 const requestIdentity = new AsyncLocalStorage();
 const hash = value => createHash('sha256').update(value).digest('hex');
 
@@ -108,6 +130,28 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/interpretability/experiments' || path === '/api/interpretability/results') {
+    const deployment = path.endsWith('experiments') ? field(body, 'deployment')
+      : interpretability.deploymentOf(field(body, 'experimentId'));
+    if (!principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+    return;
+  }
+  if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses') {
+    if (!principal.deployments.has(field(body, 'deployment'))) {
+      fail(403, 'This credential is not scoped for the deployment.');
+    }
+    if (path === '/api/monitor/responses') {
+      if (!principal.deployments.has(monitor.deploymentOf(field(body, 'signalId')))) {
+        fail(403, 'This credential is not scoped for the deployment.');
+      }
+      return;
+    }
+    if (path === '/api/monitor/signals' && body.eventId != null) {
+      const gate = sql('SELECT deployment FROM gates WHERE event_id = ?').get(field(body, 'eventId'));
+      if (gate && !principal.deployments.has(gate.deployment)) fail(403, 'This credential is not scoped for the deployment.');
+    }
+    return;
+  }
   if (path === '/api/approval-requests') {
     const requested = field(body, 'deployment');
     const existing = reviews.lookup(field(body, 'id'));
@@ -149,14 +193,31 @@ transaction(() => {
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   humanReview: (...args) => reviews.evaluate(...args),
+  profileFor: deployment => profiles.current(deployment),
+  advisory: (...args) => advisories.assess(...args),
+  evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
   intentAdmission: (...args) => intent.evaluate(...args),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
     claimBudget.admissionIssue(deployment, input) ?? assurance.admissionIssue(deployment, input),
   modelAssuranceIssue: (deployment, input) => assurance.admissionIssue(deployment, input),
   modelAssuranceProfile: deployment => assurance.latest(deployment),
-  validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
+  actor: () => requestIdentity.getStore() ?? null,
+  quorumIssue: (id, quorum) => reviews.quorumIssue(id, quorum),
+  resolutionIssue: incidentId => monitor.resolutionIssue(incidentId),
+  validationTrusted: (deployment, id) => (profiles.current(deployment).signedValidation !== 'required' ||
+    validationAttestation.required(deployment)) && validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
+const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
+  attestationRequired: deployment => validationAttestation.required(deployment) });
+const advisories = advisoryAssessments({ db, sql, field, fail, now, record });
+const evaluations = evaluationEvidence({ db, sql, fail, record });
+const interpretability = interpretabilityPlane({ db, sql, field, fail, now, record, principalLabel: () => {
+  const principal = requestIdentity.getStore();
+  return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
+} });
+const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident: safety.openIncident,
+  profileFor: deployment => profiles.current(deployment) });
 
 const agents = agentInventory({ db, sql, field, fail, now, record });
 const assurance = modelAssurance({ db, sql, field, fail, now, record });
@@ -164,10 +225,42 @@ const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
+// Records where a journal checkpoint was published outside Canary (for example a transparency
+// log entry or a write-once bucket object). Canary checks the hash against its own journal now
+// and on every listing, so a later rewrite of the journal shows up as a mismatch.
+db.exec(`CREATE TABLE IF NOT EXISTS evidence_anchors (
+  seq INTEGER NOT NULL, hash TEXT NOT NULL, anchor_ref TEXT NOT NULL, anchored_at TEXT NOT NULL,
+  recorded_at TEXT NOT NULL, PRIMARY KEY (seq, anchor_ref)
+)`);
+function anchor(body) {
+  if (!Number.isSafeInteger(body.seq) || body.seq < 1) fail(400, 'seq must be a positive journal sequence.');
+  if (typeof body.hash !== 'string' || !/^[a-f0-9]{64}$/.test(body.hash)) fail(400, 'hash must be a SHA-256 hex digest.');
+  const anchorRef = field(body, 'anchorRef', 500);
+  const anchoredAt = field(body, 'anchoredAt');
+  if (!Number.isFinite(Date.parse(anchoredAt))) fail(400, 'anchoredAt must be an ISO timestamp.');
+  const entry = sql('SELECT hash FROM journal WHERE seq = ?').get(body.seq);
+  if (!entry) fail(404, 'Journal entry not found.');
+  if (entry.hash !== body.hash) fail(409, 'The anchored hash does not match the journal.');
+  const prior = sql('SELECT * FROM evidence_anchors WHERE seq = ? AND anchor_ref = ?').get(body.seq, anchorRef);
+  if (prior) return prior;
+  const row = sql('INSERT INTO evidence_anchors VALUES (?, ?, ?, ?, ?) RETURNING *')
+    .get(body.seq, body.hash, anchorRef, anchoredAt, now());
+  record('operator', 'evidence.anchored', row);
+  return row;
+}
+function anchors() {
+  return sql(`SELECT evidence_anchors.*, journal.hash = evidence_anchors.hash AS matches
+    FROM evidence_anchors LEFT JOIN journal USING (seq) ORDER BY evidence_anchors.seq`).all()
+    .map(row => ({ ...row, matches: row.matches === 1 }));
+}
+
 function submitValidation(body) {
+  const evaluation = normalizeEvaluation(body.evaluation, field, fail);
+  if (evaluation) evaluations.check(field(body, 'verdict'), evaluation);
   const attestation = validationAttestation.verify(body);
   const validation = safety.validation(body);
   if (attestation) validationAttestation.record(validation.id, attestation);
+  if (evaluation) return { ...validation, evaluation: evaluations.store(validation.id, evaluation) };
   return validation;
 }
 const compliance = complianceRegister({ db, sql, field, fail, now, record });
@@ -213,7 +306,12 @@ function approve(body, fromReview = false) {
   return approval;
 }
 
-const reviews = approvalQueue({ db, sql, field, fail, now, record, approve: body => approve(body, true) });
+const reviews = approvalQueue({ db, sql, field, fail, now, record, approve: body => approve(body, true),
+  voter: () => {
+    const principal = requestIdentity.getStore();
+    return principal?.id ? 'operator:' + principal.id : 'operator';
+  },
+  quorumFor: deployment => profiles.current(deployment).approvalQuorum });
 
 function ingest(body) {
   const event = Object.fromEntries(
@@ -333,6 +431,7 @@ const assets = new Map([
   ['/', ['text/html', 'index.html']],
   ['/app.js', ['text/javascript', 'app.js']],
   ['/style.css', ['text/css', 'style.css']],
+  ['/favicon.svg', ['image/svg+xml', 'favicon.svg']],
 ]);
 const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
@@ -359,6 +458,46 @@ const server = createServer(async (request, response) => {
     if (!principal) fail(401, 'A valid Canary access key is required.');
     if (!identity.permits(principal, request.method, path)) fail(403, 'This credential is not scoped for the route.');
     const { role } = principal;
+    const explanationPath = path.match(/^\/api\/gates\/([^/]+)\/explanation$/);
+    if (request.method === 'GET' && explanationPath) {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      let id;
+      try { id = decodeURIComponent(explanationPath[1]); }
+      catch { fail(400, 'Invalid gate ID.'); }
+      return send(200, safety.explain(field({ id }, 'id')));
+    }
+    if (request.method === 'GET' && path === '/api/evidence/anchors') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, { anchors: anchors() });
+    }
+    if (request.method === 'GET' && path === '/api/evidence/checkpoint') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      const last = sql('SELECT seq, hash, at FROM journal ORDER BY seq DESC LIMIT 1').get();
+      if (!last) fail(404, 'The journal is empty.');
+      return send(200, { format: 1, seq: last.seq, hash: last.hash, journal_at: last.at });
+    }
+    if (request.method === 'GET' && path === '/api/assurance/coverage') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, profiles.coverage(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
+    }
+    const experimentPath = path.match(/^\/api\/interpretability\/experiments(?:\/([^/]+))?$/);
+    if (request.method === 'GET' && experimentPath) {
+      if (!['operator', 'verifier', 'researcher'].includes(role)) fail(403, 'An operator, verifier, or researcher key is required.');
+      let id = null;
+      try { id = experimentPath[1] == null ? null : decodeURIComponent(experimentPath[1]); }
+      catch { fail(400, 'Invalid experiment ID.'); }
+      const deployment = id ? interpretability.deploymentOf(field({ id }, 'id')) : url.searchParams.get('deployment');
+      if (principal.deployments && !principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+      return send(200, id ? interpretability.provenance(id) : { experiments: interpretability.list(deployment) });
+    }
+    if (request.method === 'GET' && path === '/api/monitor/responses') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, monitor.responses(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
+    }
+    if (request.method === 'GET' && path === '/api/advisories/performance') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      return send(200, advisories.performance());
+    }
     if (request.method === 'GET' && path.startsWith('/api/gates/')) {
       if (role !== 'ingest') fail(403, 'An ingestion key is required.');
       let id;
@@ -376,7 +515,7 @@ const server = createServer(async (request, response) => {
       return send(200, safety.incidentEvidence(id));
     }
     if (request.method === 'GET' && path === '/api/evidence') {
-      if (role === 'ingest') fail(403, 'An operator, verifier, or auditor key is required.');
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
       return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
     }
@@ -487,6 +626,15 @@ const server = createServer(async (request, response) => {
       '/api/intent/rules': ['operator', body => ({ data: intent.publish(body) })],
       '/api/intent/attestations': ['verifier', body => ({ data: intent.attest(body) })],
       '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
+      '/api/evidence/anchors': ['operator', body => ({ data: anchor(body) })],
+      '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
+      '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
+      '/api/interpretability/experiments': ['researcher', body => ({ data: interpretability.register(body) })],
+      '/api/interpretability/results': ['researcher', body => ({ data: interpretability.report(body) })],
+      '/api/interpretability/reviews': ['verifier', body => ({ data: interpretability.review(body) })],
+      '/api/interpretability/links': ['verifier', body => ({ data: interpretability.link(body) })],
+      '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
+      '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],
       '/api/coverage/reconcile': ['verifier', body => ({ data: coverage.reconcile(body) })],
       '/api/policies/regressions': ['operator', body => ({ data: coverage.regress(body) })],

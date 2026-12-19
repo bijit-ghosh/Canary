@@ -49,6 +49,7 @@ export function createMcpAdapter({ execute, requestApproval, approvalStatus }) {
     } catch (failure) {
       const text = failure.status === 409 ? 'Canary did not authorize a new execution.'
         : failure.status === 400 || failure.status === 404 ? 'Tool request or review reference is invalid.'
+        : failure.status === 422 ? 'Tool arguments violate the gateway payload rules.'
         : 'Result could not be confirmed. Reconcile using the existing attempt ID.';
       return result({ isError: true, content: [{ type: 'text', text }] });
     }

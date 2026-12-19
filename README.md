@@ -1,16 +1,99 @@
-# Canary
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/canary-logo-dark.svg">
+    <img src="docs/assets/canary-logo-light.svg" alt="Canary" width="380">
+  </picture>
+</p>
 
-**Independent assurance for autonomous AI actions.**
+<p align="center"><strong>Independent assurance for autonomous AI actions.</strong><br>
+Control what agents may do, hold them when a control fails, and prove every fix with independent evidence.</p>
 
-Canary helps enterprises control what autonomous systems can do, remediate risks when a control fails, and verify fixes with independent evidence. It works through a trusted integration across models, infrastructure, and harnesses.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/integration.md">API reference</a> ·
+  <a href="docs/packaging.md">Deploy</a> ·
+  <a href="docs/README.md">Docs</a> ·
+  <a href="https://github.com/bijit-ghosh/Canary/releases/latest">Downloads</a>
+</p>
 
-[![CI](https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/bijit-ghosh/Canary)](https://github.com/bijit-ghosh/Canary/releases/latest)
-[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml"><img src="https://github.com/bijit-ghosh/Canary/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/bijit-ghosh/Canary/releases/latest"><img src="https://img.shields.io/github/v/release/bijit-ghosh/Canary" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A524-3c873a" alt="Node.js 24 or later">
+  <img src="https://img.shields.io/badge/runtime%20deps-0-f2d978" alt="No runtime dependencies">
+</p>
 
-[Quickstart](#run-it-locally) · [Architecture](docs/architecture.md) · [Deploy](docs/packaging.md) · [API reference](docs/integration.md) · [Downloads](https://github.com/bijit-ghosh/Canary/releases/latest)
+---
 
-## Run it locally
+## Why Canary
+
+Autonomous agents now call tools that move money, change records and message customers. Model-side guardrails cannot prove what actually ran. Logs written by the agent cannot prove it either.
+
+Canary sits at the action boundary. Before a tool runs, the adapter sends a digest of the exact bytes. Canary checks them against versioned policy, validation freshness, approvals and open incidents. It returns a short-lived claim that works once, for those bytes only. Every decision, claim and outcome lands in a hash-chained journal that an auditor can verify offline.
+
+Advice from models, judges and monitors can **add** a denial, an escalation or a hold. It can never turn a denial into an allow.
+
+## What Canary does
+
+| | Capability | What you get |
+| --- | --- | --- |
+| 🛡️ | **Deterministic action boundary** | Pre-execution gates and single-use claims bound to the SHA-256 of the exact action bytes. The claim is also bound to the identity that asked for it. |
+| 📈 | **Responsible scaling** | Versioned policies for sandbox, limited rollout and production tiers. Each promotion needs stronger evaluation evidence. [Guide](docs/responsible-scaling.md) |
+| ✋ | **Human approval** | Asynchronous decisions on the exact request, its blast radius and its rollback plan. Optional approval quorum. [Guide](docs/human-approval.md) |
+| 🧪 | **Continuous validation** | Freshness checked at admission. Optional signed results from pinned evaluators, including held-out metrics and thresholds. [Guide](docs/validation-attestation.md) |
+| 🚨 | **Incidents and recovery** | Emergency holds, approval revocation and runtime-signal holds. An independent verifier must close an incident. [Guide](docs/emergency-hold.md) |
+| 🔍 | **Decision explanations** | Every gate stores its ordered check trace and joins the approval, advice, signals and outcome behind it. [Guide](docs/assurance-modes.md) |
+| 🧭 | **Advisory review** | An isolated advisor role and a frozen advice snapshot. Escalation follows fixed rules, with assessor-family diversity. Advice has no execution authority. |
+| 🔬 | **Interpretability plane** | Preregistered experiments, provenance hashes and independent review. Results link to decisions as context only. [Guide](docs/interpretability.md) |
+| 🔌 | **Tool gateway and runtime** | A credential-holding gateway with a durable outbox, payload rules and reconciliation of uncertain sends, plus a governed Node runtime. [Gateway](docs/tool-gateway.md) · [Runtime](docs/agent-runtime.md) |
+| 📜 | **Audit evidence** | Hash-chained journal, export-only auditor access, checkpoints, anchors, external checkpoint exchange and an offline verifier. [Guide](docs/evidence-verification.md) · [Exchange](docs/audit-exchange.md) |
+| 🗂️ | **Compliance and risk** | Versioned requirements mapped to action controls, with reviews that expire when versions or evidence age. [Register](docs/compliance.md) · [Risk](docs/risk.md) |
+| 🎯 | **Intent and cumulative limits** | Allowed-purpose rules backed by independent, digest-bound consent attestations. Rolling claim ceilings per deployment and agent across runs. [Intent](docs/intent-guardrails.md) · [Budgets](docs/claim-budgets.md) |
+| 🪪 | **Workload identity** | Route-scoped named keys, plus OIDC workload tokens verified against pinned issuer keys and subject mappings. [Identity](docs/identity.md) · [OIDC](docs/oidc.md) |
+| 🧩 | **MCP and provider connectors** | The gateway speaks MCP. Node adapters cover OpenAI-style and Anthropic tool definitions. [Connectors](docs/mcp-connectors.md) |
+| 🔁 | **Counterfactual replay** | Replays bounded trace fixtures through the real policy simulator in CI, with an evidence report. [Replay](docs/trace-replay.md) |
+| 📊 | **Coverage and monitoring** | Per-deployment coverage of what is enforced, observing or assumed. Also prioritized signals and policy simulation, with webhook forwarding of alerts. [Coverage](docs/coverage-review.md) · [Monitoring](docs/monitoring.md) · [Webhooks](docs/alert-webhook.md) |
+
+> Released in [1.2.0](releases/v1.2.0/README.md): intent guardrails, claim budgets, OIDC, MCP connectors, replay and checkpoint exchange. Rows covering assurance profiles, advisory review, the interpretability plane, runtime response, outbox reconciliation and evidence gates describe **unreleased** work on the current development branch. The [changelog](CHANGELOG.md) and the [status page](docs/status/index.html) say what is tested and what is not.
+
+## How it works
+
+![Animated Canary architecture. Purple identifies model providers, teal identifies enterprise systems, gold identifies Canary, and blue traces the action from intent through audit export.](docs/assets/canary-architecture.gif)
+
+**Purple** model providers · **Teal** enterprise systems · **Gold** Canary platform · **Blue** end-to-end action and evidence flow
+
+```text
+ agent ──intent──▶ adapter ──digest of exact bytes──▶ Canary gate ──▶ allow / deny / escalate
+                     │                                     │
+                     │◀──────── single-use claim ──────────┘   (bound to digest, principal, profile)
+                     ▼
+              tool dispatch (exact bytes, once) ──outcome──▶ journal ──export──▶ offline verifier
+```
+
+Admission runs one ordered, deterministic set of checks. The checks cover:
+
+- deployment policy, scope and tier;
+- incident hold and deployment pause;
+- approval revocation and the human review queue;
+- validation freshness and agent revision;
+- action control and execution path;
+- prior approval or quorum;
+- semantic review.
+
+The first failure decides the outcome, and the full trace is stored. [Architecture and trust boundaries](docs/architecture.md)
+
+## Use Canary
+
+| You are… | Start with |
+| --- | --- |
+| **An enterprise platform or risk team** putting agents in front of regulated workflows | The [regulated pilot guide](docs/regulated-pilot.md) and the paused starter baselines for banking, fintech and insurance in [release 1.2.0](releases/v1.2.0/README.md). |
+| **A safety or evaluation team** that needs evidence an auditor will accept | [Validation attestation](docs/validation-attestation.md), the [evidence gates](docs/evidence-gates.md) and the [interpretability plane](docs/interpretability.md). |
+| **An agent or tool builder** wiring the boundary into a runtime | The [governed runtime](docs/agent-runtime.md), the [tool gateway](docs/tool-gateway.md) and the [integration contract](docs/integration.md). |
+| **Evaluating it yourself** | The [quickstart](#quickstart) below, then the dashboard with `npm run demo`. |
+
+## Quickstart
 
 Requires Node.js 24 or later. There are no runtime package dependencies.
 
@@ -20,66 +103,119 @@ cd Canary
 npm run quickstart
 ```
 
-The quickstart runs an isolated in-memory service on a temporary port. It demonstrates an expected block, an allowed execution, an incident hold after a failed validation, independent recovery, and a journal export. The sample action prepares a synthetic support note.
+The quickstart runs an isolated in-memory service on a temporary port. It shows:
 
-To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. In Codex Cloud, use the workspace’s private preview URL. Demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls.
+- an expected block;
+- an allowed execution;
+- an incident hold after a failed validation;
+- independent recovery;
+- a journal export.
 
-## What Canary does today
+The sample action prepares a synthetic support note.
 
-| Platform capability | What ships |
+For the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. The demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls.
+
+## Integrate
+
+```js
+import { createCanaryClient } from 'canary-assurance/client';
+import { createGovernedRuntime } from 'canary-assurance/runtime';
+
+const client = createCanaryClient({
+  baseUrl: process.env.CANARY_URL,
+  key: process.env.CANARY_INGEST_KEY,
+});
+
+const runtime = createGovernedRuntime({
+  client,
+  scope: {
+    deployment: 'support-demo', model: 'support-model@1',
+    infrastructure: 'private-pilot', harness: 'node-adapter',
+    workflow: 'support', tier: 'sandbox',
+  },
+  agent: 'support-agent',
+  allowedActions: ['prepare-note'],
+  dispatch: ({ actionBytes }) => JSON.parse(actionBytes.toString()).note,
+});
+
+await runtime.execute({ id: 'synthetic-1', action: 'prepare-note',
+  actionBytes: JSON.stringify({ note: 'Sample response' }) });
+```
+
+The runtime copies the bytes it receives. Just before dispatch it checks that the claim's digest and deadline still match. Keep real tool credentials, deduplication and timeouts in your adapter, or put them behind the [tool gateway](docs/tool-gateway.md). For plain HTTP, see the [API reference](docs/integration.md).
+
+## Configure assurance per deployment
+
+The [1.3.0 release candidate](releases/v1.3.0-rc.1/README.md) adds versioned training disclosures and client data restrictions. See [model assurance](docs/model-assurance.md) for the inventory, review, and trace APIs.
+
+Operators publish a versioned profile with `POST /api/assurance/profiles`. A deployment with no profile keeps the original defaults. Canary refuses to relax a mode while the deployment has an open incident. [Full reference](docs/assurance-modes.md)
+
+| Setting | Default | Stricter options |
+| --- | --- | --- |
+| `approvals` | `per-control` | `all`: every action needs an approval bound to its exact digest; `approvalQuorum: 2` asks for two distinct reviewers |
+| `semanticReview` | `off` | `advisory` or `required`, with minimum assessors and assessor families |
+| `runtimeMonitor` | `record` | `hold`: high or critical signals open an incident |
+| `evaluationEvidence` | `optional` | `required`: a passing validation must carry held-out metrics that meet the threshold |
+| `signedValidation` | `optional` | `required`: only validations signed by an enrolled key count, and it fails closed with no keys |
+| `executionPath` | `any` | `gateway`: only a gateway principal may claim |
+
+Roles are deliberately narrow:
+
+| Role | Can do |
 | --- | --- |
-| Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
-| Agent inventory and traces | Versioned ownership and tool permissions, with run-level visibility into gate decisions, claims, and outcomes. [Guide](docs/agent-inventory.md) |
-| Human approval | High and critical actions can require an asynchronous operator decision on the exact request, blast radius, and rollback plan. [Approval guide](docs/human-approval.md) |
-| Tool gateway | A reference credential-holding gateway requires an atomic claim before forwarding exact bytes to one configured HTTPS tool. [Gateway guide](docs/tool-gateway.md) |
-| Governed agent runtime | A trusted Node adapter checks allowed tools and action size, claims exact action bytes, and separates outcome recovery from dispatch. [Runtime guide](docs/agent-runtime.md) |
-| Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
-| Continuous validation | Canary checks freshness at admission and can require signed validation from pinned evaluators. Independent jobs and reviewers supply results and references. |
-| Risk treatment | Own, prioritize, and treat deployment risks. Independent review checks linked incidents and compliance evidence. |
-| Remediation and verification | Operators revoke pending approvals, declare emergency holds, and record containment and remediation. A verifier reviews fresh evidence or a passing retest before closure. |
-| Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
-| Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
-| Blind-spot review | Reconcile downstream actions with Canary evidence and test expected blocks against candidate policy. [Coverage guide](docs/coverage-review.md) |
-| Model assurance preview | Versioned training disclosures, client data restrictions, evidence reviews, and decisions linked to the model profile. [Release scope](releases/v1.3.0-rc.1/README.md) |
-| Enterprise assurance expansion | MCP, scoped OIDC, rolling claim limits, consent-backed intent, repeatable replay, and external evidence anchoring. [Release scope](releases/v1.2.0/README.md) |
-| Monitoring and alignment | Prioritized signals for incident holds, validation freshness, compliance evidence, and overdue action outcomes. [Monitoring guide](docs/monitoring.md) |
-| Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
-| Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
+| `ingest` | Report events, runs, outcomes and runtime signals; request gates and claims |
+| `operator` | Set policy, controls and profiles; decide approvals; hold and contain incidents |
+| `verifier` | Submit validations; review risks, compliance and interpretability; resolve incidents |
+| `auditor` | Read and export evidence only |
+| `advisor` | Submit advisory risk assessments only |
+| `researcher` | Register interpretability experiments and report results only |
 
-## How the platform works
+Named credentials can be scoped to deployments and reloaded without a restart. [Identity guide](docs/identity.md)
 
-![Animated Canary architecture. Purple identifies model providers, teal identifies enterprise systems, gold identifies Canary, and blue traces the action from intent through audit export.](docs/assets/canary-architecture.gif)
+## Verify the evidence
 
-**Purple** model providers · **Teal** enterprise systems · **Gold** Canary platform · **Blue** end-to-end action and evidence flow
+```sh
+npm test                 # full integration suite (node:test)
+npm run evidence:gates   # runs evidence gates G1–G10 and reports pass/fail per gate
+npm run verify:evidence  # offline check of a journal export against a trusted checkpoint
+npm run recovery         # checkpoint-verified SQLite backup and restore
+npm run load:local       # single-machine latency and burst smoke test
+npm run trace:replay     # counterfactual replay of trace fixtures through the policy simulator
+npm run audit:exchange   # upload a checkpoint to external storage and read it back
+```
 
-The adapter sends a digest of the exact action request, enforces the claim at the point of execution, and reports the outcome. Canary evaluates the request against current policy and controls, holds affected deployments when incidents open, and links remediation to subsequent evidence. The enterprise owns workflow execution and the tests that produce evaluation evidence. [Architecture and trust boundaries](docs/architecture.md)
+The evidence gates are local, synthetic checks. They do not stand in for target-environment load tests, independent penetration testing or a real pilot. [What each gate proves](docs/evidence-gates.md) · [Pilot and market work that code cannot finish](docs/pilot-and-market.md)
 
-## Adopt it in stages
+## Deploy
 
-The [1.2.0 release](releases/v1.2.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
+Run Canary self-hosted with Docker Compose, as API-only, or as an internal Node package. The dashboard is optional. [Packaging and deployment](docs/packaging.md) · [Operations](docs/operations.md) · [Recovery](docs/recovery.md)
 
-1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
-2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.
-3. **Connect independent validation.** Have your evaluation jobs submit evidence. Integrate the gate and claim at the actual tool boundary.
-4. **Operate and audit.** Use Canary’s dashboard or your existing incident console. Send journal exports to your evidence archive with a dedicated auditor credential.
-
-Use [Docker Compose, API-only deployment, or the internal Node package](docs/packaging.md), then follow the [integration contract](docs/integration.md).
-
-## What comes next
-
-Canary currently runs as a single-instance, single-workspace service. Proposed milestones cover enterprise identity, isolation, integration adapters, and resilient operation. [Current validation status](docs/status.md) · [Roadmap](ROADMAP.md) · [Agent assurance program](docs/agent-assurance-program.md)
+**Current limits:** Each Canary workspace runs as a single-instance service on SQLite. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. Live identity federation, shared multi-tenant storage and high availability are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
 
 ## Repository map
 
 | Path | Start here for |
 | --- | --- |
-| [`src/`](src/) | HTTP service, safety and scaling engine, workflow client |
+| [`src/`](src/) | HTTP service, safety engine, assurance profiles, advisory, monitoring, interpretability, gateway |
 | [`public/`](public/) | Operator and verifier dashboard |
 | [`examples/`](examples/) | Runnable end-to-end onboarding |
-| [`scripts/`](scripts/) | Evidence verification, database recovery, and release tooling |
-| [`test/`](test/) | Integration tests for policy, gating, remediation, and recovery |
-| [`docs/`](docs/) | Product model, architecture, deployment, integrations, and operations |
+| [`scripts/`](scripts/) | Evidence verification, evidence gates, recovery, load smoke and release tooling |
+| [`test/`](test/) | Integration, adversarial and failure tests |
+| [`docs/`](docs/) | Product model, architecture, deployment, integrations and operations |
 | [`releases/`](releases/) | Versioned scope and verification notes |
 | [`.github/workflows/`](.github/workflows/) | Tests and package build checks |
 
-[Documentation index](docs/README.md) · [Project status](docs/status/index.html) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+## Contributing and security
+
+Read the [contributing guide](CONTRIBUTING.md) before opening a pull request. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.
+
+---
+
+<p align="center">
+  <img src="docs/assets/canary-mark.svg" alt="" width="28"><br>
+  <a href="docs/README.md">Documentation</a> ·
+  <a href="docs/status/index.html">Project status</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="LICENSE">MIT License</a>
+</p>

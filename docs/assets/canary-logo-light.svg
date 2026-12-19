@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" role="img" aria-label="Canary">
+  <g transform="translate(0 4)">
+    <path fill="#e2a612" fill-rule="evenodd" d="M6 11 H58 L32 56 Z M41.6 21.5 a3.6 3.6 0 1 0 -7.2 0 a3.6 3.6 0 1 0 7.2 0 Z"/>
+    <path fill="#e2a612" d="M49 15.5 L61.5 20.5 L46.2 25.4 Z"/>
+  </g>
+  <text x="76" y="45" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-1" fill="#13191d">canary</text>
+  <text x="78" y="64" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.4" fill="#5b6670">AI ACTION ASSURANCE</text>
+</svg>

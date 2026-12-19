@@ -1,9 +1,22 @@
 # Changelog
 
-
 ## [1.3.0 RC 1](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1)
 
-- Added deployment-bound model profiles, training disclosures, client data restrictions, independent evidence reviews, and a scoped event trace.
+- Added versioned model disclosures, client data restrictions, independent evidence reviews, and a model profile decision trace.
+
+- Added an original Canary logo: an inverted-triangle mark with an eye and beak, in gold, dark and single-color variants plus dark and light lockups under `docs/assets/` ([brand notes](docs/assets/BRAND.md)). The mark is the dashboard favicon and header mark. The README is reorganized around audiences, integration, assurance modes, roles and evidence commands, with unreleased work labeled.
+- Added versioned per-deployment assurance profiles (approvals, semantic review, runtime monitor, evaluation evidence) and a coverage report of enforced boundaries, gaps and assumptions.
+- Added advisory semantic risk assessments with an `advisor` role, frozen evidence snapshots, deterministic escalation to human approval, and per-assessor miss tracking.
+- Added stored decision explanations for every gate and an explanation endpoint for operators, verifiers and auditors; policy simulation now returns the check trace.
+- Added runtime safety signals that can hold a deployment through the incident workflow, and structured evaluation evidence covered by signed validation v2.
+- The tool gateway now persists intent before dispatch and holds uncertain outcomes for explicit reconciliation.
+- Added named-only credential mode, credential reload on SIGHUP or file change, and a journal checkpoint endpoint.
+- Claims are bound to the named principal that requested the gate. Added profile modes for a gateway-only execution path, two-person approval quorum, and required signed validation (fails closed).
+- The gateway checks argument rules before admission and offers admin routes for outbox status and reconciliation.
+- Runtime holds request stop, revoke and rollback responses. Workflows acknowledge them before an incident can be resolved, and drills measure response times.
+- Added an interpretability research plane with preregistration, provenance hashes and independent review. Findings never affect admission.
+- Added an external anchor register, an intent-to-outcome provenance view, multi-process race and restore tests, evidence gates and a local latency smoke script.
+
 ## [1.2.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0)
 
 - Added scoped OIDC workload tokens, consent-backed intent guardrails, and rolling cross-run claim budgets.
