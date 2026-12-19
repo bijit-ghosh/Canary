@@ -3,176 +3,93 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canary project status</title>
+<title>Canary | Board briefing</title>
 <style>
-  :root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #13191d; color: #eef2f2; }
-  body { margin: 0; }
-  main { width: min(70rem, calc(100% - 2rem)); margin: 2rem auto; }
-  header, section { padding: clamp(1rem, 3vw, 1.6rem); background: #1b252b; border: 1px solid #3b4a52; border-radius: .85rem; margin-bottom: 1rem; }
-  header { border-top: .25rem solid #f2d978; }
-  h1, h2 { margin: 0 0 .55rem; line-height: 1.2; }
-  h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
-  h2 { font-size: 1.22rem; }
-  p, ol, ul { margin: .55rem 0; }
-  li + li { margin-top: .42rem; }
-  .meta { display: grid; gap: .5rem 1.4rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: 1rem 0 0; }
-  dt { color: #b9c9ce; }
-  dd { margin: 0; overflow-wrap: anywhere; }
-  code { overflow-wrap: anywhere; color: #f2d978; }
-  button { background: #29383f; border: 1px solid #657984; border-radius: .4rem; color: inherit; padding: .35rem .65rem; font: inherit; cursor: pointer; }
-  button[aria-pressed="true"] { background: #f2d978; border-color: #f2d978; color: #151c20; }
-  :focus-visible { outline: 2px solid #f2d978; outline-offset: 3px; }
-  .filters { display: flex; flex-wrap: wrap; gap: .4rem; margin: .8rem 0; }
-  .verified { color: #9be4c6; }
-  .unverified { color: #ffd491; }
-  a { color: #a8d9ff; text-underline-offset: .17em; }
-  nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: 1rem; }
-  .summary { max-width: 75ch; color: #c5d2d5; }
-  .table-wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 40rem; }
-  th, td { text-align: left; vertical-align: top; padding: .65rem .75rem; border-bottom: 1px solid #3b4a52; }
-  th { color: #f2d978; }
-  tbody th { color: inherit; width: 19%; }
-  .stage { white-space: nowrap; }
-  .badge { font-size: .88rem; }
-  @media print {
-    :root, header, section { color: #111; background: white; }
-    code, a, th, .verified, .unverified, .summary, dt { color: #111; }
-    main { width: 100%; margin: 0; }
-    nav, .filters { display: none; }
-  }
-  [hidden] { display: none !important; }
+:root{font:16px/1.5 system-ui,sans-serif;color:#17243a;background:#eef2f7}
+*{box-sizing:border-box}body{margin:0}main{max-width:1120px;margin:auto;padding:32px 24px 48px}
+header,section,details{border-radius:16px;background:white;padding:22px 26px;margin-bottom:16px}
+header{background:#101e33;color:#fff;padding:30px 32px}h1,h2,h3,p,figure,dl{margin:0}h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.1;letter-spacing:-.045em;margin:8px 0 10px}h2{font-size:1.25rem;margin-bottom:8px}h3{font-size:1rem}
+.kicker{font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#fbd469;font-size:.78rem}.lead{max-width:68ch;color:#dbe5f4}
+.meta{margin-top:14px;font-size:.78rem;color:#dbe5f4;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;background:#fbd469;color:#101e33;border:0;border-radius:6px;padding:5px 12px;margin-top:12px}button[hidden]{display:none}
+.flow{display:grid;grid-template-columns:1fr auto 1.36fr auto 1fr;gap:9px;align-items:stretch;margin:12px 0}.node{padding:12px 14px;border:1px solid;border-radius:10px}.node p{font-size:.87rem;margin-top:5px}.model{background:#ece6fb;border-color:#aa98d1;color:#392467}.canary{background:#fff1c2;border-color:#d3a622;color:#503800}.enterprise{background:#d9f0e9;border-color:#77b5a4;color:#154b3d}.arrow{align-self:center;color:#49617d;font-weight:800}.evidence{background:#e4eefb;color:#21446e;padding:9px 14px;border-radius:8px;font-size:.87rem}figcaption{font-size:.87rem;color:#415069;margin-top:7px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{padding:7px 10px;border-bottom:1px solid #dfe6f0;vertical-align:top}thead{background:#edf2f8}tbody th{width:18%}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}.columns section{margin:0}.status{font-weight:750}.verified{color:#146048}.unverified{color:#784612}ul,ol{margin:6px 0;padding-left:1.25rem}li+li{margin-top:5px}.priority{border-left:5px solid #d3a622;margin-top:16px}summary{cursor:pointer;font-weight:700}details{font-size:.87rem}a{color:#174c90}footer{font-size:.85rem}code{overflow-wrap:anywhere}
+@media(max-width:680px){main{padding:12px}header,section,details{padding:16px}.columns,.flow{grid-template-columns:1fr}.arrow{text-align:center;transform:rotate(90deg)}td,th{padding:5px}.flow .node{padding:9px}}
+@page{size:A4;margin:9mm}
+@media print{:root{font-size:11px;background:white}main{max-width:none;padding:0}header,section,details{margin-bottom:8px;padding:10px 13px;break-inside:avoid;border:1px solid #dfe6f0}header{print-color-adjust:exact;-webkit-print-color-adjust:exact}h1{font-size:2.5rem}.flow{grid-template-columns:1fr auto 1.36fr auto 1fr;gap:7px;margin:6px 0}.arrow{transform:none}.columns{grid-template-columns:1fr 1fr;gap:8px}.node,td,th{padding:5px 7px}.priority{margin-top:8px}details:not([open]),button{display:none}a{color:inherit}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <h1>Canary project status</h1>
-  <p class="summary">Canary is a self-hosted assurance platform for autonomous AI actions. This report covers what was built from the first pilot through the latest tool gateway, where it was published, what passed verification, and what still needs enterprise evidence.</p>
-  <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time></dd></div>
-    <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code></dd></div>
-  </dl>
-  <nav aria-label="Report sections">
-    <a href="#releases">Releases</a><a href="#timeline">Build history</a><a href="#inventory">Feature inventory</a>
-    <a href="#flow">How it works</a><a href="#verification">Verification</a><a href="#readiness">Enterprise readiness</a>
-  </nav>
+  <p class="kicker">Canary · Board briefing · Release 1.2.0</p>
+  <h1>Assurance for autonomous AI actions</h1>
+  <p class="lead">Canary checks whether an AI agent’s proposed action is authorized, within limits, and backed by evidence before a connected enterprise tool executes it.</p>
+  <p class="meta">Updated <time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code></p>
+  <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
-<section id="releases">
-  <h2>What is published</h2>
-  <ul>
-    <li><strong>Initial 0.1 baseline.</strong> First runtime, action assessment, findings, remediation, and dashboard. <a href="../../releases/v0.1.0/README.md">Baseline notes</a>.</li>
-    <li><strong>0.2.0 · Regulated-sector pre-release.</strong> Banking, fintech, insurance, and cross-sector pilots with approval-bound action controls and compliance mappings. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v0.2.0">GitHub pre-release</a>.</li>
-    <li><strong>1.0.0 · Previous stable release.</strong> Adds named credentials, independent risk review, policy simulation, metrics, and checkpoint-verified recovery. The release provides a checksummed Node package and Docker Compose bundle. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.0.0">Stable downloads</a>.</li>
-    <li><strong>1.2.0 · Enterprise assurance expansion.</strong> Adds MCP enforcement, intent attestations, rolling limits, workload identity, workspace isolation, and audit exchange. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0">Release and downloads</a>.</li>
-    <li><strong>1.1.0 · Previous release.</strong> Packages governed execution and risk-tiered human approval. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0">Release and downloads</a>.</li>
-    <li><strong>Current main branch.</strong> Adds the governed runtime, stronger safety controls, agent inventory, coverage review, monitoring, claim budgets, atomic admission, and the credential-holding gateway. <a href="https://github.com/bijit-ghosh/Canary/tree/main">Published source</a>.</li>
-  </ul>
+
+<section aria-labelledby="architecture">
+  <h2 id="architecture">How Canary works</h2>
+  <figure>
+    <div class="flow">
+      <div class="node model"><h3>Models &amp; agents</h3><p>The enterprise’s model or agent proposes an action through HTTP or MCP.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node canary"><h3>Canary assurance platform</h3><p>Verify workload identity and check policy, purpose, consent, and rolling limits. Pause high-risk actions for review. Issue a single-use execution authorization.</p></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node enterprise"><h3>Enterprise systems</h3><p>The gateway holds the tool credential and dispatches the authorized action to a configured enterprise tool.</p></div>
+    </div>
+    <p class="evidence"><strong>End-to-end evidence</strong> · Canary links the authorization and reported outcome in its journal, forwards monitoring alerts, and can export audit checkpoints.</p>
+    <figcaption>Enforcement depends on the enterprise restricting downstream tool permissions to the gateway.</figcaption>
+  </figure>
 </section>
-<section id="timeline">
-  <h2>Build history from foundation to gateway</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th scope="col">Milestone</th><th scope="col">Capability delivered</th><th scope="col">Evidence in Git</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">First assurance loop</th><td>Record autonomous actions, identify control failures, remediate findings, and independently verify fixes.</td><td><code>a5f468c</code></td></tr>
-        <tr><th scope="row">Responsible scaling</th><td>Versioned deployment policy, validation freshness, pre-execution admission, incident holds, and exact-action claims.</td><td><code>7e0ebca</code>, <code>1b91230</code></td></tr>
-        <tr><th scope="row">Self-hosted product</th><td>Readiness and incident triage, HTTP API, dashboard or API-only mode, Node client, Compose, and export-only audit access.</td><td><code>ae8e064</code>, <code>84b3cf0</code></td></tr>
-        <tr><th scope="row">Independent evidence</th><td>Offline journal verification, checkpoint comparison, compliance mapping, and independent reassessments.</td><td><code>f604c32</code>, <code>a4f67ff</code></td></tr>
-        <tr><th scope="row">0.2.0 pilot package</th><td>Paused sector baselines and checksummed downloadable packages.</td><td><code>291e657</code>, <code>cef6c82</code></td></tr>
-        <tr><th scope="row">1.0.0 stable package</th><td>Scoped access, risk treatment and review, policy simulation, dashboard metrics, and verified database recovery.</td><td><code>9dfd352</code>, <code>76c64ef</code></td></tr>
-        <tr><th scope="row">Agent governance</th><td>Signed validations, approval revocation, emergency holds, deployment-scoped ingestion, agent revisions, and run traces.</td><td><code>416de25</code>, <code>64021e4</code></td></tr>
-        <tr><th scope="row">Blind-spot review</th><td>Compare independent tool observations against Canary evidence, and challenge policy changes with read-only regressions.</td><td><code>12b60a1</code></td></tr>
-        <tr><th scope="row">Monitoring and enforcement</th><td>Operational signals, per-run claim budgets, a one-request gate and claim, and a one-action gateway with an outcome outbox.</td><td><code>2187d3c</code>, <code>54a627a</code>, <code>aa872ba</code></td></tr>
-        <tr><th scope="row">1.2.0 release</th><td>Reference implementations across ten enterprise assurance workstreams.</td><td><code>703f9ce</code></td></tr>
-        <tr><th scope="row">1.1.0 release</th><td>Asynchronous approvals and a gateway pilot with direct-call denial and replay tests.</td><td><code>88aaed4</code></td></tr>
-      </tbody>
-    </table>
-  </div>
+
+<section aria-labelledby="changes">
+  <h2 id="changes">What changed in 1.2.0</h2>
+  <table>
+    <thead><tr><th scope="col">Area</th><th scope="col">Before · 1.1.0</th><th scope="col">Latest · 1.2.0</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Enforcement</th><td>HTTP gateway and risk-tiered human review.</td><td>MCP gateway and Node adapters for OpenAI-style and Anthropic tool definitions.</td></tr>
+      <tr><th scope="row">Alignment</th><td>Exact-action approval and per-run claim budgets.</td><td>Independent purpose and consent attestations, plus rolling caps across runs.</td></tr>
+      <tr><th scope="row">Deployment</th><td>Single-workspace SQLite pilot with configured credentials.</td><td>Scoped OIDC workload identity and isolated Compose workspaces with separate state and credentials.</td></tr>
+      <tr><th scope="row">Audit &amp; monitoring</th><td>Journal, policy simulations, and monitoring signals.</td><td>Repeatable trace replay, durable alert forwarding, and external checkpoint readback with illustrative regulatory evidence indexes.</td></tr>
+    </tbody>
+  </table>
 </section>
-<section id="inventory">
-  <h2>Feature inventory and working scope</h2>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th scope="col">Area</th><th scope="col">Available and exercised</th><th scope="col">Distribution</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Policy and scaling</th><td>Versioned sandbox, limited, and production tiers with action controls, approval checks, freshness, and candidate simulation.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Risk, incidents, and compliance</th><td>Risk ownership and treatment, incident triage and containment, versioned compliance mappings, and independent verification with stale-evidence handling.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Evidence and recovery</th><td>Hash-chained audit export, external checkpoint comparison, and consistent SQLite backup and restore.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Delivery and identity</th><td>Self-hosted dashboard and API-only deployment, Node client, named expiring route credentials, audit roles, and sector pilot provisioning.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Runtime safety</th><td>Exact action bytes, scoped ingestion, signed validations, pending approval revocation, and emergency deployment holds.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Agent behavior</th><td>Versioned owners and allowlists, open-run requirements, linked gate and outcome traces, and per-run claim-count budgets.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Proactive assurance</th><td>Independent observation reconciliation, synthetic adversarial policy cases, and signals for active incidents, stale evidence, overdue outcomes, and exhausted budgets.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Human approvals</th><td>Operators review exact arguments, blast radius, and rollback. High and critical approvals expire and are checked again at claim time.</td><td class="stage">1.1.0 + main</td></tr>
-        <tr><th scope="row">Enforcement gateway</th><td>One fixed action and downstream endpoint, single-use atomic claim, exact-byte dispatch, and persistent outcome retry. Verified with a synthetic local tool.</td><td class="stage">1.1.0 + main</td></tr>
-      </tbody>
-    </table>
-  </div>
-</section>
-<section id="flow">
-  <h2>How Canary works end to end</h2>
+
+<div class="columns">
+  <section aria-labelledby="verification">
+    <h2 id="verification">Release verification</h2>
+    <p><span class="status verified">Verified.</span> 34 tests and eight synthetic replay cases passed. Two Compose workspaces isolated state and rejected each other’s keys. Package checksums and the unpacked Node quickstart passed.</p>
+  </section>
+  <section aria-labelledby="risks">
+    <h2 id="risks">Risks and open gaps</h2>
+    <p><span class="status unverified">Unverified in production.</span> Exclusive tool access, live federation and connectors, independent retention, and failover. Semantic intent evaluation, complete lineage, and shared high-availability storage remain open.</p>
+  </section>
+</div>
+
+<section class="priority" aria-labelledby="decision">
+  <h2 id="decision">Recommended decision</h2>
+  <p>Approve one controlled enterprise sandbox. Canary keeps tool credentials inside the gateway and requires a separate verifier for purpose and consent.</p>
   <ol>
-    <li><strong>Register.</strong> Define deployment scope, agent revision, tool actions, owners, scaling tier, and any per-run budget.</li>
-    <li><strong>Prove readiness.</strong> An independent evaluator submits current evidence. The operator records exact-action approval where required.</li>
-    <li><strong>Admit and execute.</strong> A trusted adapter or gateway submits the action digest. Canary evaluates the policy, records the decision, and returns a fresh single-use claim for approved bytes. The adapter enforces that decision before dispatch.</li>
-    <li><strong>Observe and reconcile.</strong> The workflow reports the outcome. Operators monitor gaps, compare downstream observations, and contain incidents when needed.</li>
-    <li><strong>Verify and audit.</strong> Independent review records remediation and compliance evidence. Auditors export the journal and check it against a trusted checkpoint.</li>
-  </ol>
-  <p>Run the synthetic workflow with <code>npm run quickstart</code>. Use <code>npm run demo</code> for the dashboard. <a href="../architecture.md">Architecture</a> · <a href="../regulated-pilot.md">Pilot guide</a> · <a href="../tool-gateway.md">Gateway guide</a></p>
-</section>
-<section>
-  <h2>What changed</h2>
-  <ul>
-    <li>Exposed governed MCP tools and provider adapters in <code>src/mcp.js</code> and <code>src/tool-connectors.js</code>.</li>
-    <li>Added purpose and consent attestations and cumulative limits in <code>src/intent.js</code> and <code>src/claim-budgets.js</code>.</li>
-    <li>Added pinned OIDC workload identity and isolated deployment manifests in <code>src/oidc.js</code> and <code>scripts/workspace-compose.js</code>.</li>
-    <li>Added alert forwarding, replay CI, and audit exports in <code>scripts/forward-alerts.js</code>, <code>.github/workflows/trace-replay.yml</code>, and <code>src/audit-exchange.js</code>.</li>
-    <li>Documented the packaged capability and remaining work for each of the ten workstreams in <a href="../../releases/v1.2.0/README.md">releases/v1.2.0/README.md</a>.</li>
-  </ul>
-</section>
-<section>
-  <h2>Decisions</h2>
-  <ul>
-    <li>Retain downstream credentials in the gateway and reuse atomic gate and claim for HTTP and MCP to enforce the same authorization and replay controls.</li>
-    <li>Require a separate verifier for exact-action purpose and consent attestations so an agent cannot attest to its own intent.</li>
-    <li>Give each Compose workspace distinct state, networking, and credentials so pilot workspaces can be operated independently.</li>
-    <li><strong>Open decision.</strong> Choose an enterprise sandbox and audit storage provider. Start with a single consequential tool and prove exclusive access and checkpoint retention.</li>
-  </ul>
-</section>
-<section id="verification">
-  <h2>Verification</h2>
-  <div class="filters" id="filters" hidden>
-    <button type="button" data-filter="all" aria-pressed="true">All</button>
-    <button type="button" data-filter="verified" aria-pressed="false">Verified</button>
-    <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
-  </div>
-  <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> All 34 tests and the quickstart passed. Eight bounded trace fixtures passed through the policy simulator.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> A generated Compose manifest validated. Two workspaces ran in separate containers. A control created in one was absent in the other, and each rejected the other workspace's credential.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> Release checksums matched and the unpacked Node package passed its quickstart and trace replay.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Live enterprise ingress and provider adapters, identity federation, notification routing, immutable external retention, production replay, and capacity or failover.</li>
-  </ul>
-</section>
-<section id="readiness">
-  <h2>Risks and red flags</h2>
-  <ul>
-    <li>Tool exclusivity depends on downstream access controls. Each Docker workspace uses its own single-instance SQLite store.</li>
-    <li>Intent checks are deterministic. Semantic evaluation, full delegated-agent lineage, and spend and volume limits remain open.</li>
-    <li>The checkpoint tests use a mock external service. Evidence indexes require review by control owners for each enterprise deployment.</li>
-  </ul>
-</section>
-<section>
-  <h2>Next steps</h2>
-  <ol>
-    <li>Qualify a sandbox integration with exclusive tool access, external review routing, and independently enforced checkpoint retention.</li>
-    <li>Implement shared Postgres tenancy and validate recovery, failover, and hot-path throughput.</li>
-    <li>Extend workload federation, semantic evaluation, causal lineage, and trusted spend and volume metering.</li>
+    <li>Choose one consequential workflow and prove that the gateway is its only authorized tool caller.</li>
+    <li>Validate reviewer routing, workload identity, and independent audit retention with the enterprise.</li>
+    <li>Require failover, capacity, and semantic intent evidence before wider rollout.</li>
   </ol>
 </section>
-<section>
+
+<details>
+  <summary>Implementation references and history</summary>
+  <h2>Change references</h2>
+  <ul>
+    <li>MCP and provider adapters in <code>src/mcp.js</code> and <code>src/tool-connectors.js</code>.</li>
+    <li>Intent and rolling limits in <code>src/intent.js</code> and <code>src/claim-budgets.js</code>.</li>
+    <li>OIDC and workspace isolation in <code>src/oidc.js</code> and <code>scripts/workspace-compose.js</code>.</li>
+    <li>Alerting, replay, and audit exchange in <code>scripts/forward-alerts.js</code>, <code>.github/workflows/trace-replay.yml</code>, and <code>src/audit-exchange.js</code>.</li>
+  </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
     <li><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time> · Verified and packaged Canary 1.2.0 at <code>703f9ce</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
     <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
@@ -180,20 +97,15 @@
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
     <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
+
   </ol>
-</section>
+</details>
+<footer><a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0">Release and packages</a> · <a href="../architecture.md">Technical architecture</a> · <a href="../../releases/v1.2.0/README.md">Ten-workstream release scope</a></footer>
 </main>
 <script>
-  const filters = document.querySelector('#filters');
-  const buttons = [...filters.querySelectorAll('button')];
-  const checks = [...document.querySelectorAll('#checks [data-check]')];
-  filters.hidden = false;
-  for (const button of buttons) {
-    button.addEventListener('click', () => {
-      for (const option of buttons) option.setAttribute('aria-pressed', String(option === button));
-      for (const check of checks) check.hidden = button.dataset.filter !== 'all' && check.dataset.check !== button.dataset.filter;
-    });
-  }
+  const printButton = document.querySelector('#print');
+  printButton.hidden = false;
+  printButton.addEventListener('click', () => window.print());
 </script>
 </body>
 </html>
