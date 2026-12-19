@@ -25,20 +25,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <p class="kicker">Board briefing</p>
   <h1>Canary 1.3.0 RC 2 client validation</h1>
   <p class="lead">Canary started in fresh Docker and Node installations, governed a test workflow, and preserved verifiable evidence after restart and recovery.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T23:45:14Z">2026-12-19T23:45:14Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>0a5d0baa7096fac42f91ae5aae323f67c6193f9b</code></p>
+  <p class="meta">Updated <time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>0a5d0baa7096fac42f91ae5aae323f67c6193f9b</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="public-site">
-  <h2 id="public-site">Public Canary page and workspace sign-in</h2>
+  <h2 id="public-site">Interactive Canary platform page</h2>
   <ul>
-    <li>Added the landing page and platform overview in <code>canary/index.html</code> in the GitHub Pages repository.</li>
-    <li>Added the responsive design and workflow diagram in <code>canary/site.css</code>.</li>
-    <li>Added workspace URL checks and sign-in routing in <code>canary/site.js</code>.</li>
-    <li>Listed the public page in <code>sitemap.xml</code>.</li>
+    <li><code>canary/index.html</code> adds four illustrative policy decisions, 12 capability guides, and four deployment paths.</li>
+    <li><code>canary/site.css</code> adds responsive decision transitions and reduced-motion styling.</li>
+    <li><code>canary/site.js</code> runs the decision scenarios, filters capabilities, and pauses canvas animation offscreen.</li>
   </ul>
-  <p>The public page sends users to their organization’s deployment, where Canary checks the access key. This keeps credentials within the workspace. <a href="https://bijit-ghosh.github.io/canary/">Public Canary page</a> · <a href="https://github.com/bijit-ghosh/bijit-ghosh.github.io/commit/3cfa651">Website change</a></p>
-  <p><strong class="verified">Verified.</strong> Chromium passed responsive checks, rejected invalid workspace destinations, and signed in through the local Canary dashboard. <strong class="unverified">Unverified.</strong> Customer deployment and identity configuration. For a hosted workspace, the next step is to provision its private dashboard URL and issue access keys.</p>
+  <p>The lab uses fictional actions so visitors can explore the controls without access to a deployment. Workspace sign-in still opens the user’s own dashboard. <a href="https://bijit-ghosh.github.io/canary/">Public Canary page</a> · <a href="https://github.com/bijit-ghosh/bijit-ghosh.github.io/commit/35fef43">Website change</a></p>
+  <p><strong class="verified">Verified.</strong> Chromium passed all scenarios, category filters, a deployment option, mobile layout, reduced motion, and the local dashboard sign-in flow. <strong class="unverified">Unverified.</strong> Sign-in to third-party workspaces. The next step for an enterprise deployment is to validate identity and tool access in its environment.</p>
 </section>
 
 <section aria-labelledby="architecture">
@@ -91,6 +90,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Added the animated decision lab, capability explorer, and adoption options at website commit <code>35fef43</code>.</li>
     <li><time datetime="2026-12-19T23:45:14Z">2026-12-19T23:45:14Z (UTC)</time> · Added the public Canary landing page and deployment sign-in routing at website commit <code>3cfa651</code>.</li>
     <li><time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Validated clean client installation, restart, and recovery on RC 2.</li>
     <li><time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>.</li>
@@ -100,7 +100,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
     <li><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time> · Verified and packaged Canary 1.2.0 at <code>703f9ce</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
-    <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>
