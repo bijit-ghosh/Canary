@@ -59,9 +59,9 @@
   <h1>Canary project status</h1>
   <p>Canary is a self-hosted assurance platform for autonomous AI actions. This report compares the public <code>main</code> branch with the session branch. It covers the safety, interpretability and assurance work done for the 19 December improvement list and the proposed hybrid architecture draft. Everything below was checked in this session against Git, code and test output. Anything not checked is marked unverified or unknown.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:26:05Z">2026-12-19T15:26:05Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:30:10Z">2026-12-19T15:30:10Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>claude/gallant-cray-dwq82z</code> · unmerged, not released, not deployed</dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>50267efeef04448c4af08a3da2665ed2195cfe71</code> (pushed; PR #1 head, CI passed)</dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>b2511e520ab8664a6c5c6e9c8bacb0b11ebd5965</code> (merge of main 1.2.0 into the session branch; pushed, PR #1 head)</dd></div>
     <div><dt>Compared with</dt><dd><code>origin/main</code> at <code>2284c6fc95db7c9fc408fff4eb4d77085234e7f7</code></dd></div>
     <div><dt>Branch delta</dt><dd>7 commits · 41 files · +2680 / −78 lines</dd></div>
     <div><dt>Test scope</dt><dd>Local, one Linux container. Node 22.23.5 and 24.24.0. Synthetic data only.</dd></div>
@@ -74,7 +74,7 @@
 
 <section id="features">
   <h2>Feature status: main versus session branch</h2>
-  <p class="muted">The "Main" column describes <code>origin/main</code> at <code>2284c6f</code>. The "Branch" column describes <code>50267ef</code>, which is pushed to the session branch and is the head of open pull request #1 (not merged). Test numbers refer to the <a href="#checks">test list</a>.</p>
+  <p class="muted">The "Main" column describes the earlier main baseline, <code>2284c6f</code>. Main has since released 1.2.0 at <code>012854b</code>; the rows marked "1.2.0" below come from that release. The "Branch" column describes <code>b2511e5</code>, which merges main 1.2.0 into the session branch. It is the head of open pull request #1 and is not merged into main. Test numbers refer to the <a href="#checks">test list</a>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Feature</th><th scope="col">Main</th><th scope="col">Branch</th><th scope="col">Working, per tests</th><th scope="col">Limitations and remaining validation</th></tr></thead>
     <tbody>
@@ -93,6 +93,8 @@
       <tr><th scope="row">Backup and restore</th><td><span class="pill yes">Yes</span> Consistent snapshot with checks.</td><td><span class="pill yes">Extended test</span> Restore and restart in a separate process.</td><td>T29, T30. Claims stayed single-use after restore, and anchors and profiles survived. Local snapshot took about 9 ms and restart about 54 ms on a tiny database.</td><td>Off-site backups and measured RTO/RPO at real data size are not demonstrated.</td></tr>
       <tr><th scope="row">Evidence gates and load smoke</th><td><span class="pill no">No</span></td><td><span class="pill yes">Yes</span> Ten gates in <code>npm run evidence:gates</code>, plus <code>npm run load:local</code>.</td><td>All ten gates passed locally on Node 24.24.0. Load smoke: 300 sequential admissions, p50 1.54 ms, p95 2.88 ms. Burst of 200 concurrent, all succeeded, about 563 per second.</td><td>Target evidence for every gate shows "not demonstrated". Load numbers are for this container only.</td></tr>
       <tr><th scope="row">Dashboard</th><td><span class="pill yes">Yes</span></td><td><span class="pill unk">Unchanged</span></td><td><code>node --check public/app.js</code> passed. Dashboard API returned 200 after upgrade.</td><td>New features are API-only. Not checked in a browser.</td></tr>
+      <tr><th scope="row">1.2.0: OIDC workload tokens, intent guardrails, claim budgets</th><td><span class="pill yes">Yes (1.2.0)</span></td><td><span class="pill yes">Merged</span> Intent attestation is an ordered check in the decision explanation. OIDC principals coexist with the new roles and credential reload.</td><td>Tests from main (OIDC, intent, claim budgets) pass on the merged tree, along with all branch tests.</td><td>The coverage report does not yet list intent and claim-budget boundaries. Live identity federation not tested.</td></tr>
+      <tr><th scope="row">1.2.0: MCP connectors, trace replay, audit exchange, alert webhooks</th><td><span class="pill yes">Yes (1.2.0)</span></td><td><span class="pill yes">Merged, fixed</span> MCP <code>canary_execute</code> now enforces the gateway payload rules, which it bypassed after a plain merge.</td><td>T38 (extended) fails without the fix and passes with it. <code>npm run trace:replay</code> on the bundled fixture passed.</td><td>Live provider, framework and incident-platform qualification remains. Checkpoint exchange is tested against a mock service.</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -122,21 +124,21 @@
 </section>
 
 <section id="checks">
-  <h2>Checks run on <code>50267ef</code></h2>
+  <h2>Checks run on <code>b2511e5</code></h2>
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><code>npm test</code> on Node 22.23.5</th><td><span class="verified">38 tests, 38 passed, 0 failed, 0 skipped</span></td></tr>
-      <tr><th scope="row"><code>node --test</code> on Node 24.24.0 (CI version)</th><td><span class="verified">38 tests, 38 passed, 0 failed</span></td></tr>
+      <tr><th scope="row"><code>npm test</code> on Node 22.23.5</th><td><span class="verified">48 tests, 48 passed, 0 failed, 0 skipped</span></td></tr>
+      <tr><th scope="row"><code>node --test</code> on Node 24.24.0 (CI version)</th><td><span class="verified">48 tests, 48 passed, 0 failed</span></td></tr>
       <tr><th scope="row">Two-process race test, repeated</th><td><span class="verified">3 extra runs, all passed</span> (on <code>5ca01bb</code>; covered again by the full suite here)</td></tr>
       <tr><th scope="row"><code>npm run evidence:gates</code></th><td><span class="verified">10 of 10 gates passed locally</span>. Target evidence: not demonstrated.</td></tr>
-      <tr><th scope="row">Quickstart (Node 24), doc links, dashboard header screenshot</th><td><span class="verified">Passed</span></td></tr>
+      <tr><th scope="row">Quickstart (Node 24), doc links, <code>trace:replay</code> on <code>examples/trace-replay/regulated.json</code>, 10 of 10 evidence gates</th><td><span class="verified">Passed</span></td></tr>
       <tr><th scope="row"><code>npm pack --dry-run</code>; <code>package-release.sh</code>; checksums; quickstart from the packaged archive</th><td><span class="verified">Passed</span>. <code>npm pack --dry-run</code> on this commit: 88 files, 370.5 kB. The release script and checksums were last run on <code>5ca01bb</code>.</td></tr>
       <tr><th scope="row"><code>docker build</code></th><td><span class="failed">Not run</span>: no Docker daemon in this container.</td></tr>
-      <tr><th scope="row">GitHub Actions CI</th><td><span class="verified">Passed</span>: workflow run 50504452837, job <code>test</code>, on <code>50267ef</code> through PR #1.</td></tr>
+      <tr><th scope="row">GitHub Actions CI</th><td><span class="verified">Passed</span>: workflow runs 50505111369 and 50505111373 on <code>b2511e5</code>. PR #1 reports a clean merge state.</td></tr>
     </tbody>
   </table></div>
-  <h3>Tests (T1–T38, Node 22 run)</h3>
+  <h3>Tests (T1–T38 from this branch, Node 22 run; 10 further tests from main 1.2.0)</h3>
   <ol class="muted">
     <li>identity-bound claims, gateway-only execution, two-person approval and fail-closed signing</li>
     <li>gateway payload rules reject malformed arguments before any admission</li>
@@ -199,6 +201,7 @@
     <li><strong>5 · Tests and gates.</strong> <code>test/adversarial.test.js</code>, <code>test/recovery-assurance.test.js</code>, <code>scripts/evidence-gates.js</code> and <code>scripts/local-load.js</code>.</li>
     <li><strong>6 · Documentation.</strong> <code>docs/assurance-modes.md</code>, <code>docs/interpretability.md</code>, <code>docs/evidence-gates.md</code>, <code>docs/improvement-inventory.md</code> and <code>docs/pilot-and-market.md</code>.</li>
     <li><strong>7 · Brand and README.</strong> Original logo in <code>docs/assets/canary-logo-dark.svg</code>, <code>canary-logo-light.svg</code> and <code>canary-mark.svg</code>. Dashboard favicon in <code>public/favicon.svg</code>, served by <code>src/server.js</code>. <code>README.md</code> is reorganized and labels unreleased work. The supermemory README was used for layout ideas only; no text or artwork was copied.</li>
+    <li><strong>8 · Merge of main 1.2.0.</strong> Conflicts resolved in <code>src/identity.js</code>, <code>src/safety.js</code>, <code>src/gateway.js</code> and <code>src/server.js</code>. The MCP payload-rule gap is fixed in <code>src/gateway.js</code> and <code>src/mcp.js</code>, tested in <code>test/action-boundary.test.js</code>.</li>
   </ul>
 </section>
 
@@ -233,8 +236,9 @@
 <section id="risks">
   <h2>Risks and limitations</h2>
   <ul>
-    <li><strong>Pilot scope.</strong> The supported setup is still a single instance on SQLite with one workspace, and all results come from synthetic local tests. Do not describe this as enterprise-ready.</li>
+    <li><strong>Pilot scope.</strong> The supported setup is still a single instance on SQLite per workspace (1.2.0 adds Compose-isolated workspaces), and all results come from synthetic local tests. Do not describe this as enterprise-ready.</li>
     <li><strong>Gateway exclusivity.</strong> A gateway principal identifies the caller, not the network path. Protect its key like the tool credential.</li>
+    <li><strong>Merge review.</strong> The 1.2.0 merge touched admission ordering. The intent check now runs after validation freshness and before agent revision, matching main. Review the merged <code>evaluate</code> function before merging the PR.</li>
     <li><strong>Correlated judges.</strong> Assessor families and miss tracking only reveal shared blind spots after outcomes arrive.</li>
     <li><strong>Credential reload.</strong> An invalid file keeps the previous credentials, so a failed revocation shows only in the log.</li>
     <li><strong>Visibility.</strong> The new features are API-only. Operators will not see profiles, responses or research in the dashboard yet.</li>
@@ -245,7 +249,8 @@
 <section id="next">
   <h2>Next steps (priority order)</h2>
   <ol>
-    <li>Open a pull request so CI runs on Node 24 with the Docker and package checks, then review before any merge.</li>
+    <li>Review PR #1, including the 1.2.0 merge resolution, then decide on merging. Claude will not merge.</li>
+    <li>Add intent guardrails and claim budgets to the per-deployment coverage report.</li>
     <li>Run one enterprise sandbox where the gateway is the only path to a real tool. Run evidence gates G1, G3 and G9 there.</li>
     <li>Agree on thresholds and RTO/RPO targets. Run a restore drill from off-site backups and a runtime-response drill.</li>
     <li>Evaluate the semantic-review judges on a labeled held-out set before enabling <code>required</code> mode.</li>
@@ -256,6 +261,7 @@
 <section id="history">
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T15:30:10Z">2026-12-19T15:30:10Z (UTC)</time> · Merged main 1.2.0 into the session branch at <code>b2511e5</code>. Fixed the MCP payload-rule bypass. 48 of 48 tests on Node 22 and 24, and 10 of 10 gates, passed, as did CI.</li>
     <li><time datetime="2026-12-19T15:26:05Z">2026-12-19T15:26:05Z (UTC)</time> · Added the Canary logo, dashboard favicon and a restructured README at <code>50267ef</code>. 38 of 38 tests on Node 22 and 24, 10 of 10 local gates and CI passed.</li>
     <li><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time> · Worked through all improvement and draft items in six stages on <code>claude/gallant-cray-dwq82z</code> at <code>5ca01bb</code>. 37 of 37 tests and 10 of 10 local gates passed.</li>
     <li><time datetime="2026-12-19T11:27:37Z">2026-12-19T11:27:37Z (UTC)</time> · Added assurance modes, advisory review, decision explanations, runtime holds and gateway reconciliation at <code>1c38ca5</code>.</li>
