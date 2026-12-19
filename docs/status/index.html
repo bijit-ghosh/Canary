@@ -25,7 +25,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <p class="kicker">Board briefing</p>
   <h1>Canary 1.2.0 | Board status</h1>
   <p class="lead">Canary checks proposed AI actions before connected business systems carry them out. It records the decision and the reported outcome for audit.</p>
-  <p class="meta">Updated <time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code></p>
+  <p class="meta">Updated <time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Branch <code>main</code> · Reviewed release commit <code>703f9ce62cca9f3377dd8f680677728f6d62ad60</code> · Reviewed main commit <code>e60e7ae39e9dae6ccef029c30ed1ca96b00372f4</code> (unreleased work merged after 1.2.0)</p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
@@ -52,10 +52,17 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </div>
 </section>
 
+<section aria-labelledby="unreleased">
+  <h2 id="unreleased">Merged since 1.2.0 (not yet released)</h2>
+  <div class="columns">
+    <div><h3>More control, chosen per workflow</h3><p>Each workflow can now switch on stricter checks: approval of every action, two approvers, independent AI risk reviewers, signed test results, and an automatic pause when monitoring flags a problem. A coverage report shows which checks are on and which are only assumed.</p></div>
+    <div><h3>Easier to explain and audit</h3><p>Every decision now keeps a step-by-step record of why it was allowed or blocked. AI reviewers can add caution but can never approve an action. A separate research area records how model behavior was studied, without affecting any decision. The project also has a new logo and README.</p></div>
+  </div>
+</section>
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Release verification</h2>
-    <p><span class="status verified">Verified.</span> 34 tests and eight synthetic replay cases passed. Two Compose workspaces isolated state and rejected each other’s keys. Package checksums and the unpacked Node quickstart passed.</p>
+    <p><span class="status verified">Verified.</span> At release: 34 tests and eight synthetic replay cases passed. Two Compose workspaces isolated state and rejected each other’s keys. Package checksums and the unpacked Node quickstart passed. After the merge: 48 tests on Node 22 and 24, ten local evidence gates, the replay check and GitHub CI passed. All of these use synthetic data.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Risks and open gaps</h2>
@@ -76,10 +83,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li>MCP and provider adapters in <code>src/mcp.js</code> and <code>src/tool-connectors.js</code>.</li>
     <li>Intent and rolling limits in <code>src/intent.js</code> and <code>src/claim-budgets.js</code>.</li>
     <li>OIDC and workspace isolation in <code>src/oidc.js</code> and <code>scripts/workspace-compose.js</code>.</li>
+    <li>Assurance settings, AI review, runtime pauses and decision records in <code>src/assurance-profile.js</code>, <code>src/advisory.js</code>, <code>src/runtime-monitor.js</code> and <code>src/safety.js</code> (merged in pull request #1).</li>
+    <li>Research records in <code>src/interpretability.js</code>; evidence gates in <code>scripts/evidence-gates.js</code>; detailed branch report in <a href="canary-status.html"><code>docs/status/canary-status.html</code></a>.</li>
     <li>Alerting, replay, and audit exchange in <code>scripts/forward-alerts.js</code>, <code>.github/workflows/trace-replay.yml</code>, and <code>src/audit-exchange.js</code>.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
     <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
     <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
     <li><time datetime="2026-12-19T15:26:03Z">2026-12-19T15:26:03Z (UTC)</time> · Verified and packaged Canary 1.2.0 at <code>703f9ce</code>.</li>
@@ -89,7 +99,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
     <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page and verified the coverage-review changes at <code>12b60a1</code>.</li>
-
   </ol>
 </details>
 <footer><a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0">Release and packages</a> · <a href="../architecture.md">Technical architecture</a> · <a href="../../releases/v1.2.0/README.md">Ten-workstream release scope</a></footer>
