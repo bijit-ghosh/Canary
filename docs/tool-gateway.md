@@ -21,6 +21,15 @@ Sensitive actions can start with the [human approval workflow](human-approval.md
 
 The [MCP and provider connectors](mcp-connectors.md) use the same gateway enforcement boundary.
 
+## Argument rules and administration
+
+`payloadRules` (`CANARY_GATEWAY_PAYLOAD_RULES` in the reference script) accepts `requiredKeys`, `allowedKeys`, `maxStringLength` and `maxDepth`. The gateway checks the tool arguments against these rules before it requests admission, for both `/execute` and the MCP `canary_execute` tool. A violation returns 422 and does not use up a claim. These checks complement the digest binding; they do not replace validation by the tool itself.
+
+An optional `adminKey` (`CANARY_GATEWAY_ADMIN_KEY`) must differ from the other gateway keys. It enables two routes:
+
+- `GET /admin/outbox` returns pending, rejected, dispatching and uncertain counts and rows.
+- `POST /admin/reconcile` takes `{ "id", "outcome", "note" }` and calls `resolve` for an uncertain attempt.
+
 ## Enforcement boundary
 
 Give the tool credential to the gateway alone. Restrict downstream ingress and execution permissions so agents and other paths cannot invoke the protected tool directly. Keep the registered deployment tied to the fixed target configuration. Require downstream idempotency and cancellation or reconciliation procedures. This is an HTTP reference deployment for one tool action. Enterprise network enforcement and any MCP interface require integration testing at the deployment boundary.
@@ -28,5 +37,7 @@ Give the tool credential to the gateway alone. Restrict downstream ingress and e
 ## Reconcile errors and retries
 
 A 409 means the gateway received no new authorization. A timeout, 502, or 503 requires reconciliation with the original attempt ID before creating another attempt. A claim can be consumed before dispatch, and a process can stop after dispatch before persisting its outcome. Reconcile these cases through the system of record and Canary’s [coverage review](coverage-review.md). The gateway does not retry tool dispatch.
+
+The gateway writes the attempt's intent to the outbox before it dispatches. If the process stops before the outcome is stored, or the tool connection fails in a way that leaves the effect unknown, the row becomes `uncertain`. The gateway never reports an uncertain row as failed or succeeded on its own. `gateway.uncertain()` lists these rows. After confirming the effect with the tool's system of record, call `gateway.resolve(id, 'succeeded' | 'failed', note)` to queue the confirmed outcome. Reconciliation never dispatches again. Until resolved, the claim appears as overdue in [monitoring](monitoring.md).
 
 The outbox stores outcome metadata after dispatch and retries transient reporting errors. Permanently rejected deliveries remain in `tool_outbox` with their HTTP status for operator reconciliation. Track pending and rejected rows in the gateway’s operational monitoring, use persistent storage, and retain only approved metadata.

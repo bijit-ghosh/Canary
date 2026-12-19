@@ -14,9 +14,10 @@ export class OutcomeDeliveryError extends Error {
 }
 
 export function createGovernedRuntime({ client, scope, agent, allowedActions, dispatch,
-  deliverOutcome, maxActionBytes = 65_536 }) {
+  deliverOutcome, beforeDispatch, maxActionBytes = 65_536 }) {
   if (typeof client?.admit !== 'function' || typeof dispatch !== 'function' ||
-      (deliverOutcome === undefined ? typeof client.report !== 'function' : typeof deliverOutcome !== 'function')) {
+      (deliverOutcome === undefined ? typeof client.report !== 'function' : typeof deliverOutcome !== 'function') ||
+      (beforeDispatch !== undefined && typeof beforeDispatch !== 'function')) {
     throw new TypeError('Configure a Canary client, a trusted dispatch function, and an outcome delivery path.');
   }
   if (!scopeFields.every(field => canonical(scope?.[field])) || !canonical(agent) ||
@@ -50,6 +51,9 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
         !(Date.parse(claim.expiresAt) > Date.parse(occurredAt))) {
       throw new Error('Execution claim failed the local digest or deadline check.');
     }
+
+    // Persist the intent before the side effect so a crash leaves a record to reconcile.
+    if (beforeDispatch) await beforeDispatch(Object.freeze({ ...attempt, actionDigest, agent, occurredAt }));
 
     let result;
     let executionError;

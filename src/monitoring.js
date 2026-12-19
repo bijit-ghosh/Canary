@@ -58,6 +58,16 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, asO
     add('run_budget_exhausted', run.deployment, run.id, 'high',
       'The open run reached its limit of ' + run.max_claims + ' claimed actions.');
   }
+  const responses = sql(`
+    SELECT runtime_signals.deployment, runtime_signals.id, COUNT(*) AS open
+    FROM runtime_responses JOIN runtime_signals ON runtime_signals.id = runtime_responses.signal_id
+    WHERE runtime_signals.drill = 0 AND runtime_responses.status IN ('requested', 'failed')
+    GROUP BY runtime_signals.id ORDER BY runtime_signals.id
+  `).all();
+  for (const item of responses) {
+    add('response_pending', item.deployment, item.id, 'critical',
+      item.open + ' runtime response action(s) are unacknowledged or failed.');
+  }
   signals.sort((a, b) => priorities.indexOf(a.severity) - priorities.indexOf(b.severity) || a.id.localeCompare(b.id));
   return { as_of: asOf, outcome_grace_minutes: outcomeGraceMinutes, total: signals.length,
     truncated: signals.length > limit, signals: signals.slice(0, limit) };

@@ -82,6 +82,10 @@ The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox pol
 
 The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
 
+## Assurance modes and advisory review
+
+A versioned [assurance profile](assurance-modes.md) per deployment selects the extra checks that run: approval for every action, required or advisory semantic review, runtime-monitor holds, and held-out evaluation evidence. Advisory assessments from agents or model judges are frozen into a snapshot at admission. A fixed rule can only deny or escalate an action to digest-bound human approval. Each gate stores an ordered trace of its checks and the profile version. A profile change invalidates unclaimed gates. The coverage report lists enforced boundaries, gaps and external assumptions. It never claims more coverage than the enabled modes provide.
+
 ## Coverage reviews
 
 [Coverage reconciliation](coverage-review.md) compares independently observed actions with the persisted gate, claim, and outcome. Adversarial regression reviews exercise candidate changes through the existing read-only policy simulator. Both return explicit gaps for separate review and remediation.

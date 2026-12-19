@@ -4,7 +4,7 @@ import { digestAction } from './client.js';
 const deadlines = { high: 15, critical: 5 };
 const publicFields = 'id, deployment, action, risk_tier, expires_at, state, approval_ref';
 
-export function approvalQueue({ db, sql, field, fail, now, record, approve }) {
+export function approvalQueue({ db, sql, field, fail, now, record, approve, voter = () => 'operator', quorumFor = () => 1 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS approval_requests (
       id TEXT PRIMARY KEY, deployment TEXT NOT NULL REFERENCES scaling_policies(deployment),
@@ -15,13 +15,21 @@ export function approvalQueue({ db, sql, field, fail, now, record, approve }) {
       approval_ref TEXT, decision_note TEXT, decided_at TEXT
     );
     CREATE INDEX IF NOT EXISTS approval_requests_pending ON approval_requests(state, expires_at);
+    CREATE TABLE IF NOT EXISTS approval_votes (
+      request_id TEXT NOT NULL REFERENCES approval_requests(id), voter TEXT NOT NULL,
+      decision TEXT NOT NULL, note TEXT NOT NULL, voted_at TEXT NOT NULL, PRIMARY KEY (request_id, voter)
+    );
   `);
+  const approvers = id => sql("SELECT voter FROM approval_votes WHERE request_id = ? AND decision = 'approved' ORDER BY voted_at")
+    .all(id).map(row => row.voter);
   const lookup = id => sql('SELECT * FROM approval_requests WHERE id = ?').get(id);
 
   function publicStatus(id) {
     const row = sql('SELECT ' + publicFields + ' FROM approval_requests WHERE id = ?').get(id);
     if (!row) fail(404, 'Review request not found.');
     if (row.state !== 'denied' && row.expires_at <= now()) row.state = 'expired';
+    row.approvals = approvers(id).length;
+    row.quorum = quorumFor(row.deployment);
     return row;
   }
 
@@ -79,6 +87,27 @@ export function approvalQueue({ db, sql, field, fail, now, record, approve }) {
     if (decision === 'approved' && (current.version !== row.policy_version || control.version !== row.control_version)) {
       fail(409, 'Policy or control changed. Request a new review.');
     }
+    // Record each reviewer's vote. Any reviewer can deny; approval needs the deployment quorum
+    // of distinct reviewers. A shared operator key counts as one reviewer.
+    const who = voter();
+    if (decision === 'approved') {
+      if (sql("SELECT 1 FROM approval_votes WHERE request_id = ? AND voter = ? AND decision = 'approved'").get(id, who)) {
+        fail(409, 'This reviewer already approved. A different reviewer must approve.');
+      }
+      sql(`INSERT INTO approval_votes VALUES (?, ?, 'approved', ?, ?)
+        ON CONFLICT(request_id, voter) DO UPDATE SET decision = 'approved', note = excluded.note, voted_at = excluded.voted_at`)
+        .run(id, who, note, now());
+      const quorum = quorumFor(row.deployment);
+      const count = approvers(id).length;
+      if (count < quorum) {
+        record('operator', 'approval.review_vote', { id, deployment: row.deployment, voter: who, approvals: count, quorum });
+        return publicStatus(id);
+      }
+    } else {
+      sql(`INSERT INTO approval_votes VALUES (?, ?, 'denied', ?, ?)
+        ON CONFLICT(request_id, voter) DO UPDATE SET decision = 'denied', note = excluded.note, voted_at = excluded.voted_at`)
+        .run(id, who, note, now());
+    }
     const reference = decision === 'approved' ? 'review:' + randomUUID() : null;
     if (reference && sql('SELECT 1 FROM gates WHERE event_id = ?').get(id)) {
       fail(409, 'This attempt already has a gate decision. Request a new review.');
@@ -87,7 +116,7 @@ export function approvalQueue({ db, sql, field, fail, now, record, approve }) {
     sql('UPDATE approval_requests SET state = ?, approval_ref = ?, decision_note = ?, decided_at = ? WHERE id = ?')
       .run(decision, reference, note, now(), id);
     record('operator', 'approval.review_decided', { id, deployment: row.deployment, decision,
-      approval_ref: reference, note, action_digest: row.action_digest });
+      approval_ref: reference, note, action_digest: row.action_digest, reviewers: approvers(id) });
     return publicStatus(id);
   }
 
@@ -108,5 +137,11 @@ export function approvalQueue({ db, sql, field, fail, now, record, approve }) {
     return sql("SELECT * FROM approval_requests WHERE state = 'pending' AND expires_at > ? ORDER BY expires_at LIMIT 100").all(now());
   }
 
-  return { submit, decide, evaluate, lookup, publicStatus, pending };
+  function quorumIssue(id, quorum) {
+    const row = lookup(id);
+    if (!row || row.state !== 'approved') return quorum + '-person approval through the review queue is required';
+    return approvers(id).length >= quorum ? null : 'Approval quorum not met';
+  }
+
+  return { submit, decide, evaluate, lookup, publicStatus, pending, quorumIssue, approvers };
 }

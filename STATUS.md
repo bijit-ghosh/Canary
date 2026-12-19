@@ -1,6 +1,7 @@
 # Canary project status
 
 - Page: [docs/status/index.html](docs/status/index.html)
+- Session-branch report (PR #1, not merged): [docs/status/canary-status.html](docs/status/canary-status.html)
 - Artifact URL: none configured
 - Last updated: 2026-12-19T15:34:20Z
 - Reviewed branch: `main`
