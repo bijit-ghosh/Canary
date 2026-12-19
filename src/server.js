@@ -19,6 +19,7 @@ import { assuranceProfiles } from './assurance-profile.js';
 import { advisoryAssessments } from './advisory.js';
 import { runtimeMonitor } from './runtime-monitor.js';
 import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
+import { interpretabilityPlane } from './interpretability.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
@@ -126,6 +127,12 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/interpretability/experiments' || path === '/api/interpretability/results') {
+    const deployment = path.endsWith('experiments') ? field(body, 'deployment')
+      : interpretability.deploymentOf(field(body, 'experimentId'));
+    if (!principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+    return;
+  }
   if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses') {
     if (!principal.deployments.has(field(body, 'deployment'))) {
       fail(403, 'This credential is not scoped for the deployment.');
@@ -198,6 +205,10 @@ const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
   attestationRequired: deployment => validationAttestation.required(deployment) });
 const advisories = advisoryAssessments({ db, sql, field, fail, now, record });
 const evaluations = evaluationEvidence({ db, sql, fail, record });
+const interpretability = interpretabilityPlane({ db, sql, field, fail, now, record, principalLabel: () => {
+  const principal = requestIdentity.getStore();
+  return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
+} });
 const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident: safety.openIncident,
   profileFor: deployment => profiles.current(deployment) });
 
@@ -424,6 +435,16 @@ const server = createServer(async (request, response) => {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       return send(200, profiles.coverage(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
     }
+    const experimentPath = path.match(/^\/api\/interpretability\/experiments(?:\/([^/]+))?$/);
+    if (request.method === 'GET' && experimentPath) {
+      if (!['operator', 'verifier', 'researcher'].includes(role)) fail(403, 'An operator, verifier, or researcher key is required.');
+      let id = null;
+      try { id = experimentPath[1] == null ? null : decodeURIComponent(experimentPath[1]); }
+      catch { fail(400, 'Invalid experiment ID.'); }
+      const deployment = id ? interpretability.deploymentOf(field({ id }, 'id')) : url.searchParams.get('deployment');
+      if (principal.deployments && !principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+      return send(200, id ? interpretability.provenance(id) : { experiments: interpretability.list(deployment) });
+    }
     if (request.method === 'GET' && path === '/api/monitor/responses') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, monitor.responses(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
@@ -449,7 +470,7 @@ const server = createServer(async (request, response) => {
       return send(200, safety.incidentEvidence(id));
     }
     if (request.method === 'GET' && path === '/api/evidence') {
-      if (role === 'ingest' || role === 'advisor') fail(403, 'An operator, verifier, or auditor key is required.');
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
       return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
     }
@@ -527,6 +548,10 @@ const server = createServer(async (request, response) => {
       '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
       '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
       '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
+      '/api/interpretability/experiments': ['researcher', body => ({ data: interpretability.register(body) })],
+      '/api/interpretability/results': ['researcher', body => ({ data: interpretability.report(body) })],
+      '/api/interpretability/reviews': ['verifier', body => ({ data: interpretability.review(body) })],
+      '/api/interpretability/links': ['verifier', body => ({ data: interpretability.link(body) })],
       '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
       '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],

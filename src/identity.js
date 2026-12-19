@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const requiredRoles = ['ingest', 'operator', 'verifier'];
 const validRoles = [...requiredRoles, 'auditor', 'advisor', 'researcher'];
-const scopedRoles = ['ingest', 'advisor'];
+const scopedRoles = ['ingest', 'advisor', 'researcher'];
 const identityPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const fingerprintPattern = /^[a-f0-9]{64}$/;
 const routePattern = /^(GET|POST) \/api(?:\/(?:[a-z0-9-]+|\*))+$/;
