@@ -59,7 +59,7 @@
   <h1>Canary project status</h1>
   <p>Canary is a self-hosted assurance platform for autonomous AI actions. This report compares the public <code>main</code> branch with the session branch. It covers the safety, interpretability and assurance work done for the 19 December improvement list and the proposed hybrid architecture draft. Everything below was checked in this session against Git, code and test output. Anything not checked is marked unverified or unknown.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:30:10Z">2026-12-19T15:30:10Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T15:33:21Z">2026-12-19T15:33:21Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>claude/gallant-cray-dwq82z</code> · unmerged, not released, not deployed</dd></div>
     <div><dt>Reviewed commit</dt><dd><code>b2511e520ab8664a6c5c6e9c8bacb0b11ebd5965</code> (merge of main 1.2.0 into the session branch; pushed, PR #1 head)</dd></div>
     <div><dt>Compared with</dt><dd><code>origin/main</code> at <code>2284c6fc95db7c9fc408fff4eb4d77085234e7f7</code></dd></div>
@@ -200,7 +200,7 @@
     <li><strong>4 · Outbox and evidence.</strong> Gateway admin routes, the anchor register in <code>src/server.js</code>, and the provenance view in <code>src/safety.js</code>.</li>
     <li><strong>5 · Tests and gates.</strong> <code>test/adversarial.test.js</code>, <code>test/recovery-assurance.test.js</code>, <code>scripts/evidence-gates.js</code> and <code>scripts/local-load.js</code>.</li>
     <li><strong>6 · Documentation.</strong> <code>docs/assurance-modes.md</code>, <code>docs/interpretability.md</code>, <code>docs/evidence-gates.md</code>, <code>docs/improvement-inventory.md</code> and <code>docs/pilot-and-market.md</code>.</li>
-    <li><strong>7 · Brand and README.</strong> Original logo in <code>docs/assets/canary-logo-dark.svg</code>, <code>canary-logo-light.svg</code> and <code>canary-mark.svg</code>. Dashboard favicon in <code>public/favicon.svg</code>, served by <code>src/server.js</code>. <code>README.md</code> is reorganized and labels unreleased work. The supermemory README was used for layout ideas only; no text or artwork was copied.</li>
+    <li><strong>7 · Brand and README.</strong> Original logo in <code>docs/assets/</code>: an inverted-triangle mark with an eye and beak, in gold, dark and single-color variants, plus dark and light lockups. Usage notes are in <code>docs/assets/BRAND.md</code>. Dashboard favicon in <code>public/favicon.svg</code>, served by <code>src/server.js</code>. <code>README.md</code> is reorganized and labels unreleased work. The supermemory README was used for layout ideas only; no text or artwork was copied.</li>
     <li><strong>8 · Merge of main 1.2.0.</strong> Conflicts resolved in <code>src/identity.js</code>, <code>src/safety.js</code>, <code>src/gateway.js</code> and <code>src/server.js</code>. The MCP payload-rule gap is fixed in <code>src/gateway.js</code> and <code>src/mcp.js</code>, tested in <code>test/action-boundary.test.js</code>.</li>
   </ul>
 </section>
@@ -261,6 +261,7 @@
 <section id="history">
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T15:33:21Z">2026-12-19T15:33:21Z (UTC)</time> · Replaced the logo with a versatile inverted-triangle mark. Kept main's board-briefing status page in the merge. 48 of 48 tests passed.</li>
     <li><time datetime="2026-12-19T15:30:10Z">2026-12-19T15:30:10Z (UTC)</time> · Merged main 1.2.0 into the session branch at <code>b2511e5</code>. Fixed the MCP payload-rule bypass. 48 of 48 tests on Node 22 and 24, and 10 of 10 gates, passed, as did CI.</li>
     <li><time datetime="2026-12-19T15:26:05Z">2026-12-19T15:26:05Z (UTC)</time> · Added the Canary logo, dashboard favicon and a restructured README at <code>50267ef</code>. 38 of 38 tests on Node 22 and 24, 10 of 10 local gates and CI passed.</li>
     <li><time datetime="2026-12-19T11:41:42Z">2026-12-19T11:41:42Z (UTC)</time> · Worked through all improvement and draft items in six stages on <code>claude/gallant-cray-dwq82z</code> at <code>5ca01bb</code>. 37 of 37 tests and 10 of 10 local gates passed.</li>
@@ -270,7 +271,6 @@
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
     <li><time datetime="2026-12-18T18:09:28Z">2026-12-18T18:09:28Z (UTC)</time> · Added enterprise monitoring signals at <code>2187d3c</code>.</li>
-    <li><time datetime="2026-12-18T14:27:06Z">2026-12-18T14:27:06Z (UTC)</time> · Established this status page at <code>12b60a1</code>.</li>
   </ol>
 </section>
 </main>
