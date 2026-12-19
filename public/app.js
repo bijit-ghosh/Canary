@@ -439,7 +439,7 @@ async function load() {
       return [event.action + ' · ' + event.id, event.workflow + ' · ' + payload.agent,
         event.result + ' · ' + event.reason, new Date(event.received_at).toLocaleString()];
     }), 'No actions received.');
-  for (const id of ['control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
+  for (const id of ['human-review', 'control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
 }
 
 byId('login').addEventListener('submit', action(async event => {
@@ -468,6 +468,10 @@ for (const [formId, route] of [['control', 'controls'], ['approval', 'approvals'
     const body = formId === 'control'
       ? { action: fields.get('action'), requireApproval: fields.has('approval') }
       : Object.fromEntries(fields);
+    if (formId === 'control' && fields.get('reviewTier')) {
+      body.reviewTier = fields.get('reviewTier') === 'none' ? null : fields.get('reviewTier');
+      if (body.reviewTier) body.requireApproval = true;
+    }
     await api(route, body);
     form.reset();
     await load();
@@ -574,3 +578,38 @@ byId('incident-hold').addEventListener('submit', action(async event => {
   status.hidden = false;
   await load();
 }));
+
+async function loadReviews() {
+  const { requests } = await api('approval-requests');
+  const content = requests.map(review => {
+    const card = element('article', null, 'finding');
+    card.append(element('h4', review.action + ' · ' + review.id),
+      element('p', review.deployment + ' · ' + review.risk_tier + ' · expires ' + new Date(review.expires_at).toLocaleString()),
+      element('p', 'Blast radius: ' + review.blast_radius), element('p', 'Rollback: ' + review.rollback_plan),
+      element('pre', review.action_json, 'review-payload'));
+    const form = element('form');
+    const note = element('label', 'Decision rationale');
+    const box = element('textarea');
+    box.name = 'note';
+    box.maxLength = 1000;
+    box.required = true;
+    note.append(box);
+    form.append(note);
+    for (const [value, label] of [['approved', 'Approve'], ['denied', 'Deny']]) {
+      const button = element('button', label);
+      button.type = 'submit';
+      button.value = value;
+      form.append(button);
+    }
+    form.addEventListener('submit', action(async event => {
+      if (!event.submitter) throw new Error('Choose Approve or Deny.');
+      await api('approval-requests/decide', { id: review.id, decision: event.submitter.value, note: box.value });
+      await loadReviews();
+    }));
+    card.append(form);
+    return card;
+  });
+  byId('review-requests').replaceChildren(...(content.length ? content : [element('p', 'No pending reviews.')]));
+}
+
+byId('review-refresh').addEventListener('click', action(loadReviews));

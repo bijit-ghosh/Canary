@@ -17,6 +17,8 @@ Run `npm run tool:gateway` on Node.js 24 or later. Set deployment configuration 
 
 Send the caller key as a bearer credential, a unique `Idempotency-Key` header, and `Content-Type: application/json`. Add `Canary-Approval` or `Canary-Run` when the policy requires them. The request body reaches the configured endpoint byte for byte. A successful response reports `status: forwarded` and `outcome: queued`. A downstream 2xx acknowledges the request, and the downstream system remains authoritative for completion and business effects. Caller input cannot choose a target or supply downstream headers.
 
+Sensitive actions can start with the [human approval workflow](human-approval.md).
+
 ## Enforcement boundary
 
 Give the tool credential to the gateway alone. Restrict downstream ingress and execution permissions so agents and other paths cannot invoke the protected tool directly. Keep the registered deployment tied to the fixed target configuration. Require downstream idempotency and cancellation or reconciliation procedures. This is an HTTP reference deployment for one tool action. Enterprise network enforcement and any MCP interface require integration testing at the deployment boundary.

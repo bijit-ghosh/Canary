@@ -17,6 +17,8 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/policies` | Operator | `deployment`, `model`, `infrastructure`, `harness`, `workflow`, `tier`, integer `maxAgeMinutes`, boolean `paused` |
 | `POST /api/validations` | Verifier | `deployment`, integer policy `version`, `check` (`capability`, `safety`, `operational`), `verdict` (`pass`, `fail`), `evidence`, and [signed attestation for protected deployments](validation-attestation.md) |
 | `POST /api/controls` | Operator | `action`, boolean `requireApproval` |
+| `POST /api/approval-requests`, `GET /api/approval-requests/{id}` | Ingest | [Submit and poll a risk-tiered approval](human-approval.md) |
+| `GET /api/approval-requests`, `POST /api/approval-requests/decide` | Operator | [Read and decide pending human reviews](human-approval.md) |
 | `POST /api/approvals/revoke` | Operator | [Reserved event ID and revocation rationale](approval-revocation.md) |
 | `POST /api/approvals` | Operator | Reserved action `id`, `workflow`, `action`, `reference`, `actionDigest` |
 | `POST /api/gates` | Ingest | Reserved action `id`, `deployment`, `tier`, `workflow`, `action`, `model`, `infrastructure`, `harness`, `actionDigest`, optional `approvalRef` |

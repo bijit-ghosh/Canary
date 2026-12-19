@@ -13,6 +13,7 @@
 - [Banking, fintech, insurance, and cross-sector pilots](regulated-pilot.md)
 - [Agent inventory and behavior traces](agent-inventory.md)
 - [One-request gate and claim](atomic-admission.md)
+- [Risk-tiered human approvals](human-approval.md)
 - [Credential-holding tool gateway](tool-gateway.md)
 - [Governed agent runtime](agent-runtime.md)
 - [Workflow, evaluator, and auditor API](integration.md)

@@ -5,7 +5,7 @@ const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
 const claimWindow = 5_000;
 
-export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true, agentAdmissionIssue = () => null }) {
+export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true, agentAdmissionIssue = () => null, humanReview = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -206,18 +206,21 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
     const scope = current && JSON.parse(current.scope);
     const validation = current && readiness(current, '', time);
+    const review = humanReview(deployment, eventId, input, current, control, time);
+    if (review?.expires && validation?.expires) validation.expires = Math.min(validation.expires, review.expires);
     const reason = !current ? 'Missing deployment policy'
       : scopes.some(key => scope[key] !== input[key]) ? 'Deployment scope mismatch'
       : input.tier !== current.tier ? 'Requested tier is outside the active policy'
       : active(deployment) ? 'Active safety incident'
       : current.paused ? 'Deployment paused'
       : revocationFor(eventId) ? approvalRevoked
+      : review?.issue ? review.issue
       : validation.issue ?? agentAdmissionIssue(deployment, input) ?? (!control ? 'Missing action control'
         : control.require_approval && (!approval || approval.reference !== input.approvalRef ||
           approval.workflow !== input.workflow || approval.action !== input.action ||
           approval.action_digest !== input.actionDigest) ? 'Missing or invalid prior approval'
         : null);
-    return { current, control, validation, reason };
+    return { current, control, validation, reason, review };
   }
 
   function proposedAction(body) {
@@ -263,7 +266,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       version: livePolicy.version + 1,
     } : livePolicy;
     const draftControl = publishesControl ? {
-      action: input.action, require_approval: Number(candidate.requireApproval),
+      action: input.action, review_tier: liveControl?.review_tier ?? null, require_approval: Number(candidate.requireApproval),
       version: (liveControl?.version ?? 0) + 1,
     } : liveControl;
     const summarize = ({ current, control, reason, validation }) => ({
@@ -283,7 +286,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
 
   function gate(body) {
     const { deployment, eventId, input } = proposedAction(body);
-    const { current, control, validation, reason } = evaluate(deployment, eventId, input);
+    const { current, control, validation, reason, review } = evaluate(deployment, eventId, input);
+    if (review?.issue && reason === review.issue) fail(409, review.issue);
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
     const result = sql('INSERT INTO gates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')

@@ -88,9 +88,20 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
       response.end(JSON.stringify(data));
     };
     try {
-      if (request.method !== 'POST' || request.url !== '/execute') throw new GatewayError(404, 'Route not found.');
+      const statusPath = request.method === 'GET' && request.url.startsWith('/approval-requests/');
+      const reviewPath = request.method === 'POST' && request.url === '/approval-requests';
+      if (!statusPath && !reviewPath && (request.method !== 'POST' || request.url !== '/execute')) {
+        throw new GatewayError(404, 'Route not found.');
+      }
       const token = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
       if (!token || !timingSafeEqual(digest(token), expectedCaller)) throw new GatewayError(401, 'Invalid gateway credential.');
+      if (statusPath) {
+        const id = request.url.slice('/approval-requests/'.length);
+        if (!validAttemptId.test(id)) throw new GatewayError(400, 'Provide a valid attempt ID.');
+        const review = await canary.approvalStatus(id);
+        if (review.deployment !== scope.deployment || review.action !== action) throw new GatewayError(404, 'Review not found.');
+        return send(200, review);
+      }
       const id = request.headers['idempotency-key'];
       const approvalRef = request.headers['canary-approval'];
       const runId = request.headers['canary-run'];
@@ -113,16 +124,24 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
         chunks.push(chunk);
       }
       const actionBytes = Buffer.concat(chunks);
+      let payload;
       try {
-        const payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(actionBytes));
+        payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(actionBytes));
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
       } catch {
         throw new GatewayError(400, 'Tool arguments must be a UTF-8 JSON object.');
+      }
+      if (reviewPath) {
+        const review = await canary.requestApproval({ id, deployment: scope.deployment, action,
+          actionJson: payload.actionJson, blastRadius: payload.blastRadius, rollbackPlan: payload.rollbackPlan });
+        return send(202, review);
       }
       await runtime.execute({ id, action, actionBytes, approvalRef, runId });
       send(200, { id, status: 'forwarded', outcome: 'queued' });
     } catch (error) {
       if (error instanceof GatewayError) return send(error.status, { error: error.message });
+      if (error.status === 404 && request.method === 'GET') return send(404, { error: 'Review not found.' });
+      if (error.status === 400 && request.url === '/approval-requests') return send(400, { error: 'Review request is invalid.' });
       if (error.status === 409) return send(409, { error: 'Canary did not authorize a new execution.' });
       send(503, { error: 'Execution could not be confirmed. Reconcile before any new attempt.' });
     } finally {

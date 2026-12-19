@@ -13,6 +13,7 @@ import { complianceRegister } from './compliance.js';
 import { validationAttestations } from './validation-attestation.js';
 import { coverageReview } from './coverage.js';
 import { agentInventory } from './agents.js';
+import { approvalQueue } from './approval-queue.js';
 import { safetyEngine } from './safety.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
@@ -104,6 +105,14 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/approval-requests') {
+    const requested = field(body, 'deployment');
+    const existing = reviews.lookup(field(body, 'id'));
+    if (!principal.deployments.has(requested) || (existing && existing.deployment !== requested)) {
+      fail(403, 'This credential is not scoped for the review deployment.');
+    }
+    return;
+  }
   if (path === '/api/agent-runs' || path === '/api/agent-runs/close') {
     const id = field(body, 'id');
     const existing = agents.runById(id);
@@ -128,11 +137,15 @@ function actionDigest(body) {
 }
 
 transaction(() => {
+  if (!sql("PRAGMA table_info('controls')").all().some(column => column.name === 'review_tier')) {
+    db.exec('ALTER TABLE controls ADD COLUMN review_tier TEXT');
+  }
   if (!sql("PRAGMA table_info('approvals')").all().some(column => column.name === 'action_digest')) {
     db.exec('ALTER TABLE approvals ADD COLUMN action_digest TEXT');
   }
 });
 const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
+  humanReview: (...args) => reviews.evaluate(...args),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input),
   validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
@@ -154,22 +167,31 @@ const requireGate = !demo;
 function configure(body) {
   const action = field(body, 'action');
   if (typeof body.requireApproval !== 'boolean') fail(400, 'requireApproval must be a boolean.');
+  const tier = Object.hasOwn(body, 'reviewTier') ? body.reviewTier
+    : sql('SELECT review_tier FROM controls WHERE action = ?').get(action)?.review_tier ?? null;
+  if (tier !== null && (!['high', 'critical'].includes(tier) || !body.requireApproval)) {
+    fail(400, 'High or critical review tiers require approval.');
+  }
   const control = sql(`
-    INSERT INTO controls VALUES (?, 1, ?)
-    ON CONFLICT(action) DO UPDATE SET version = version + 1, require_approval = excluded.require_approval
+    INSERT INTO controls (action, version, require_approval, review_tier) VALUES (?, 1, ?, ?)
+    ON CONFLICT(action) DO UPDATE SET version = version + 1, require_approval = excluded.require_approval,
+      review_tier = excluded.review_tier
     RETURNING *
-  `).get(action, Number(body.requireApproval));
+  `).get(action, Number(body.requireApproval), tier);
   record('operator', 'control.configured', control);
   return control;
 }
 
 const pilot = pilotInstaller({ db, sql, field, fail, record, safety, configure, compliance });
 
-function approve(body) {
+function approve(body, fromReview = false) {
   const id = field(body, 'id');
   const workflow = field(body, 'workflow');
   const action = field(body, 'action');
   const reference = field(body, 'reference');
+  if (!fromReview && (reviews.lookup(id) || sql('SELECT review_tier FROM controls WHERE action = ?').get(action)?.review_tier)) {
+    fail(409, 'Use the human review queue for this action.');
+  }
   const digest = body.actionDigest == null && demo ? null : actionDigest(body);
   if (sql('SELECT 1 FROM events WHERE id = ?').get(id) ||
       sql('SELECT 1 FROM approvals WHERE event_id = ?').get(id)) {
@@ -180,6 +202,8 @@ function approve(body) {
   record('operator', 'approval.recorded', approval);
   return approval;
 }
+
+const reviews = approvalQueue({ db, sql, field, fail, now, record, approve: body => approve(body, true) });
 
 function ingest(body) {
   const event = Object.fromEntries(
@@ -383,6 +407,20 @@ const server = createServer(async (request, response) => {
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard() }));
     }
+    if (request.method === 'GET' && path === '/api/approval-requests') {
+      if (role !== 'operator') fail(403, 'An operator key is required.');
+      return send(200, { requests: reviews.pending() });
+    }
+    if (request.method === 'GET' && path.startsWith('/api/approval-requests/')) {
+      if (role !== 'ingest') fail(403, 'An ingestion key is required.');
+      let id;
+      try { id = field({ id: decodeURIComponent(path.slice('/api/approval-requests/'.length)) }, 'id'); }
+      catch { fail(400, 'Invalid review ID.'); }
+      if (principal.deployments && !principal.deployments.has(reviews.lookup(id)?.deployment)) {
+        fail(403, 'This credential is not scoped for the review deployment.');
+      }
+      return send(200, reviews.publicStatus(id));
+    }
     if (request.method === 'GET' && path === '/api/dashboard') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const requirements = compliance.dashboard();
@@ -402,6 +440,8 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/approval-requests': ['ingest', body => ({ data: reviews.submit(body) })],
+      '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],
       '/api/coverage/reconcile': ['verifier', body => ({ data: coverage.reconcile(body) })],
       '/api/policies/regressions': ['operator', body => ({ data: coverage.regress(body) })],
       '/api/agents': ['operator', body => ({ data: agents.publish(body) })],

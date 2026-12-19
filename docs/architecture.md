@@ -92,6 +92,8 @@ A [published agent revision](agent-inventory.md) binds ownership and allowed act
 
 ## Enforcement changes and trust
 
+The [human approval queue](human-approval.md) gives operators a time-bounded review of exact action bytes, impact, and rollback. Gate and claim both verify the approval against the current deployment and control versions.
+
 The [reference tool gateway](tool-gateway.md) separates agent credentials from tool credentials, requests atomic admission, and persists outcomes for delivery. Deployments must restrict downstream ingress for the gateway to be the exclusive execution path.
 
 The [governed runtime](agent-runtime.md) connects gate and claim requests to a trusted tool dispatcher, bounds allowed actions, and delivers execution outcomes separately. A named ingestion credential can be restricted to specific deployments, in addition to its method and route permissions. Authorization checks associated gate or event records before scoped writes. Registered workflows can require [signed evaluator attestations](validation-attestation.md), and the same trust checks apply to admission, claims, deployment readiness, and policy simulation.

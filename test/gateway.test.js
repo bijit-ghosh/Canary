@@ -68,6 +68,49 @@ test('gateway keeps tool credentials server-side and dispatches only freshly cla
   const audit = await fetch(canaryUrl + '/api/evidence', { headers: { Authorization: 'Bearer ' + keys.verifier } });
   const journal = await audit.json();
   assert.ok(journal.entries.some(entry => entry.kind === 'event.assessed' && JSON.parse(entry.data).id === 'authorized'));
+
+  // Exercise the tool's own credential boundary and the async review flow with the real service.
+  const direct = await fetch('http://127.0.0.1:' + tool.address().port + '/fixed', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + keys.caller }, body,
+  });
+  assert.equal(direct.status, 401);
+  assert.equal(received.length, 1);
+  await setup('controls', 'operator', { action: 'create-draft', requireApproval: true, reviewTier: 'high' });
+  const gatewayUrl = 'http://127.0.0.1:' + gateway.server.address().port;
+  const requested = await fetch(gatewayUrl + '/approval-requests', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + keys.caller, 'Content-Type': 'application/json',
+      'Idempotency-Key': 'reviewed' },
+    body: JSON.stringify({ actionJson: body, blastRadius: 'One synthetic draft', rollbackPlan: 'Delete the draft' }),
+  });
+  assert.equal(requested.status, 202, await requested.clone().text());
+  assert.equal((await requested.json()).state, 'pending');
+  assert.equal((await send('reviewed')).status, 409);
+  assert.equal(received.length, 1);
+  const queue = await fetch(canaryUrl + '/api/approval-requests', { headers: { Authorization: 'Bearer ' + keys.operator } });
+  assert.equal((await queue.json()).requests[0].action_json, body);
+  await setup('approval-requests/decide', 'operator', { id: 'reviewed', decision: 'approved', note: 'Checked scope' });
+  const poll = await fetch(gatewayUrl + '/approval-requests/reviewed', { headers: { Authorization: 'Bearer ' + keys.caller } });
+  const review = await poll.json();
+  assert.equal(review.state, 'approved');
+  assert.ok(!Object.hasOwn(review, 'action_json'));
+  const dispatch = actionJson => fetch(gatewayUrl + '/execute', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + keys.caller, 'Content-Type': 'application/json',
+      'Idempotency-Key': 'reviewed', 'Canary-Approval': review.approval_ref }, body: actionJson,
+  });
+  assert.equal((await dispatch('{}')).status, 409);
+  assert.equal((await dispatch(body)).status, 200);
+  assert.equal((await dispatch(body)).status, 409);
+  assert.equal(received.length, 2);
+  assert.equal(received[1].body, body);
+  await gateway.flush();
+  const auditAfter = await fetch(canaryUrl + '/api/evidence', { headers: { Authorization: 'Bearer ' + keys.verifier } });
+  const entries = (await auditAfter.json()).entries.filter(entry => entry.kind.startsWith('approval.review'));
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every(entry => !Object.hasOwn(JSON.parse(entry.data), 'action_json')));
+  await new Promise(resolve => canary.close(resolve));
+  assert.equal((await send('unavailable')).status, 503);
+  assert.equal(received.length, 2);
+
 });
 
 test('gateway restart drains a durable outcome without repeating dispatch', async t => {

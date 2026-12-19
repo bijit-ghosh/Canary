@@ -54,6 +54,12 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
       const actionDigest = digestAction(actionBytes);
       return claimResult(await request('admissions', { ...attempt, actionDigest }), attempt.id, actionDigest);
     },
+    async requestApproval(review) {
+      return (await request('approval-requests', review)).result;
+    },
+    async approvalStatus(id) {
+      return (await request('approval-requests/' + encodeURIComponent(id))).result;
+    },
     async openRun(run) {
       return (await request('agent-runs', run)).result;
     },

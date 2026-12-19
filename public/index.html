@@ -127,8 +127,17 @@
         <form id="control" hidden>
           <label>Action name <input name="action" maxlength="120" required></label>
           <label class="check"><input type="checkbox" name="approval"> Require verified approval</label>
+          <label>Human review tier <select name="reviewTier">
+            <option value="">Use current setting</option><option value="none">Legacy approval</option>
+            <option value="high">High</option><option value="critical">Critical</option>
+          </select></label>
           <button>Save control</button>
         </form>
+        <section id="human-review" hidden>
+          <h3>Human approval queue</h3>
+          <button id="review-refresh" type="button">Load pending requests</button>
+          <div id="review-requests"></div>
+        </section>
         <form id="approval" hidden>
           <label>Event ID to approve <input name="id" maxlength="120" required></label>
           <label>Workflow <input name="workflow" maxlength="120" required></label>

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [1.1.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0)
+
+- Added asynchronous, risk-tiered human approval with exact-action review and expiration.
 
 - Added a credential-holding tool gateway with fixed upstream routing, atomic admission, and durable outcome delivery.
 

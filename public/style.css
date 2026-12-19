@@ -51,3 +51,5 @@ select { font: inherit; border-radius: 7px; background: #151914; color: inherit;
 #compliance-editor summary { cursor: pointer; }
 #compliance-requirement { margin-top: .65rem; }
 #compliance a { color: #e9ee8a; }
+
+.review-payload { white-space: pre-wrap; overflow-wrap: anywhere; }

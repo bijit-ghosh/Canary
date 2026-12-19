@@ -30,6 +30,7 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 | --- | --- |
 | Responsible scaling | Versioned deployment policies for sandbox, limited rollout, and production tiers. Promotions require progressively stronger evaluation evidence. |
 | Agent inventory and traces | Versioned ownership and tool permissions, with run-level visibility into gate decisions, claims, and outcomes. [Guide](docs/agent-inventory.md) |
+| Human approval | High and critical actions can require an asynchronous operator decision on the exact request, blast radius, and rollback plan. [Approval guide](docs/human-approval.md) |
 | Tool gateway | A reference credential-holding gateway requires an atomic claim before forwarding exact bytes to one configured HTTPS tool. [Gateway guide](docs/tool-gateway.md) |
 | Governed agent runtime | A trusted Node adapter checks allowed tools and action size, claims exact action bytes, and separates outcome recovery from dispatch. [Runtime guide](docs/agent-runtime.md) |
 | Proactive control | Pre-execution gates and short-lived, single-use claims tied to the exact action bytes. Canary blocks execution admission when policy, validation, approval, or incident conditions fail. |
@@ -53,7 +54,7 @@ The adapter sends a digest of the exact action request, enforces the claim at th
 
 ## Adopt it in stages
 
-The [1.0.0 release](releases/v1.0.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
+The [1.1.0 release](releases/v1.1.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
 
 1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
 2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.
