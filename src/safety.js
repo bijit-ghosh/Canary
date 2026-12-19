@@ -6,7 +6,7 @@ const gateWindow = 60_000;
 const claimWindow = 5_000;
 
 export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
-  agentAdmissionIssue = () => null, humanReview = () => null, intentAdmission = () => null }) {
+  agentAdmissionIssue = () => null, modelAssuranceProfile = () => null, modelAssuranceIssue = () => null, humanReview = () => null, intentAdmission = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -117,7 +117,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         (!previous && tier !== tiers[0])) fail(409, 'Start in sandbox and advance one tier at a time.');
     if (previous && tiers.indexOf(tier) > tiers.indexOf(previous.tier)) {
       if (active(deployment) || previous.paused) fail(409, 'Resolve the incident and resume before scaling.');
-      const invalid = readiness(previous, '', time).issue;
+      const invalid = readiness(previous, '', time).issue ?? modelAssuranceIssue(deployment, JSON.parse(previous.scope));
       if (invalid) fail(409, invalid);
     }
   }
@@ -295,6 +295,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const { deployment, eventId, input } = proposedAction(body);
     const { current, control, validation, reason, review, intent } = evaluate(deployment, eventId, input);
     if (review?.issue && reason === review.issue) fail(409, review.issue);
+    const profile = modelAssuranceProfile(deployment);
+    if (profile) input.modelAssuranceRevision = profile.revision;
     const at = now();
     const expiresAt = reason ? at : new Date(validation.expires).toISOString();
     const result = sql('INSERT INTO gates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *')
@@ -338,6 +340,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       : input.actionDigest !== digest ? 'Action digest does not match the gate'
       : invalidated ? 'Gate invalidated by an emergency hold'
       : claimedAt >= gate.expires_at ? 'Gate has expired'
+      : (input.modelAssuranceRevision ?? null) !== (modelAssuranceProfile(gate.deployment)?.revision ?? null)
+        ? 'Model assurance profile changed after the gate'
       : eligibility.reason ?? (eligibility.current.version !== gate.version ||
         eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed' : null);
     if (reason) {
@@ -354,6 +358,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const result = sql('INSERT INTO execution_claims VALUES (?, ?, ?, ?, ?, ?) RETURNING *')
       .get(id, digest, gate.version, gate.control_version, claimedAt, expiresAt);
     record('ingest', 'execution.claimed', { ...result, deployment: gate.deployment,
+      ...(input.modelAssuranceRevision ? { model_assurance_revision: input.modelAssuranceRevision } : {}),
       ...(eligibility.intent?.id ? { intent_attestation_id: eligibility.intent.id } : {}) });
     return { status: 201, data: { ...result, decision: 'allow' } };
   }

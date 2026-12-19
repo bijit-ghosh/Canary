@@ -15,6 +15,7 @@ import { coverageReview } from './coverage.js';
 import { agentInventory } from './agents.js';
 import { approvalQueue } from './approval-queue.js';
 import { intentGuardrails } from './intent.js';
+import { modelAssurance } from './model-assurance.js';
 import { claimBudgets } from './claim-budgets.js';
 import { safetyEngine } from './safety.js';
 
@@ -150,12 +151,15 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   humanReview: (...args) => reviews.evaluate(...args),
   intentAdmission: (...args) => intent.evaluate(...args),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
-    claimBudget.admissionIssue(deployment, input),
+    claimBudget.admissionIssue(deployment, input) ?? assurance.admissionIssue(deployment, input),
+  modelAssuranceIssue: (deployment, input) => assurance.admissionIssue(deployment, input),
+  modelAssuranceProfile: deployment => assurance.latest(deployment),
   validationTrusted: (deployment, id) => validationAttestation.trusts(deployment, id) });
 const validationAttestation = validationAttestations({ db, sql, field, fail, now, record,
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
 
 const agents = agentInventory({ db, sql, field, fail, now, record });
+const assurance = modelAssurance({ db, sql, field, fail, now, record });
 const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
@@ -428,6 +432,32 @@ const server = createServer(async (request, response) => {
       }
       return send(200, reviews.publicStatus(id));
     }
+    if (request.method === 'GET' && path === '/api/model-assurance/trace') {
+      if (!['operator', 'verifier', 'auditor'].includes(role) || principal.deployments) {
+        fail(403, 'An unscoped assurance credential is required.');
+      }
+      const id = field({ id: url.searchParams.get('id') }, 'id');
+      const gate = safety.gateStatus(id);
+      const input = JSON.parse(gate.request);
+      const profile = input.modelAssuranceRevision
+        ? sql('SELECT profile FROM model_assurance_profiles WHERE deployment = ? AND revision = ?')
+          .get(gate.deployment, input.modelAssuranceRevision) : null;
+      const outcome = sql('SELECT result, received_at, reason FROM events WHERE id = ?').get(id) ?? null;
+      return send(200, {
+        id, deployment: gate.deployment, action: input.action, model: input.model,
+        model_assurance_revision: input.modelAssuranceRevision ?? null,
+        registered_prompt_version: profile ? JSON.parse(profile.profile).promptVersion : null,
+        gate: { decision: gate.decision, reason: gate.reason, policy_version: gate.version,
+          control_version: gate.control_version, at: gate.at },
+        claimed_at: gate.claim?.claimed_at ?? null, outcome,
+      });
+    }
+    if (request.method === 'GET' && path === '/api/model-assurance') {
+      if (!['operator', 'verifier'].includes(role) || principal.deployments) {
+        fail(403, 'An unscoped operator or verifier key is required.');
+      }
+      return send(200, { profiles: assurance.inventory() });
+    }
     if (request.method === 'GET' && ['/api/intent/rules', '/api/claim-budgets'].includes(path)) {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, path === '/api/intent/rules' ? { rules: intent.list() } : { budgets: claimBudget.dashboard() });
@@ -451,6 +481,8 @@ const server = createServer(async (request, response) => {
       });
     }
     const routes = {
+      '/api/model-assurance': ['operator', body => ({ data: assurance.publish(body) })],
+      '/api/model-assurance/reviews': ['verifier', body => ({ data: assurance.review(body) })],
       '/api/claim-budgets': ['operator', body => ({ data: claimBudget.publish(body) })],
       '/api/intent/rules': ['operator', body => ({ data: intent.publish(body) })],
       '/api/intent/attestations': ['verifier', body => ({ data: intent.attest(body) })],

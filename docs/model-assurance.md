@@ -1,0 +1,13 @@
+# Model assurance
+
+Model assurance is enabled by publishing a profile for an existing deployment. A deployment without a profile retains its previous behavior. Use an operator credential to publish a new profile with the last observed revision. Use a separately held verifier credential to submit reviews. All identifiers and references should point to records maintained by the enterprise. Do not put prompts, client records, secrets, or private reasoning into profile fields.
+
+1. Read the protected inventory with `GET /api/model-assurance`.
+2. Publish with `POST /api/model-assurance`. Send the deployment ID, exact registered `model` value, `expectedRevision` (zero initially), `owner`, `promptVersion`, and `approvedUse`. Include `trainingData.status` as `unknown` or `provider_reported`. The optional fields are `types`, `sources`, `approximateVolume`, `licensing`, `fineTuning`, and `reference`. Provider-reported disclosures require a reference.
+3. Include `clientData` with `training`, `fineTuning`, `evaluation`, and `retention` each set to `allowed`, `prohibited`, or `unknown`. Add an optional contract or configuration `reference`. Specify `prohibitedClientUses` and a nonempty `requiredChecks` list drawn from `training_data`, `client_data`, `behavior`, and `interpretability`. A prohibition requires the `client_data` check.
+4. Submit reviews to `POST /api/model-assurance/reviews` with `deployment`, `revision`, `check`, `verdict` (pass or fail), `source` (provider_reported or independently_verified), `reference`, `method`, `validHours`, and optional `limitations`. Behavior and interpretability require independent evidence. Source classification is the verifier's attestation.
+5. Use `GET /api/model-assurance/trace?id=EVENT_ID` to view decision and outcome metadata with an operator, verifier, or auditor credential. The reported prompt version comes from the registered profile. The trace contains no raw prompt or hidden model reasoning.
+
+Canary checks required evidence at gate, claim, and tier promotion. Publishing a new profile invalidates outstanding execution gates and requires fresh reviews. A deployment's immutable model binding requires a new deployment ID when the model version changes. Journaled model disclosures and reviews are included in the standard evidence export.
+
+Run the self-contained HTTP integration scenario from the source bundle with `node --test test/model-assurance.test.js`. It demonstrates role separation, fail-closed data terms, current reviews, expiry, and event trace access. For workflow controls and release packaging, see the [regulated pilot guide](regulated-pilot.md) and [release scope](../releases/v1.3.0-rc.1/README.md).

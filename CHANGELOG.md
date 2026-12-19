@@ -1,5 +1,9 @@
 # Changelog
 
+
+## [1.3.0 RC 1](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.1)
+
+- Added deployment-bound model profiles, training disclosures, client data restrictions, independent evidence reviews, and a scoped event trace.
 ## [1.2.0](https://github.com/bijit-ghosh/Canary/releases/tag/v1.2.0)
 
 - Added scoped OIDC workload tokens, consent-backed intent guardrails, and rolling cross-run claim budgets.
