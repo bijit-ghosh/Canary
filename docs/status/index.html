@@ -50,9 +50,9 @@
   <h1>Canary project status</h1>
   <p class="summary">Canary is a self-hosted assurance platform for autonomous AI actions. This report covers what was built from the first pilot through the latest tool gateway, where it was published, what passed verification, and what still needs enterprise evidence.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time></dd></div>
     <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>cad300aa1be0851a62fe1253a89d1b579050d1a9</code></dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>88aaed44dc3aba898cc0a7929f2fda47c2591dcf</code></dd></div>
   </dl>
   <nav aria-label="Report sections">
     <a href="#releases">Releases</a><a href="#timeline">Build history</a><a href="#inventory">Feature inventory</a>
@@ -64,7 +64,8 @@
   <ul>
     <li><strong>Initial 0.1 baseline.</strong> First runtime, action assessment, findings, remediation, and dashboard. <a href="../../releases/v0.1.0/README.md">Baseline notes</a>.</li>
     <li><strong>0.2.0 · Regulated-sector pre-release.</strong> Banking, fintech, insurance, and cross-sector pilots with approval-bound action controls and compliance mappings. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v0.2.0">GitHub pre-release</a>.</li>
-    <li><strong>1.0.0 · Stable release.</strong> Adds named credentials, independent risk review, policy simulation, metrics, and checkpoint-verified recovery. The release provides a checksummed Node package and Docker Compose bundle. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.0.0">Stable downloads</a>.</li>
+    <li><strong>1.0.0 · Previous stable release.</strong> Adds named credentials, independent risk review, policy simulation, metrics, and checkpoint-verified recovery. The release provides a checksummed Node package and Docker Compose bundle. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.0.0">Stable downloads</a>.</li>
+    <li><strong>1.1.0 · Stable release.</strong> Packages governed execution and risk-tiered human approval. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0">Release and downloads</a>.</li>
     <li><strong>Current main branch.</strong> Adds the governed runtime, stronger safety controls, agent inventory, coverage review, monitoring, claim budgets, atomic admission, and the credential-holding gateway. <a href="https://github.com/bijit-ghosh/Canary/tree/main">Published source</a>.</li>
   </ul>
 </section>
@@ -83,6 +84,7 @@
         <tr><th scope="row">Agent governance</th><td>Signed validations, approval revocation, emergency holds, deployment-scoped ingestion, agent revisions, and run traces.</td><td><code>416de25</code>, <code>64021e4</code></td></tr>
         <tr><th scope="row">Blind-spot review</th><td>Compare independent tool observations against Canary evidence, and challenge policy changes with read-only regressions.</td><td><code>12b60a1</code></td></tr>
         <tr><th scope="row">Monitoring and enforcement</th><td>Operational signals, per-run claim budgets, a one-request gate and claim, and a one-action gateway with an outcome outbox.</td><td><code>2187d3c</code>, <code>54a627a</code>, <code>aa872ba</code></td></tr>
+        <tr><th scope="row">1.1.0 release</th><td>Asynchronous approvals and a gateway pilot with direct-call denial and replay tests.</td><td><code>88aaed4</code></td></tr>
       </tbody>
     </table>
   </div>
@@ -97,10 +99,11 @@
         <tr><th scope="row">Risk, incidents, and compliance</th><td>Risk ownership and treatment, incident triage and containment, versioned compliance mappings, and independent verification with stale-evidence handling.</td><td class="stage">Stable + main</td></tr>
         <tr><th scope="row">Evidence and recovery</th><td>Hash-chained audit export, external checkpoint comparison, and consistent SQLite backup and restore.</td><td class="stage">Stable + main</td></tr>
         <tr><th scope="row">Delivery and identity</th><td>Self-hosted dashboard and API-only deployment, Node client, named expiring route credentials, audit roles, and sector pilot provisioning.</td><td class="stage">Stable + main</td></tr>
-        <tr><th scope="row">Runtime safety</th><td>Exact action bytes, scoped ingestion, signed validations, pending approval revocation, and emergency deployment holds.</td><td class="stage">Main</td></tr>
-        <tr><th scope="row">Agent behavior</th><td>Versioned owners and allowlists, open-run requirements, linked gate and outcome traces, and per-run claim-count budgets.</td><td class="stage">Main</td></tr>
-        <tr><th scope="row">Proactive assurance</th><td>Independent observation reconciliation, synthetic adversarial policy cases, and signals for active incidents, stale evidence, overdue outcomes, and exhausted budgets.</td><td class="stage">Main</td></tr>
-        <tr><th scope="row">Enforcement gateway</th><td>One fixed action and downstream endpoint, single-use atomic claim, exact-byte dispatch, and persistent outcome retry. Verified with a synthetic local tool.</td><td class="stage">Main</td></tr>
+        <tr><th scope="row">Runtime safety</th><td>Exact action bytes, scoped ingestion, signed validations, pending approval revocation, and emergency deployment holds.</td><td class="stage">1.1.0 + main</td></tr>
+        <tr><th scope="row">Agent behavior</th><td>Versioned owners and allowlists, open-run requirements, linked gate and outcome traces, and per-run claim-count budgets.</td><td class="stage">1.1.0 + main</td></tr>
+        <tr><th scope="row">Proactive assurance</th><td>Independent observation reconciliation, synthetic adversarial policy cases, and signals for active incidents, stale evidence, overdue outcomes, and exhausted budgets.</td><td class="stage">1.1.0 + main</td></tr>
+        <tr><th scope="row">Human approvals</th><td>Operators review exact arguments, blast radius, and rollback. High and critical approvals expire and are checked again at claim time.</td><td class="stage">1.1.0 + main</td></tr>
+        <tr><th scope="row">Enforcement gateway</th><td>One fixed action and downstream endpoint, single-use atomic claim, exact-byte dispatch, and persistent outcome retry. Verified with a synthetic local tool.</td><td class="stage">1.1.0 + main</td></tr>
       </tbody>
     </table>
   </div>
@@ -119,18 +122,18 @@
 <section>
   <h2>What changed</h2>
   <ul>
-    <li>Added fixed-target credential brokering and atomic admission in <code>src/gateway.js</code>.</li>
-    <li>Added a durable outcome outbox and gateway command in <code>src/gateway.js</code> and <code>scripts/tool-gateway.js</code>.</li>
-    <li>Verified exact-byte forwarding, denials, replay protection, and outcome recovery in <code>test/gateway.test.js</code>.</li>
-    <li>Consolidated release, feature, verification, and readiness evidence in <code>docs/status/index.html</code> and <code>STATUS.md</code>.</li>
+    <li>Added risk-tiered pending reviews, exact action evidence, and expiry in <code>src/approval-queue.js</code>.</li>
+    <li>Enforced review at gate and claim time in <code>src/safety.js</code> and added authenticated queue routes in <code>src/server.js</code>.</li>
+    <li>Added gateway request and polling routes and the dashboard approval panel in <code>src/gateway.js</code> and <code>public/app.js</code>.</li>
+    <li>Added approval and pilot validation in <code>test/approval-queue.test.js</code> and <code>test/gateway.test.js</code>, with release documentation in <code>releases/v1.1.0/README.md</code>.</li>
   </ul>
 </section>
 <section>
   <h2>Decisions</h2>
   <ul>
-    <li>Use a fixed HTTPS target and credential held by the gateway to establish a clear tool boundary.</li>
-    <li>Use the release tag to determine packaged capabilities, and treat current main as the newer source under review.</li>
-    <li><strong>Open decision.</strong> Choose the first enterprise sandbox for exclusive gateway enforcement. Recommend one tool with downstream idempotency and an independently queryable system of record.</li>
+    <li>Use five-minute critical and 15-minute high-risk review windows, bound to the exact bytes and current policy and control versions.</li>
+    <li>Use the operator queue and authenticated polling for decisions. Keep downstream credentials inside the tool gateway.</li>
+    <li><strong>Open decision.</strong> Choose the first enterprise sandbox tool and notification destination. Recommend verifying exclusive ingress and downstream idempotency before adding external notifications.</li>
   </ul>
 </section>
 <section id="verification">
@@ -141,12 +144,10 @@
     <button type="button" data-filter="unverified" aria-pressed="false">Unverified</button>
   </div>
   <ul id="checks">
-    <li data-check="verified"><strong class="verified">Verified.</strong> All 23 repository tests passed locally. The quickstart exercised an expected block, authorized dispatch, incident hold, independent recovery, and verification of 30 journal entries.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> Gateway tests exercised credential separation, exact-byte delivery, denial and replay behavior, and durable outcome delivery after restart without redispatch.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> <a href="https://github.com/bijit-ghosh/Canary/actions/runs/50375608420">GitHub Actions</a> passed for the reviewed main commit. GitHub reports 1.0.0 as a published stable release and 0.2.0 as a published pre-release.</li>
-    <li data-check="verified"><strong class="verified">Verified.</strong> The repository copies of the stable Node package, Compose bundle, and source manifest match their checksums.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> Exclusive enterprise ingress, production TLS, external incident routing, live enterprise workload coverage, and performance under load.</li>
-    <li data-check="unverified"><strong class="unverified">Unverified.</strong> GitHub Pages and live public dashboard availability at the time of review.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> All 24 tests and the quickstart passed. The pilot rejected direct use of the caller credential, pending review, changed bytes, replay, and dispatch during Canary unavailability.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> Review tests exercised separate roles, denial, expiry, and changed control versions. A 1.0.0 database upgraded with existing control settings preserved.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> Release checksums matched, the unpacked Node quickstart ran, and the extracted Compose source bundle passed targeted integration tests and configuration validation.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> In-browser review flow, live enterprise ingress exclusivity, production TLS, native MCP, external approval-channel routing, and multi-tenant high availability.</li>
   </ul>
 </section>
 <section id="readiness">
@@ -161,14 +162,15 @@
 <section>
   <h2>Next steps</h2>
   <ol>
-    <li>Run a sandbox pilot with the gateway as the only authorized tool caller and verify direct-call denial independently.</li>
-    <li>Add asynchronous human approval routing and intent provenance. Expand budgeting from per-run claim counts to aggregate impact.</li>
-    <li>Test workload identity, broader integration, and recovery under load. Establish external evidence anchoring before wider rollout.</li>
+    <li>Run one enterprise sandbox where the gateway is the only authorized tool caller, and verify direct attempts fail.</li>
+    <li>Connect the approval queue to an enterprise notification and escalation workflow.</li>
+    <li>Add aggregate impact limits and independently verified intent and consent provenance.</li>
   </ol>
 </section>
 <section>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
     <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
     <li><time datetime="2026-12-18T18:25:16Z">2026-12-18T18:25:16Z (UTC)</time> · Added run budgets and atomic admission at <code>54a627a</code>.</li>
