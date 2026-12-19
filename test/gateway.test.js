@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { createToolConnector } from '../src/tool-connectors.js';
 import { createToolGateway } from '../src/gateway.js';
 
 test('gateway keeps tool credentials server-side and dispatches only freshly claimed bytes', async t => {
@@ -107,9 +108,36 @@ test('gateway keeps tool credentials server-side and dispatches only freshly cla
   const entries = (await auditAfter.json()).entries.filter(entry => entry.kind.startsWith('approval.review'));
   assert.equal(entries.length, 2);
   assert.ok(entries.every(entry => !Object.hasOwn(JSON.parse(entry.data), 'action_json')));
+  const mcp = (method, params, origin) => fetch(gatewayUrl + '/mcp', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + keys.caller, 'Content-Type': 'application/json',
+      ...(origin ? { Origin: origin } : {}) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const initialize = await mcp('initialize', { protocolVersion: '2025-03-26' });
+  assert.equal((await initialize.json()).result.protocolVersion, '2025-03-26');
+  const connector = createToolConnector({ gatewayUrl, key: keys.caller });
+  assert.equal((await connector.openAITools())[0].function.name, 'canary_execute');
+  assert.equal((await connector.anthropicTools())[0].input_schema.type, 'object');
+  assert.equal((await connector.call('canary_approval_status', { id: 'reviewed' })).state, 'approved');
+  const list = await mcp('tools/list');
+  assert.equal((await list.json()).result.tools.length, 3);
+  assert.equal((await mcp('tools/list', {}, 'https://example.com')).status, 403);
+  const invoke = (name, args) => mcp('tools/call', { name, arguments: args }).then(response => response.json());
+  const mcpAttempt = { id: 'mcp-reviewed', actionJson: body };
+  assert.equal((await invoke('canary_execute', mcpAttempt)).result.isError, true);
+  await invoke('canary_request_approval', { ...mcpAttempt, blastRadius: 'One synthetic draft', rollbackPlan: 'Delete it' });
+  await setup('approval-requests/decide', 'operator', { id: mcpAttempt.id, decision: 'approved', note: 'Checked MCP attempt' });
+  const mcpStatus = await invoke('canary_approval_status', { id: mcpAttempt.id });
+  const mcpApproved = JSON.parse(mcpStatus.result.content[0].text);
+  const confirmed = await invoke('canary_execute', { ...mcpAttempt, approvalRef: mcpApproved.approval_ref });
+  assert.equal(JSON.parse(confirmed.result.content[0].text).status, 'forwarded');
+  assert.equal((await invoke('canary_execute', { ...mcpAttempt, approvalRef: mcpApproved.approval_ref })).result.isError, true);
+  assert.equal(received.length, 3);
+  await gateway.flush();
+
   await new Promise(resolve => canary.close(resolve));
   assert.equal((await send('unavailable')).status, 503);
-  assert.equal(received.length, 2);
+  assert.equal(received.length, 3);
 
 });
 

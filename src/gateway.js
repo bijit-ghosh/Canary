@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
+import { createMcpAdapter } from './mcp.js';
 import { createCanaryClient } from './client.js';
 import { createGovernedRuntime } from './runtime.js';
 
@@ -82,32 +83,56 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     },
   });
 
+  const reviewStatus = async id => {
+    if (!validAttemptId.test(id)) throw new GatewayError(400, 'Provide a valid attempt ID.');
+    const review = await canary.approvalStatus(id);
+    if (review.deployment !== scope.deployment || review.action !== action) throw new GatewayError(404, 'Review not found.');
+    return review;
+  };
+
+  const mcp = createMcpAdapter({
+    async execute({ id, actionJson, approvalRef, runId, intent }) {
+      if (!validAttemptId.test(id) || Buffer.byteLength(actionJson) > sizeLimit) throw new GatewayError(400, 'Invalid attempt.');
+      let payload;
+      try { payload = JSON.parse(actionJson); } catch { throw new GatewayError(400, 'Invalid tool JSON.'); }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new GatewayError(400, 'Invalid tool JSON.');
+      await runtime.execute({ id, action, actionBytes: actionJson, approvalRef, runId, intent });
+      return { id, status: 'forwarded', outcome: 'queued' };
+    },
+    requestApproval({ id, actionJson, blastRadius, rollbackPlan }) {
+      if (!validAttemptId.test(id)) throw new GatewayError(400, 'Invalid attempt.');
+      return canary.requestApproval({ id, deployment: scope.deployment, action, actionJson, blastRadius, rollbackPlan });
+    },
+    approvalStatus: ({ id }) => reviewStatus(id),
+  });
+
   const server = createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, async (request, response) => {
     const send = (status, data) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      response.end(JSON.stringify(data));
+      response.end(data === undefined ? undefined : JSON.stringify(data));
     };
     try {
+      const mcpPath = request.url === '/mcp';
       const statusPath = request.method === 'GET' && request.url.startsWith('/approval-requests/');
       const reviewPath = request.method === 'POST' && request.url === '/approval-requests';
-      if (!statusPath && !reviewPath && (request.method !== 'POST' || request.url !== '/execute')) {
+      if (!mcpPath && !statusPath && !reviewPath && (request.method !== 'POST' || request.url !== '/execute')) {
         throw new GatewayError(404, 'Route not found.');
       }
       const token = request.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
       if (!token || !timingSafeEqual(digest(token), expectedCaller)) throw new GatewayError(401, 'Invalid gateway credential.');
-      if (statusPath) {
-        const id = request.url.slice('/approval-requests/'.length);
-        if (!validAttemptId.test(id)) throw new GatewayError(400, 'Provide a valid attempt ID.');
-        const review = await canary.approvalStatus(id);
-        if (review.deployment !== scope.deployment || review.action !== action) throw new GatewayError(404, 'Review not found.');
-        return send(200, review);
+      if (mcpPath && request.headers.origin) throw new GatewayError(403, 'Browser origins are not allowed.');
+      if (mcpPath && request.method !== 'POST') {
+        response.setHeader('Allow', 'POST');
+        throw new GatewayError(405, 'Use POST for JSON-RPC.');
       }
+      if (statusPath) return send(200, await reviewStatus(request.url.slice('/approval-requests/'.length)));
       const id = request.headers['idempotency-key'];
       const approvalRef = request.headers['canary-approval'];
       const runId = request.headers['canary-run'];
-      if (typeof id !== 'string' || !validAttemptId.test(id) ||
-          [approvalRef, runId].some(value => value !== undefined &&
-            (typeof value !== 'string' || !value.trim() || value !== value.trim() || value.length > 120))) {
+      const intent = request.headers['canary-intent'];
+      if (!mcpPath && (typeof id !== 'string' || !validAttemptId.test(id) ||
+          [approvalRef, runId, intent].some(value => value !== undefined &&
+            (typeof value !== 'string' || !value.trim() || value !== value.trim() || value.length > 120)))) {
         throw new GatewayError(400, 'Provide an attempt ID and valid optional approval and run references.');
       }
       if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json' ||
@@ -129,14 +154,19 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
         payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(actionBytes));
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
       } catch {
+        if (mcpPath) return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Invalid JSON payload' } });
         throw new GatewayError(400, 'Tool arguments must be a UTF-8 JSON object.');
+      }
+      if (mcpPath) {
+        const result = await mcp(payload);
+        return send(result.status, result.body);
       }
       if (reviewPath) {
         const review = await canary.requestApproval({ id, deployment: scope.deployment, action,
           actionJson: payload.actionJson, blastRadius: payload.blastRadius, rollbackPlan: payload.rollbackPlan });
         return send(202, review);
       }
-      await runtime.execute({ id, action, actionBytes, approvalRef, runId });
+      await runtime.execute({ id, action, actionBytes, approvalRef, runId, intent });
       send(200, { id, status: 'forwarded', outcome: 'queued' });
     } catch (error) {
       if (error instanceof GatewayError) return send(error.status, { error: error.message });

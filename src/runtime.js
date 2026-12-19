@@ -31,9 +31,9 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
   const allowed = new Set(allowedActions);
   const deliver = deliverOutcome ?? (event => client.report(event));
 
-  async function execute({ id, action, actionBytes, approvalRef, runId }) {
+  async function execute({ id, action, actionBytes, approvalRef, runId, intent }) {
     if (!canonical(id) || !allowed.has(action) || (approvalRef != null && !canonical(approvalRef)) ||
-        (runId != null && !canonical(runId))) {
+        (runId != null && !canonical(runId)) || (intent != null && (!canonical(intent) || intent.length > 64))) {
       throw new Error('Action is outside the runtime allowlist or has an invalid attempt ID or approval.');
     }
     if (typeof actionBytes !== 'string' && !(actionBytes instanceof Uint8Array)) {
@@ -43,7 +43,7 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
     const bytes = Buffer.from(actionBytes);
     const actionDigest = digestAction(bytes);
     const attempt = { ...registered, id, action, ...(approvalRef == null ? {} : { approvalRef }),
-      ...(runId == null ? {} : { runId }) };
+      ...(runId == null ? {} : { runId }), ...(intent == null ? {} : { intent }) };
     const claim = await client.admit(attempt, bytes);
     const occurredAt = new Date().toISOString();
     if (claim?.actionDigest !== actionDigest || digestAction(bytes) !== actionDigest ||

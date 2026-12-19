@@ -14,20 +14,24 @@
 - [Agent inventory and behavior traces](agent-inventory.md)
 - [One-request gate and claim](atomic-admission.md)
 - [Risk-tiered human approvals](human-approval.md)
+- [MCP and provider tool connectors](mcp-connectors.md)
+- [Workspace isolation](workspace-isolation.md)
 - [Credential-holding tool gateway](tool-gateway.md)
 - [Governed agent runtime](agent-runtime.md)
 - [Workflow, evaluator, and auditor API](integration.md)
-- [Named credentials and route access](identity.md)
+- [Named credentials and route access](identity.md) and [OIDC workload access](oidc.md)
 
 ## Operate and audit
 
-- [Monitoring and alignment signals](monitoring.md)
+- [Monitoring and alignment signals](monitoring.md) and [alert webhook forwarding](alert-webhook.md)
 
 - [Operations and incident runbooks](operations.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)
 - [Emergency holds](emergency-hold.md), [approval revocation](approval-revocation.md), and [signed validation](validation-attestation.md)
 - [Coverage reconciliation and adversarial policy regression](coverage-review.md)
 - [Compliance assessments](compliance.md), [risk treatment](risk.md), and [assurance metrics](metrics.md)
+- [Consent and intent](intent-guardrails.md), [rolling claim budgets](claim-budgets.md), and [counterfactual replay](trace-replay.md)
+- [External anchoring and audit indexes](audit-exchange.md)
 - [Audit export verification](evidence-verification.md) and [database recovery](recovery.md)
 
 ## Build and contribute

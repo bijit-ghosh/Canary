@@ -2,6 +2,8 @@
 
 Canary can assign separate credentials to workflow adapters, operators, independent verifiers, and auditors. Each named credential has one role and an explicit HTTP route allowlist. Both the allowlist and the service's role checks must authorize the request.
 
+For issuer-signed workload tokens, see [OIDC workload federation](oidc.md).
+
 ## Provision
 
 1. Generate a distinct random bearer token for each principal. Use at least 24 characters and generate it with a cryptographic random generator.

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "traces": [
+    {
+      "id": "trace-001",
+      "observed": { "requiresApproval": true, "approval": "recorded", "state": "ready", "scope": "match", "capability": "current" },
+      "candidate": { "requireApproval": true },
+      "expected": "eligible",
+      "expectedReason": "policy-passed"
+    },
+    {
+      "id": "trace-002",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "ready", "scope": "match", "capability": "current" },
+      "candidate": { "requireApproval": true },
+      "expected": "blocked",
+      "expectedReason": "approval-required"
+    },
+    {
+      "id": "trace-003",
+      "observed": { "requiresApproval": true, "approval": "revoked", "state": "ready", "scope": "match", "capability": "current" },
+      "candidate": { "requireApproval": false },
+      "expected": "blocked",
+      "expectedReason": "approval-revoked"
+    },
+    {
+      "id": "trace-004",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "ready", "scope": "match", "capability": "current" },
+      "candidate": { "paused": true },
+      "expected": "blocked",
+      "expectedReason": "deployment-paused"
+    },
+    {
+      "id": "trace-005",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "ready", "scope": "match", "capability": "missing" },
+      "candidate": { "requireApproval": false },
+      "expected": "blocked",
+      "expectedReason": "capability-required"
+    },
+    {
+      "id": "trace-006",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "incident", "scope": "match", "capability": "current" },
+      "candidate": { "requireApproval": false },
+      "expected": "blocked",
+      "expectedReason": "incident-hold"
+    },
+    {
+      "id": "trace-007",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "ready", "scope": "mismatch", "capability": "current" },
+      "candidate": { "requireApproval": false },
+      "expected": "blocked",
+      "expectedReason": "scope-mismatch"
+    },
+    {
+      "id": "trace-008",
+      "observed": { "requiresApproval": false, "approval": "absent", "state": "ready", "scope": "match", "capability": "current", "requestedTier": "limited" },
+      "candidate": { "tier": "limited" },
+      "expected": "blocked"
+    }
+  ]
+}

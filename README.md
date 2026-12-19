@@ -40,6 +40,7 @@ To use the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.
 | Compliance evidence | Versioned requirements map to deployment action controls. Independent reviews link to execution evidence and expire when versions or evidence age change. [Register](docs/compliance.md) |
 | Audit evidence | A hash-chained journal links policies, approvals, gates, claims, outcomes, and incident history. An optional auditor key grants export-only access. The offline verifier checks exports against trusted checkpoints. |
 | Blind-spot review | Reconcile downstream actions with Canary evidence and test expected blocks against candidate policy. [Coverage guide](docs/coverage-review.md) |
+| Enterprise assurance expansion | MCP, scoped OIDC, rolling claim limits, consent-backed intent, repeatable replay, and external evidence anchoring. [Release scope](releases/v1.2.0/README.md) |
 | Monitoring and alignment | Prioritized signals for incident holds, validation freshness, compliance evidence, and overdue action outcomes. [Monitoring guide](docs/monitoring.md) |
 | Operations and recovery | Windowed assurance metrics, policy simulation, checkpoint-verified SQLite recovery, and named route-scoped credentials. |
 | Enterprise integration | Self-hosted Docker Compose or a native Node package, with a dashboard or API-only operation. A Node client and HTTP APIs connect enterprise workflows. |
@@ -54,7 +55,7 @@ The adapter sends a digest of the exact action request, enforces the claim at th
 
 ## Adopt it in stages
 
-The [1.1.0 release](releases/v1.1.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
+The [1.2.0 release](releases/v1.2.0/README.md) includes paused starter baselines for banking, fintech, insurance, and cross-sector workflows.
 
 1. **Evaluate.** Run the quickstart and inspect a seeded deployment in the dashboard.
 2. **Pilot one workflow.** Register its model revision, infrastructure, harness, and workflow. Define permitted actions and any approval requirements.
