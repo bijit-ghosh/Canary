@@ -48,11 +48,11 @@
 <main>
 <header>
   <h1>Canary project status</h1>
-  <p class="summary">Canary is a self-hosted assurance platform for autonomous AI actions. This report covers what was built from the first pilot through the latest tool gateway, where it was published, what passed verification, and what still needs enterprise evidence.</p>
+  <p class="summary">Canary is a self-hosted assurance platform for autonomous AI actions. This report covers what was built from the first pilot through the latest safety and interpretability work on the session branch, where it was published, what passed verification, and what still needs enterprise evidence.</p>
   <dl class="meta">
-    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time></dd></div>
-    <div><dt>Reviewed branch</dt><dd><code>main</code></dd></div>
-    <div><dt>Reviewed commit</dt><dd><code>88aaed44dc3aba898cc0a7929f2fda47c2591dcf</code></dd></div>
+    <div><dt>Last updated</dt><dd><time datetime="2026-12-19T11:27:37Z">2026-12-19T11:27:37Z (UTC)</time></dd></div>
+    <div><dt>Reviewed branch</dt><dd><code>claude/gallant-cray-dwq82z</code> (unmerged)</dd></div>
+    <div><dt>Reviewed commit</dt><dd><code>1c38ca55641b8f7ebb6d95debc7e927e436a63c2</code></dd></div>
   </dl>
   <nav aria-label="Report sections">
     <a href="#releases">Releases</a><a href="#timeline">Build history</a><a href="#inventory">Feature inventory</a>
@@ -66,6 +66,7 @@
     <li><strong>0.2.0 · Regulated-sector pre-release.</strong> Banking, fintech, insurance, and cross-sector pilots with approval-bound action controls and compliance mappings. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v0.2.0">GitHub pre-release</a>.</li>
     <li><strong>1.0.0 · Previous stable release.</strong> Adds named credentials, independent risk review, policy simulation, metrics, and checkpoint-verified recovery. The release provides a checksummed Node package and Docker Compose bundle. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.0.0">Stable downloads</a>.</li>
     <li><strong>1.1.0 · Stable release.</strong> Packages governed execution and risk-tiered human approval. <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.1.0">Release and downloads</a>.</li>
+    <li><strong>Session branch <code>claude/gallant-cray-dwq82z</code> (not merged, not released).</strong> Adds selectable assurance modes, advisory semantic review, decision explanations, runtime safety holds, evaluation evidence, and gateway reconciliation of uncertain outcomes.</li>
     <li><strong>Current main branch.</strong> Adds the governed runtime, stronger safety controls, agent inventory, coverage review, monitoring, claim budgets, atomic admission, and the credential-holding gateway. <a href="https://github.com/bijit-ghosh/Canary/tree/main">Published source</a>.</li>
   </ul>
 </section>
@@ -85,6 +86,7 @@
         <tr><th scope="row">Blind-spot review</th><td>Compare independent tool observations against Canary evidence, and challenge policy changes with read-only regressions.</td><td><code>12b60a1</code></td></tr>
         <tr><th scope="row">Monitoring and enforcement</th><td>Operational signals, per-run claim budgets, a one-request gate and claim, and a one-action gateway with an outcome outbox.</td><td><code>2187d3c</code>, <code>54a627a</code>, <code>aa872ba</code></td></tr>
         <tr><th scope="row">1.1.0 release</th><td>Asynchronous approvals and a gateway pilot with direct-call denial and replay tests.</td><td><code>88aaed4</code></td></tr>
+        <tr><th scope="row">Safety and interpretability (branch)</th><td>Versioned assurance modes with a coverage report, advisory review with deterministic escalation, stored decision traces, runtime holds, and held-out evaluation evidence.</td><td><code>1c38ca5</code></td></tr>
       </tbody>
     </table>
   </div>
@@ -103,6 +105,7 @@
         <tr><th scope="row">Agent behavior</th><td>Versioned owners and allowlists, open-run requirements, linked gate and outcome traces, and per-run claim-count budgets.</td><td class="stage">1.1.0 + main</td></tr>
         <tr><th scope="row">Proactive assurance</th><td>Independent observation reconciliation, synthetic adversarial policy cases, and signals for active incidents, stale evidence, overdue outcomes, and exhausted budgets.</td><td class="stage">1.1.0 + main</td></tr>
         <tr><th scope="row">Human approvals</th><td>Operators review exact arguments, blast radius, and rollback. High and critical approvals expire and are checked again at claim time.</td><td class="stage">1.1.0 + main</td></tr>
+        <tr><th scope="row">Assurance modes and explanations</th><td>Per-deployment approvals, semantic review, runtime monitor, and evaluation-evidence modes; frozen advice snapshots; per-gate check traces; coverage gaps and assumptions. Exercised with synthetic in-process tests only.</td><td class="stage">Branch only</td></tr>
         <tr><th scope="row">Enforcement gateway</th><td>One fixed action and downstream endpoint, single-use atomic claim, exact-byte dispatch, and persistent outcome retry. Verified with a synthetic local tool.</td><td class="stage">1.1.0 + main</td></tr>
       </tbody>
     </table>
@@ -122,18 +125,22 @@
 <section>
   <h2>What changed</h2>
   <ul>
-    <li>Added risk-tiered pending reviews, exact action evidence, and expiry in <code>src/approval-queue.js</code>.</li>
-    <li>Enforced review at gate and claim time in <code>src/safety.js</code> and added authenticated queue routes in <code>src/server.js</code>.</li>
-    <li>Added gateway request and polling routes and the dashboard approval panel in <code>src/gateway.js</code> and <code>public/app.js</code>.</li>
-    <li>Added approval and pilot validation in <code>test/approval-queue.test.js</code> and <code>test/gateway.test.js</code>, with release documentation in <code>releases/v1.1.0/README.md</code>.</li>
+    <li>Added versioned assurance profiles and a coverage report in <code>src/assurance-profile.js</code>. Relaxing a mode during an active incident is refused, and a profile change invalidates unclaimed gates.</li>
+    <li>Added advisory risk assessments with an <code>advisor</code> role, frozen snapshots, escalation to digest-bound human approval, and miss tracking in <code>src/advisory.js</code> and <code>src/identity.js</code>.</li>
+    <li>Rebuilt admission evaluation as an ordered check trace, stored with each gate and returned by <code>GET /api/gates/{id}/explanation</code>, in <code>src/safety.js</code> and <code>src/server.js</code>.</li>
+    <li>Added runtime signals that hold a deployment through incidents, and held-out evaluation evidence signed as validation v2, in <code>src/runtime-monitor.js</code>, <code>src/evaluation-evidence.js</code>, and <code>src/validation-attestation.js</code>.</li>
+    <li>Gateway persists intent before dispatch and holds uncertain outcomes for explicit resolution in <code>src/gateway.js</code> and <code>src/runtime.js</code>. Added named-only credentials, credential reload, and a journal checkpoint endpoint.</li>
+    <li>Added five test files under <code>test/</code> and documented behavior and draft-architecture status in <code>docs/assurance-modes.md</code>.</li>
   </ul>
 </section>
 <section>
   <h2>Decisions</h2>
   <ul>
-    <li>Use five-minute critical and 15-minute high-risk review windows, bound to the exact bytes and current policy and control versions.</li>
-    <li>Use the operator queue and authenticated polling for decisions. Keep downstream credentials inside the tool gateway.</li>
-    <li><strong>Open decision.</strong> Choose the first enterprise sandbox tool and notification destination. Recommend verifying exclusive ingress and downstream idempotency before adding external notifications.</li>
+    <li>Advice from agents or model judges can only deny or escalate. A fixed rule decides on a frozen snapshot, and escalations need a human approval made after the advice.</li>
+    <li>Defaults preserve existing behavior (profile version 0). The audit journal stays always on because every other evidence claim depends on it.</li>
+    <li>Uncertain gateway outcomes are never reported as failed or succeeded automatically. An operator resolves them after checking the tool's record.</li>
+    <li>Decision explanations go to operators, verifiers, and auditors only. They are rule traces, not mechanistic interpretability.</li>
+    <li><strong>Open decision.</strong> Choose which deployments enable required semantic review and runtime holds first. Choose the assessor families and thresholds. Recommend starting in advisory mode and measuring miss rates before requiring it.</li>
   </ul>
 </section>
 <section id="verification">
@@ -147,6 +154,9 @@
     <li data-check="verified"><strong class="verified">Verified.</strong> All 24 tests and the quickstart passed. The pilot rejected direct use of the caller credential, pending review, changed bytes, replay, and dispatch during Canary unavailability.</li>
     <li data-check="verified"><strong class="verified">Verified.</strong> Review tests exercised separate roles, denial, expiry, and changed control versions. A 1.0.0 database upgraded with existing control settings preserved.</li>
     <li data-check="verified"><strong class="verified">Verified.</strong> Release checksums matched, the unpacked Node quickstart ran, and the extracted Compose source bundle passed targeted integration tests and configuration validation.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> On <code>1c38ca5</code>, all 29 tests, the documentation link check, and the quickstart passed under Node 22 in this session. New tests cover mode validation, missing and escalated advice, profile-change invalidation, runtime holds, evaluation evidence, signed v2 tamper rejection, credential rotation, and uncertain gateway outcomes.</li>
+    <li data-check="verified"><strong class="verified">Verified.</strong> A database created by the previous source started under the new code with gate columns added. Its earlier gates report no explanation.</li>
+    <li data-check="unverified"><strong class="unverified">Unverified.</strong> CI on Node 24, Docker and package builds for this branch, judge quality on real workloads, dashboard display of the new modes, and SIGHUP or file-watch reload in a running deployment.</li>
     <li data-check="unverified"><strong class="unverified">Unverified.</strong> In-browser review flow, live enterprise ingress exclusivity, production TLS, native MCP, external approval-channel routing, and multi-tenant high availability.</li>
   </ul>
 </section>
@@ -154,7 +164,9 @@
   <h2>Risks and red flags</h2>
   <ul>
     <li><strong>Deployment scope.</strong> Current supported topology is single-instance, single-workspace SQLite. Production adoption requires institutional validation and operational controls.</li>
-    <li><strong>Gateway exclusivity.</strong> Keep downstream credentials and execution permissions outside the agent. A crash after dispatch but before outbox persistence requires reconciliation with the tool.</li>
+    <li><strong>Gateway exclusivity.</strong> Keep downstream credentials and execution permissions outside the agent. Uncertain outcomes are now held for reconciliation. Resolution is a programmatic call, with no operator interface yet.</li>
+    <li><strong>Advisory blind spots.</strong> Several judges can share blind spots. Family diversity and miss tracking only surface this after outcomes arrive. Judges need independent evaluation before required mode is relied on.</li>
+    <li><strong>Credential reload.</strong> An invalid credentials file keeps the previous set, so a failed revocation shows only in the log. Monitor reload messages.</li>
     <li><strong>Monitoring coverage.</strong> Canary observes connected workflows and supplied evidence. Use an independent system of record to find actions outside that coverage.</li>
     <li><strong>Remaining roadmap.</strong> Enterprise federation and workload identity, multi-tenant HA, external immutable audit anchoring, broad MCP and tool connectors, semantic intent and full provenance, and continuous shadow replay remain open work.</li>
   </ul>
@@ -162,14 +174,17 @@
 <section>
   <h2>Next steps</h2>
   <ol>
-    <li>Run one enterprise sandbox where the gateway is the only authorized tool caller, and verify direct attempts fail.</li>
-    <li>Connect the approval queue to an enterprise notification and escalation workflow.</li>
-    <li>Add aggregate impact limits and independently verified intent and consent provenance.</li>
+    <li>Run CI on this branch (Node 24, Docker, package) and review the changes before any merge.</li>
+    <li>Pilot advisory semantic review in one sandbox deployment, measure miss rates and approval latency, then decide where to require it.</li>
+    <li>Run one enterprise sandbox where the gateway is the only authorized tool caller. Verify that direct attempts fail and exercise uncertain-outcome reconciliation.</li>
+    <li>Show coverage, explanations, and runtime signals in the dashboard. Add an operator route for gateway reconciliation.</li>
+    <li>Anchor checkpoints in an external immutable store and route incidents and approvals to enterprise workflows.</li>
   </ol>
 </section>
 <section>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-19T11:27:37Z">2026-12-19T11:27:37Z (UTC)</time> · Added assurance modes, advisory review, decision explanations, runtime holds, and gateway reconciliation on <code>claude/gallant-cray-dwq82z</code> at <code>1c38ca5</code>.</li>
     <li><time datetime="2026-12-19T10:35:38Z">2026-12-19T10:35:38Z (UTC)</time> · Packaged Canary 1.1.0 with review-gated execution at <code>88aaed4</code>.</li>
     <li><time datetime="2026-12-19T10:25:12Z">2026-12-19T10:25:12Z (UTC)</time> · Consolidated the complete project report and verified published and working scope at <code>cad300a</code>.</li>
     <li><time datetime="2026-12-18T19:50:32Z">2026-12-18T19:50:32Z (UTC)</time> · Added the credential-holding tool gateway at <code>aa872ba</code>.</li>
