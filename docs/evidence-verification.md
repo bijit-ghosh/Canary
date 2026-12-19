@@ -21,6 +21,8 @@ npm run verify:evidence -- later-export.json --checkpoint checkpoint-001.json --
 
 `trustedThrough` identifies the last sequence covered by the supplied external checkpoint. Entries after that sequence are checked for chain consistency, and require a newer independently trusted checkpoint to establish the full expected history. An unanchored chain can be rebuilt. A valid suffix can also be removed after the last trusted checkpoint. The export verifies journal integrity and sequence. It does not independently attest to the accuracy of the event or validation supplied by an integration.
 
+`GET /api/evidence/checkpoint` (operator, verifier or auditor) returns the latest `format`, `seq` and `hash`, plus an informational `journal_at` timestamp. The verifier accepts that response unchanged as a checkpoint file. Any other extra field is refused.
+
 The CLI exits with status 0 on success and 1 on invalid input, verification failures, or file errors. It never overwrites an existing checkpoint file. The current verifier loads the export into memory. Audit teams can also import `verifyEvidence` from `canary-assurance/evidence` in the internal Node package.
 
 ## Format 1

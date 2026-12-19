@@ -113,34 +113,53 @@ The quickstart runs an isolated in-memory service on a temporary port. It shows:
 
 The sample action prepares a synthetic support note.
 
-For the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. The demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls.
+For the dashboard, run `npm run demo` and open [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. The demo dashboard keys are `demo-operator` and `demo-verifier`. Use `demo-ingest` for example API calls. Demo mode has no auditor key: set `CANARY_AUDITOR_KEY` (at least 24 characters outside demo mode) to try export-only audit access. The [tool gateway](docs/tool-gateway.md) requires keys of at least 24 characters, so start the demo with a longer `CANARY_INGEST_KEY` to try it.
 
 ## Integrate
 
+With `npm run demo` running, `node examples/integrate.js` runs this example end to end. Each deployment needs a one-time setup first: an operator registers a policy and an action control, and an independent verifier records a passing validation. Until then Canary blocks the action, which is the intended behavior.
+
 ```js
+import { randomUUID } from 'node:crypto';
 import { createCanaryClient } from 'canary-assurance/client';
 import { createGovernedRuntime } from 'canary-assurance/runtime';
 
-const client = createCanaryClient({
-  baseUrl: process.env.CANARY_URL,
-  key: process.env.CANARY_INGEST_KEY,
-});
+const baseUrl = process.env.CANARY_URL ?? 'http://127.0.0.1:3000';
+const keys = { operator: 'demo-operator', verifier: 'demo-verifier', ingest: 'demo-ingest' };
+const api = async (route, key, body) => {
+  const response = await fetch(baseUrl + '/api/' + route, { method: 'POST', body: JSON.stringify(body),
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' } });
+  if (!response.ok) throw new Error(route + ': ' + (await response.json()).error);
+  return response.json();
+};
 
+const scope = {
+  deployment: 'support-assistant', model: 'support-model@1',
+  infrastructure: 'private-pilot', harness: 'node-adapter',
+  workflow: 'support', tier: 'sandbox',
+};
+
+// 1. One-time setup: policy and action control (operator), then a passing validation (verifier).
+const policy = await api('policies', keys.operator, { ...scope, maxAgeMinutes: 60, paused: false });
+await api('controls', keys.operator, { action: 'prepare-note', requireApproval: false });
+await api('validations', keys.verifier, { deployment: scope.deployment, version: policy.version,
+  check: 'capability', verdict: 'pass', evidence: 'Example capability review' });
+
+// 2. In the agent: the tool runs only with a single-use claim for these exact bytes.
+const client = createCanaryClient({ baseUrl, key: keys.ingest });
 const runtime = createGovernedRuntime({
-  client,
-  scope: {
-    deployment: 'support-demo', model: 'support-model@1',
-    infrastructure: 'private-pilot', harness: 'node-adapter',
-    workflow: 'support', tier: 'sandbox',
-  },
+  client, scope,
   agent: 'support-agent',
   allowedActions: ['prepare-note'],
   dispatch: ({ actionBytes }) => JSON.parse(actionBytes.toString()).note,
 });
 
-await runtime.execute({ id: 'synthetic-1', action: 'prepare-note',
+const note = await runtime.execute({ id: randomUUID(), action: 'prepare-note',
   actionBytes: JSON.stringify({ note: 'Sample response' }) });
+console.log('Allowed and recorded · ' + note);
 ```
+
+In production, use your own keys rather than the demo keys, and keep setup with the operator and verifier teams, not in the agent.
 
 The runtime copies the bytes it receives. Just before dispatch it checks that the claim's digest and deadline still match. Keep real tool credentials, deduplication and timeouts in your adapter, or put them behind the [tool gateway](docs/tool-gateway.md). For plain HTTP, see the [API reference](docs/integration.md).
 
