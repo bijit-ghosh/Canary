@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added an original Canary logo (dark and light variants plus a mark) under `docs/assets/`, served as the dashboard favicon and header mark. The README is reorganized around audiences, integration, assurance modes, roles and evidence commands, with unreleased work labeled.
 - Added versioned per-deployment assurance profiles (approvals, semantic review, runtime monitor, evaluation evidence) and a coverage report of enforced boundaries, gaps and assumptions.
 - Added advisory semantic risk assessments with an `advisor` role, frozen evidence snapshots, deterministic escalation to human approval, and per-assessor miss tracking.
 - Added stored decision explanations for every gate and an explanation endpoint for operators, verifiers and auditors; policy simulation now returns the check trace.

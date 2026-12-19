@@ -420,6 +420,7 @@ const assets = new Map([
   ['/', ['text/html', 'index.html']],
   ['/app.js', ['text/javascript', 'app.js']],
   ['/style.css', ['text/css', 'style.css']],
+  ['/favicon.svg', ['image/svg+xml', 'favicon.svg']],
 ]);
 const server = createServer(async (request, response) => {
   response.setHeader('Cache-Control', 'no-store');
