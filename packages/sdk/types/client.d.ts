@@ -1,0 +1,66 @@
+/** Lowercase hexadecimal SHA-256 of the exact action bytes. */
+export declare function digestAction(bytes: string | Uint8Array): string;
+
+export type Tier = 'sandbox' | 'limited' | 'production';
+
+/** The registered deployment scope an action runs under. */
+export interface DeploymentScope {
+  deployment: string;
+  model: string;
+  infrastructure: string;
+  harness: string;
+  workflow: string;
+  tier: Tier;
+}
+
+export interface AttemptFields {
+  /** Unique attempt ID. Canary refuses a second claim for the same ID. */
+  id: string;
+  action: string;
+  approvalRef?: string;
+  runId?: string;
+  intent?: string;
+}
+
+export type Attempt = DeploymentScope & AttemptFields;
+
+export interface Claim {
+  actionDigest: string;
+  expiresAt: string;
+}
+
+export interface OutcomeEvent extends Attempt {
+  actionDigest: string;
+  agent: string;
+  occurredAt: string;
+  outcome: 'succeeded' | 'failed';
+}
+
+/** HTTP errors carry the response status. */
+export interface CanaryHttpError extends Error {
+  status?: number;
+}
+
+export interface CanaryClientOptions {
+  /** HTTP or HTTPS origin, without a path. */
+  baseUrl: string;
+  /** Ingest credential, sent as a bearer token. */
+  key: string;
+  timeoutMs?: number;
+}
+
+export interface CanaryClient {
+  /** Gate, then claim. Resolves only with an unexpired claim for these bytes. */
+  admit(attempt: Attempt, actionBytes: string | Uint8Array): Promise<Claim>;
+  /** Gate and claim in one request. */
+  admitAtomic(attempt: Attempt, actionBytes: string | Uint8Array): Promise<Claim>;
+  requestApproval(review: Record<string, unknown>): Promise<unknown>;
+  approvalStatus(id: string): Promise<unknown>;
+  openRun(run: Record<string, unknown>): Promise<unknown>;
+  closeRun(id: string): Promise<unknown>;
+  report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
+  submitValidation(evidence: Record<string, unknown>): Promise<unknown>;
+  exportEvidence(): Promise<unknown>;
+}
+
+export declare function createCanaryClient(options: CanaryClientOptions): CanaryClient;

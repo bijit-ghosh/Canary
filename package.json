@@ -24,6 +24,7 @@
   "description": "Independent assurance for autonomous actions",
   "files": [
     "src/",
+    "packages/sdk/src/",
     "public/",
     "docs/",
     "SECURITY.md",

@@ -15,7 +15,8 @@ The quickstart is an isolated end-to-end run with synthetic data. For dashboard 
 | Change | Code and guidance |
 | --- | --- |
 | Admission, validation, or incident behavior | [`src/safety.js`](src/safety.js), [responsible scaling](docs/responsible-scaling.md) |
-| HTTP service and integration client | [`src/server.js`](src/server.js), [`src/client.js`](src/client.js), [API contracts](docs/integration.md) |
+| HTTP service and integration client | [`src/server.js`](src/server.js), [`packages/sdk/src/client.js`](packages/sdk/src/client.js), [API contracts](docs/integration.md) |
+| Agent SDKs and framework adapters | [`packages/sdk/`](packages/sdk/README.md), [`python/`](python/README.md), [SDK guide](docs/sdk.md) |
 | Operator interface | [`public/`](public/) and [operations](docs/operations.md) |
 | Evidence, recovery, or release packaging | [`scripts/`](scripts/) and [deployment options](docs/packaging.md) |
 | Regression coverage | [`test/`](test/) and [`examples/`](examples/) |

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added integration SDKs for JavaScript and TypeScript (`packages/sdk`, prepared as `canary-assurance-sdk`) and Python (`python/`, prepared as `canary-assurance`). Governed tools run only with a claim for the canonical JSON bytes of their input. They separate blocked calls from tool failures and undelivered outcomes. Neither package is published yet.
+- Added framework adapters for the OpenAI Agents SDK, LangChain and LangGraph, the Claude Agent SDK (MCP tools and admission hooks for built-in tools) and CrewAI. Integration tests run them inside the real framework packages.
+- Added TypeScript declarations checked against the frameworks' own types, and shared canonical JSON vectors that keep the two SDKs byte-identical.
+- The service now loads its client, runtime and tool connector from `packages/sdk/src`. The `canary-assurance/client`, `/runtime` and `/tool-connectors` exports are unchanged.
 
 ## [1.3.0 RC 2](https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2)
 
