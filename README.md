@@ -90,7 +90,7 @@ The first failure decides the outcome, and the full trace is stored. [Architectu
 | --- | --- |
 | **An enterprise platform or risk team** putting agents in front of regulated workflows | The [regulated pilot guide](docs/regulated-pilot.md) and the paused starter baselines for banking, fintech and insurance in [release 1.2.0](releases/v1.2.0/README.md). |
 | **A safety or evaluation team** that needs evidence an auditor will accept | [Validation attestation](docs/validation-attestation.md), the [evidence gates](docs/evidence-gates.md) and the [interpretability plane](docs/interpretability.md). |
-| **An agent or tool builder** wiring the boundary into a runtime | The [governed runtime](docs/agent-runtime.md), the [tool gateway](docs/tool-gateway.md) and the [integration contract](docs/integration.md). |
+| **An agent or tool builder** wiring the boundary into a runtime | The [agent SDKs and framework adapters](docs/sdk.md), the [governed runtime](docs/agent-runtime.md), the [tool gateway](docs/tool-gateway.md) and the [integration contract](docs/integration.md). |
 | **Evaluating it yourself** | The [quickstart](#quickstart) below, then the dashboard with `npm run demo`. |
 
 ## Quickstart
@@ -163,6 +163,27 @@ In production, use your own keys rather than the demo keys, and keep setup with 
 
 The runtime copies the bytes it receives. Just before dispatch it checks that the claim's digest and deadline still match. Keep real tool credentials, deduplication and timeouts in your adapter, or put them behind the [tool gateway](docs/tool-gateway.md). For plain HTTP, see the [API reference](docs/integration.md).
 
+### Agent frameworks (unreleased)
+
+The integration SDKs wrap tool functions as governed tools and adapt them to agent frameworks. Each call runs only with a claim for the canonical JSON bytes of its input, and a blocked call returns to the model as text. They are prepared for publishing as `canary-assurance-sdk` on npm and `canary-assurance` on PyPI, and are not published yet.
+
+| Language | Package source | Adapters |
+| --- | --- | --- |
+| JavaScript and TypeScript | [`packages/sdk`](packages/sdk/README.md) | OpenAI Agents SDK, LangChain and LangGraph, Claude Agent SDK tools and hooks |
+| Python | [`python/`](python/README.md) | OpenAI Agents SDK, LangChain and LangGraph, CrewAI |
+
+```js
+import { tool } from '@openai/agents';
+import { createCanaryClient, createGovernedTools, openaiAgentsTools } from 'canary-assurance-sdk';
+
+const governed = createGovernedTools({ client, scope, agent: 'support-agent', tools: {
+  prepare_note: { description: 'Prepare a support note', inputSchema: noteSchema, run: ({ note }) => drafts.save(note) },
+} });
+const tools = openaiAgentsTools(governed, { tool });
+```
+
+See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
+
 ## Configure assurance per deployment
 
 The [1.3.0 release candidate](releases/v1.3.0-rc.1/README.md) adds versioned training disclosures and client data restrictions. See [model assurance](docs/model-assurance.md) for the inventory, review, and trace APIs.
@@ -216,6 +237,8 @@ Run Canary self-hosted with Docker Compose, as API-only, or as an internal Node 
 | Path | Start here for |
 | --- | --- |
 | [`src/`](src/) | HTTP service, safety engine, assurance profiles, advisory, monitoring, interpretability, gateway |
+| [`packages/sdk/`](packages/sdk/) | JavaScript and TypeScript SDK: client, governed runtime and tools, framework adapters |
+| [`python/`](python/) | Python SDK and framework adapters |
 | [`public/`](public/) | Operator and verifier dashboard |
 | [`examples/`](examples/) | Runnable end-to-end onboarding |
 | [`scripts/`](scripts/) | Evidence verification, evidence gates, recovery, load smoke and release tooling |

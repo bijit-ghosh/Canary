@@ -1,0 +1,89 @@
+{
+  "name": "canary-assurance-sdk",
+  "version": "1.3.0-rc.2",
+  "description": "Govern AI agent tool calls with Canary: single-use claims for the exact action bytes, with adapters for the OpenAI Agents SDK, Claude Agent SDK and LangChain or LangGraph.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bijit-ghosh/Canary.git",
+    "directory": "packages/sdk"
+  },
+  "keywords": [
+    "ai-agents",
+    "ai-safety",
+    "guardrails",
+    "tool-calling",
+    "mcp",
+    "langchain",
+    "openai-agents",
+    "claude-agent-sdk"
+  ],
+  "files": [
+    "src/",
+    "types/",
+    "README.md",
+    "LICENSE"
+  ],
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./client": {
+      "types": "./types/client.d.ts",
+      "default": "./src/client.js"
+    },
+    "./runtime": {
+      "types": "./types/runtime.d.ts",
+      "default": "./src/runtime.js"
+    },
+    "./tools": {
+      "types": "./types/tools.d.ts",
+      "default": "./src/tools.js"
+    },
+    "./canonical": {
+      "types": "./types/canonical.d.ts",
+      "default": "./src/canonical.js"
+    },
+    "./tool-connectors": {
+      "types": "./types/tool-connectors.d.ts",
+      "default": "./src/tool-connectors.js"
+    },
+    "./adapters/openai-agents": {
+      "types": "./types/adapters/openai-agents.d.ts",
+      "default": "./src/adapters/openai-agents.js"
+    },
+    "./adapters/langchain": {
+      "types": "./types/adapters/langchain.d.ts",
+      "default": "./src/adapters/langchain.js"
+    },
+    "./adapters/claude-agent-sdk": {
+      "types": "./types/adapters/claude-agent-sdk.d.ts",
+      "default": "./src/adapters/claude-agent-sdk.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "typecheck": "tsc -p typecheck/tsconfig.json && tsc --noEmit --strict --module nodenext --moduleResolution nodenext --types node types/*.d.ts types/adapters/*.d.ts"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.353",
+    "@langchain/core": "1.5.6",
+    "@langchain/langgraph": "1.8.1",
+    "@openai/agents": "0.24.0",
+    "@types/node": "^22.20.8",
+    "typescript": "7.1.2",
+    "zod": "4.6.7"
+  }
+}

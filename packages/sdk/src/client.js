@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto';
+
+export function digestAction(bytes) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
+  const origin = new URL(baseUrl);
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password ||
+      origin.pathname !== '/' || origin.search || origin.hash) {
+    throw new TypeError('baseUrl must be an HTTP or HTTPS origin.');
+  }
+  if (typeof key !== 'string' || !key.trim()) throw new TypeError('A Canary key is required.');
+
+  async function request(path, body) {
+    const response = await fetch(new URL('/api/' + path, origin), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Authorization: 'Bearer ' + key, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw Object.assign(new Error(result?.reason ?? String(result)), { status: response.status });
+    }
+    return { status: response.status, result };
+  }
+
+  function checkAllow({ result }, expectedId) {
+    if (result?.decision !== 'allow' || result.event_id !== expectedId ||
+        !(Date.parse(result.expires_at) > Date.now())) {
+      throw new Error(result?.decision === 'deny' ? result.reason : 'Canary returned an invalid or expired authorization.');
+    }
+  }
+
+  function claimResult(claim, expectedId, actionDigest) {
+    checkAllow(claim, expectedId);
+    if (claim.status !== 201 || claim.result.action_digest !== actionDigest) {
+      throw new Error('Canary did not return a new claim for the action bytes.');
+    }
+    return { actionDigest, expiresAt: claim.result.expires_at };
+  }
+
+  return {
+    async admit(attempt, actionBytes) {
+      const actionDigest = digestAction(actionBytes);
+      const gate = await request('gates', { ...attempt, actionDigest });
+      checkAllow(gate, attempt.id);
+      const claim = await request('claims', { id: attempt.id, actionDigest });
+      return claimResult(claim, attempt.id, actionDigest);
+    },
+    async admitAtomic(attempt, actionBytes) {
+      const actionDigest = digestAction(actionBytes);
+      return claimResult(await request('admissions', { ...attempt, actionDigest }), attempt.id, actionDigest);
+    },
+    async requestApproval(review) {
+      return (await request('approval-requests', review)).result;
+    },
+    async approvalStatus(id) {
+      return (await request('approval-requests/' + encodeURIComponent(id))).result;
+    },
+    async openRun(run) {
+      return (await request('agent-runs', run)).result;
+    },
+    async closeRun(id) {
+      return (await request('agent-runs/close', { id })).result;
+    },
+    async report(event) {
+      return (await request('events', event)).result;
+    },
+    async submitValidation(evidence) {
+      return (await request('validations', evidence)).result;
+    },
+    async exportEvidence() {
+      return (await request('evidence')).result;
+    },
+  };
+}

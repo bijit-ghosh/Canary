@@ -31,3 +31,56 @@ jobs:
           mkdir unpacked
           tar -xzf canary-assurance-*.tgz -C unpacked
           npm --prefix unpacked/package run quickstart
+
+  sdk-js:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/sdk
+    strategy:
+      matrix:
+        node-version: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm ci
+      - name: Core and framework integration tests
+        # The tests start the Canary service, which needs node:sqlite (Node 22.13 or later).
+        if: matrix.node-version != '20'
+        run: npm test
+      - name: Import check on Node 20
+        if: matrix.node-version == '20'
+        run: node -e "import('canary-assurance-sdk').then(m => { if (!m.createGovernedTools) process.exit(1) })"
+      - run: npm run typecheck
+      - run: npm pack --dry-run
+
+  sdk-python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Core tests without optional frameworks
+        working-directory: python
+        run: |
+          pip install .
+          python -m unittest discover -s tests
+      - name: Framework integration tests
+        working-directory: python
+        env:
+          CREWAI_DISABLE_TELEMETRY: 'true'
+          OTEL_SDK_DISABLED: 'true'
+          OPENAI_AGENTS_DISABLE_TRACING: '1'
+        run: |
+          pip install ".[langchain,openai-agents,crewai]" langgraph build
+          python -m unittest discover -s tests
+          python -m build --outdir "$RUNNER_TEMP/dist"

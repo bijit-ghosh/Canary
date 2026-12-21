@@ -9,3 +9,6 @@
 !examples/**
 !scripts/
 !scripts/**
+!packages/sdk/package.json
+!packages/sdk/src/
+!packages/sdk/src/**

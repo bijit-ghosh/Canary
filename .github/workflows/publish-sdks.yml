@@ -1,0 +1,67 @@
+name: Publish SDKs
+
+# Manual only. Before the first run, register this workflow as a trusted publisher for the
+# canary-assurance-sdk package on npm and the canary-assurance project on PyPI, and create the
+# protected "release" environment. No long-lived registry tokens are used.
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Which SDK to publish
+        type: choice
+        options: [npm, pypi]
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    if: inputs.registry == 'npm'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/sdk
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - name: Publish prereleases under the next tag
+        run: |
+          tag=latest
+          case "$(node -p "require('./package.json').version")" in *-*) tag=next ;; esac
+          npm publish --provenance --access public --tag "$tag"
+
+  pypi:
+    if: inputs.registry == 'pypi'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Test and build
+        working-directory: python
+        run: |
+          pip install ".[langchain,openai-agents,crewai]" langgraph build
+          python -m unittest discover -s tests
+          python -m build --outdir dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
