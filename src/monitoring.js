@@ -42,17 +42,28 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, asO
     add('outcome_overdue', item.deployment, item.deployment, 'high',
       item.count + ' claimed action(s) without a reported outcome. Oldest claim expired ' + item.oldest_expiry + '.');
   }
+  // A run's budget counts claims by the run and by every run it delegated to.
   const exhausted = sql(`
-    SELECT run.deployment, run.id, revision.max_claims
-    FROM agent_runs AS run JOIN agent_revisions AS revision
-      ON revision.deployment = run.deployment AND revision.agent = run.agent AND revision.version = run.version
-    WHERE run.closed_at IS NULL AND revision.max_claims IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM agent_revisions AS newer WHERE newer.deployment = run.deployment
-        AND newer.agent = run.agent AND newer.version > run.version)
-      AND revision.max_claims <= (
-        SELECT COUNT(*) FROM gates JOIN execution_claims USING (event_id)
-        WHERE json_extract(gates.request, '$.runId') = run.id AND gates.deployment = run.deployment
-      )
+    WITH RECURSIVE descent(root, id) AS (
+      SELECT id, id FROM agent_runs
+      UNION ALL SELECT descent.root, child.id FROM agent_runs AS child JOIN descent ON child.parent_id = descent.id
+    ),
+    limited AS (
+      SELECT run.deployment, run.id,
+        CASE WHEN revision.max_claims IS NULL THEN run.max_claims WHEN run.max_claims IS NULL THEN revision.max_claims
+          ELSE MIN(revision.max_claims, run.max_claims) END AS max_claims
+      FROM agent_runs AS run JOIN agent_revisions AS revision
+        ON revision.deployment = run.deployment AND revision.agent = run.agent AND revision.version = run.version
+      WHERE run.closed_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM agent_revisions AS newer WHERE newer.deployment = run.deployment
+          AND newer.agent = run.agent AND newer.version > run.version)
+    )
+    SELECT limited.* FROM limited
+    WHERE limited.max_claims IS NOT NULL AND limited.max_claims <= (
+      SELECT COUNT(*) FROM gates JOIN execution_claims USING (event_id)
+      WHERE gates.deployment = limited.deployment
+        AND json_extract(gates.request, '$.runId') IN (SELECT id FROM descent WHERE root = limited.id)
+    )
   `).all();
   for (const run of exhausted) {
     add('run_budget_exhausted', run.deployment, run.id, 'high',

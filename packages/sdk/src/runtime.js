@@ -59,7 +59,7 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
     let executionError;
     let outcome = 'succeeded';
     try {
-      result = await dispatch({ action, actionBytes: bytes, idempotencyKey: id });
+      result = await dispatch({ action, actionBytes: bytes, idempotencyKey: id, receipt: claim.receipt });
     } catch (error) {
       executionError = error;
       outcome = 'failed';

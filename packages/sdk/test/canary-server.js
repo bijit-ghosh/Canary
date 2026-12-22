@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const serverPath = fileURLToPath(new URL('../../../src/server.js', import.meta.url));
 
-export async function startCanary(t) {
+export async function startCanary(t, env = {}) {
   const port = String(40000 + Math.floor(Math.random() * 5000));
   const server = spawn(process.execPath, [serverPath, '--demo'], {
-    env: { ...process.env, CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: port, CANARY_DEMO: '' },
+    env: { ...process.env, CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: port, CANARY_DEMO: '', ...env },
     stdio: ['ignore', 'ignore', 'pipe'] });
   t.after(() => { if (server.exitCode === null) { server.kill(); return once(server, 'exit'); } });
   const baseUrl = 'http://127.0.0.1:' + port;
@@ -25,7 +25,7 @@ export async function startCanary(t) {
     if (!response.ok) throw new Error(path + ' returned ' + response.status + ': ' + JSON.stringify(result));
     return result;
   }
-  return { baseUrl, api, ingestKey: 'demo-ingest' };
+  return { baseUrl, api, ingestKey: env.CANARY_INGEST_KEY ?? 'demo-ingest' };
 }
 
 let deployments = 0;

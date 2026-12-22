@@ -39,7 +39,8 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
     if (claim.status !== 201 || claim.result.action_digest !== actionDigest) {
       throw new Error('Canary did not return a new claim for the action bytes.');
     }
-    return { actionDigest, expiresAt: claim.result.expires_at };
+    return { actionDigest, expiresAt: claim.result.expires_at,
+      ...(typeof claim.result.receipt === 'string' ? { receipt: claim.result.receipt } : {}) };
   }
 
   return {
@@ -62,6 +63,11 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
     },
     async openRun(run) {
       return (await request('agent-runs', run)).result;
+    },
+    /** Open a child run with a subset of the parent run's actions and a share of its claim budget. */
+    async delegateRun({ id, parentRunId, deployment, agent, version, delegatedActions, maxClaims }) {
+      return (await request('agent-runs', { id, parentRunId, deployment, agent, version, delegatedActions,
+        ...(maxClaims == null ? {} : { maxClaims }) })).result;
     },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;

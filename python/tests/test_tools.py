@@ -1,4 +1,5 @@
 import json
+import urllib.request
 import unittest
 
 from canary_assurance import (CanaryBlockedError, CanaryClient, GovernedTool, GovernedTools, OutcomeDeliveryError,
@@ -85,3 +86,33 @@ class OfflineTest(unittest.TestCase):
         for url in ("ftp://x", "http://u:p@host", "http://host/path"):
             with self.assertRaises(ValueError):
                 CanaryClient(url, "k")
+
+
+class ReceiptAndDelegationTest(CanaryServerTest):
+    def test_tools_that_ask_for_it_receive_the_signed_receipt(self):
+        scope = self.register({"send_note": False})
+        seen = []
+        governed = GovernedTools(CanaryClient(self.base_url, "demo-ingest"), scope, "py-agent", {
+            "send_note": GovernedTool(run=lambda data, key, receipt=None: seen.append(receipt) or "sent")})
+        self.assertEqual(governed.execute("send_note", {"text": "hi"}), "sent")
+        self.assertTrue(seen[0].startswith("canary-receipt.v1."))
+        keys = json.loads(urllib.request.urlopen(self.base_url + "/api/receipts/keys").read())["keys"]
+        self.assertEqual(keys[0]["alg"], "Ed25519")
+
+    def test_delegated_runs_narrow_actions(self):
+        scope = self.register({"draft": False, "send": False})
+        client = CanaryClient(self.base_url, "demo-ingest")
+        for agent in ("planner", "worker"):
+            self.api("agents", "operator", {"deployment": scope["deployment"], "agent": agent, "owner": "Support",
+                                            "releaseRef": agent + "-1", "allowedActions": ["draft", "send"],
+                                            "expectedVersion": 0})
+        client.open_run({"id": "py-plan", "deployment": scope["deployment"], "agent": "planner", "version": 1})
+        child = client.delegate_run("py-work", "py-plan", scope["deployment"], "worker", 1, ["draft"], max_claims=1)
+        self.assertEqual((child["parent_id"], child["max_claims"]), ("py-plan", 1))
+        governed = GovernedTools(client, scope, "worker", run_id="py-work", tools={
+            "draft": GovernedTool(run=lambda data, key: "drafted"), "send": GovernedTool(run=lambda data, key: "sent")})
+        with self.assertRaisesRegex(CanaryBlockedError, "delegated authority"):
+            governed.execute("send", {})
+        self.assertEqual(governed.execute("draft", {}), "drafted")
+        with self.assertRaisesRegex(CanaryBlockedError, "budget exhausted"):
+            governed.execute("draft", {})
