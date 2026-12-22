@@ -13,6 +13,8 @@ export interface DispatchRequest {
   actionBytes: Buffer;
   /** The attempt ID, to pass downstream as an idempotency key. */
   idempotencyKey: string;
+  /** Signed claim receipt to forward to the tool, when Canary issued one. */
+  receipt?: string;
 }
 
 export interface GovernedRuntimeOptions<Result = unknown> {

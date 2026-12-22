@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import inspect
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping
 
 from .client import CanaryError, digest_action
 
 SCOPE_FIELDS = ("deployment", "model", "infrastructure", "harness", "workflow", "tier")
+
+
+def accepts_keyword(function: Callable[..., Any], name: str) -> bool:
+    """Whether a callable takes the keyword argument, so receipts reach only code that expects them."""
+    try:
+        parameters = inspect.signature(function).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.kind is p.VAR_KEYWORD or (p.name == name and p.kind is not p.POSITIONAL_ONLY) for p in parameters)
 
 
 def _canonical(value: Any) -> bool:
@@ -43,6 +53,7 @@ class GovernedRuntime:
         self._agent = agent
         self._allowed = set(allowed)
         self._dispatch = dispatch
+        self._dispatch_takes_receipt = accepts_keyword(dispatch, "receipt")
         self._deliver = deliver_outcome or client.report
         self._before = before_dispatch
         self._max = max_action_bytes
@@ -77,7 +88,8 @@ class GovernedRuntime:
         execution_error: BaseException | None = None
         outcome = "succeeded"
         try:
-            result = self._dispatch(action, data, id)
+            receipt = {"receipt": claim.get("receipt")} if self._dispatch_takes_receipt else {}
+            result = self._dispatch(action, data, id, **receipt)
         except Exception as error:  # the tool's own failure is recorded, then re-raised
             execution_error = error
             outcome = "failed"

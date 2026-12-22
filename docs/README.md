@@ -17,7 +17,8 @@
 - [MCP and provider tool connectors](mcp-connectors.md)
 - [Workspace isolation](workspace-isolation.md)
 - [Credential-holding tool gateway](tool-gateway.md)
-- [Governed agent runtime](agent-runtime.md)
+- [Governed agent runtime](agent-runtime.md), [agent SDKs and framework adapters](sdk.md), and [delegated runs](agent-inventory.md#delegated-runs)
+- [Exclusive tool boundary: claim receipts and the boundary probe](tool-boundary.md)
 - [Workflow, evaluator, and auditor API](integration.md)
 - [Named credentials and route access](identity.md) and [OIDC workload access](oidc.md)
 

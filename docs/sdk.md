@@ -39,6 +39,8 @@ By default each call gets a random UUID. Pass `attemptId` (JavaScript) or `attem
 
 ## Enforcement boundary
 
+Each claim carries a signed receipt. Governed tools receive it, `context.receipt` in JavaScript or a `receipt=` keyword in Python, and can forward it to a tool that [verifies receipts](tool-boundary.md). Such a tool refuses calls that did not come through Canary, whatever path they took.
+
 Governed tools are enforced only if the agent cannot reach the underlying capability another way. Keep downstream credentials in the trusted tool function or in the [credential-holding gateway](tool-gateway.md), not in the model's context or the agent's environment. `claudeAgentHooks` is an admission check for tools the Claude Agent SDK runs itself. The SDK process still holds those capabilities, so use it alongside the SDK's own permission settings, not in place of an exclusive boundary.
 
 ## Build and test

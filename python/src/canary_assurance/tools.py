@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from .canonical import canonical_json
-from .runtime import GovernedRuntime
+from .runtime import GovernedRuntime, accepts_keyword
 
 _TOOL_NAME = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
@@ -32,7 +32,8 @@ def blocked_message(error: CanaryBlockedError) -> str:
 
 @dataclass
 class GovernedTool:
-    """A trusted tool implementation. ``run(input, idempotency_key)`` receives input parsed from the admitted bytes.
+    """A trusted tool implementation. ``run(input, idempotency_key)`` receives input parsed from the admitted bytes,
+    plus ``receipt=`` (the signed Canary claim receipt) if it declares that keyword.
 
     ``input_schema`` is passed to the framework unchanged: a JSON schema dict, or a Pydantic model class
     (required by CrewAI).
@@ -68,11 +69,14 @@ class GovernedTools:
         self._runtime = GovernedRuntime(client, scope, agent, list(self._tools), self._dispatch,
                                         deliver_outcome, before_dispatch, max_action_bytes)
 
-    def _dispatch(self, action: str, action_bytes: bytes, idempotency_key: str) -> Any:
+    def _dispatch(self, action: str, action_bytes: bytes, idempotency_key: str, receipt: str | None = None) -> Any:
         marker = self._pending.get(idempotency_key)
         if marker is not None:
             marker[0] = True
-        return self._tools[action].run(json.loads(action_bytes.decode("utf-8")), idempotency_key)
+        run = self._tools[action].run
+        # A tool that declares a ``receipt`` keyword gets the signed claim receipt to forward downstream.
+        extra = {"receipt": receipt} if accepts_keyword(run, "receipt") else {}
+        return run(json.loads(action_bytes.decode("utf-8")), idempotency_key, **extra)
 
     def execute(self, name: str, tool_input: Any = None, *, id: str | None = None, approval_ref: str | None = None,
                 run_id: str | None = None, intent: str | None = None) -> Any:

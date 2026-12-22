@@ -11,6 +11,8 @@ export interface ToolContext {
   /** The Canary attempt ID. Pass it downstream as the idempotency key. */
   idempotencyKey: string;
   action: string;
+  /** Signed claim receipt to forward to a receipt-verifying tool. */
+  receipt?: string;
 }
 
 export interface GovernedToolDefinition<Input = any, Result = unknown> {

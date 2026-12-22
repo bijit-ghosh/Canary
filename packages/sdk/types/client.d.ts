@@ -27,6 +27,20 @@ export type Attempt = DeploymentScope & AttemptFields;
 export interface Claim {
   actionDigest: string;
   expiresAt: string;
+  /** Signed claim receipt (canary-receipt.v1) that a tool can verify. */
+  receipt?: string;
+}
+
+export interface DelegateRunRequest {
+  id: string;
+  parentRunId: string;
+  deployment: string;
+  agent: string;
+  version: number;
+  /** A subset of the parent run's effective actions and of the receiving agent's allowlist. */
+  delegatedActions: string[];
+  /** Claims for this run and its own delegates; also counted against every ancestor's budget. */
+  maxClaims?: number;
 }
 
 export interface OutcomeEvent extends Attempt {
@@ -57,6 +71,7 @@ export interface CanaryClient {
   requestApproval(review: Record<string, unknown>): Promise<unknown>;
   approvalStatus(id: string): Promise<unknown>;
   openRun(run: Record<string, unknown>): Promise<unknown>;
+  delegateRun(request: DelegateRunRequest): Promise<unknown>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;

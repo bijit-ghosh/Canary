@@ -184,6 +184,10 @@ const tools = openaiAgentsTools(governed, { tool });
 
 See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
 
+### Prove the tool boundary and govern handoffs (unreleased)
+
+Every claim now carries a signed receipt for the exact action bytes. A tool that verifies receipts refuses calls that bypass Canary, even when the caller holds the tool's credential. `npm run boundary:probe` tests that from where the agent runs ([exclusive tool boundary](docs/tool-boundary.md)). [Delegated runs](docs/agent-inventory.md#delegated-runs) let one agent hand work to another with a subset of its actions and a share of its budget, never more.
+
 ## Configure assurance per deployment
 
 The [1.3.0 release candidate](releases/v1.3.0-rc.1/README.md) adds versioned training disclosures and client data restrictions. See [model assurance](docs/model-assurance.md) for the inventory, review, and trace APIs.

@@ -126,9 +126,10 @@ export function assuranceProfiles({ db, sql, field, fail, now, record, attestati
       { control: 'single_use_claim', state: 'enforced',
         detail: 'One claim per attempt bound to the exact action digest; a gate requested by a named principal can be claimed only by that principal.' },
       { control: 'execution_path', state: profile.executionPath === 'gateway' ? 'enforced' : 'disabled',
-        detail: profile.executionPath === 'gateway'
+        detail: (profile.executionPath === 'gateway'
           ? 'Gates and claims must come from an ingest principal registered as a gateway.'
-          : 'Any ingest credential can request admission.' },
+          : 'Any ingest credential can request admission.') +
+          ' Every claim carries a signed receipt that a tool can verify to refuse calls that bypass Canary.' },
       { control: 'audit_journal', state: 'enforced',
         detail: 'Hash-chained journal is always on; it cannot be disabled because every other claim depends on it.' },
       { control: 'human_approval', state: profile.approvals === 'all' ? 'enforced' : approvalActions.length ? 'partial' : 'disabled',
@@ -158,7 +159,7 @@ export function assuranceProfiles({ db, sql, field, fail, now, record, attestati
       gaps: boundaries.filter(boundary => ['disabled', 'optional', 'observing', 'partial'].includes(boundary.state))
         .map(boundary => boundary.control),
       external_assumptions: [
-        'The trusted adapter or gateway is the only path to the tool; Canary cannot verify network exclusivity.',
+        'The trusted adapter or gateway is the only path to the tool. Canary cannot see network paths; a tool that verifies claim receipts refuses calls without one, and the boundary probe tests that from where the agent runs.',
         'A gateway credential identifies the caller, not the network path; protect it like the tool credential.',
         'Already-dispatched work is stopped by the workflow, not by Canary.',
       ],

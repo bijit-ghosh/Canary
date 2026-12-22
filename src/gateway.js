@@ -111,13 +111,15 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
 
   const runtime = createGovernedRuntime({
     client: { admit: canary.admitAtomic }, scope, agent, allowedActions: [action],
-    async dispatch({ actionBytes, idempotencyKey }) {
+    async dispatch({ actionBytes, idempotencyKey, receipt }) {
       let upstream;
       try {
         upstream = await fetch(target, {
           method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
           headers: { Authorization: 'Bearer ' + targetKey, 'Content-Type': 'application/json',
-            'Idempotency-Key': idempotencyKey },
+            'Idempotency-Key': idempotencyKey,
+            // The tool can verify this signed claim receipt and refuse calls that bypass Canary.
+            ...(receipt ? { 'Canary-Receipt': receipt } : {}) },
           body: actionBytes,
         });
         if (upstream.body) void upstream.body.cancel().catch(() => {});

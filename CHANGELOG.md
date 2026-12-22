@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added signed claim receipts. Every claim carries an Ed25519 receipt bound to the attempt, deployment, action, exact action digest and expiry. `GET /api/receipts/keys` publishes the public keys, and keys can come from a file and be rotated. The gateway forwards receipts as `Canary-Receipt`, and the SDKs pass them to governed tools.
+- Added a tool-side receipt verifier (`canary-assurance-sdk/receipts`) with replay protection, a reference receipt-verifying tool, and `npm run boundary:probe`. The probe checks from the agent's environment that calls without a valid receipt, with a forged or replayed one, or with changed bytes are refused.
+- Added delegated agent runs. A child run receives a subset of its parent's actions, shares its parent's claim budget, is blocked when any delegating run closes or its revision changes, and is limited to four levels. Traces and monitoring cover the whole chain. Added `delegateRun` and `delegate_run` to the SDKs.
+
 - Added integration SDKs for JavaScript and TypeScript (`packages/sdk`, prepared as `canary-assurance-sdk`) and Python (`python/`, prepared as `canary-assurance`). Governed tools run only with a claim for the canonical JSON bytes of their input. They separate blocked calls from tool failures and undelivered outcomes. Neither package is published yet.
 - Added framework adapters for the OpenAI Agents SDK, LangChain and LangGraph, the Claude Agent SDK (MCP tools and admission hooks for built-in tools) and CrewAI. Integration tests run them inside the real framework packages.
 - Added TypeScript declarations checked against the frameworks' own types, and shared canonical JSON vectors that keep the two SDKs byte-identical.

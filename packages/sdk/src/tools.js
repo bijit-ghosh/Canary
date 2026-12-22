@@ -41,9 +41,9 @@ export function createGovernedTools({ client, scope, agent, tools, approvalRef, 
   const runtime = createGovernedRuntime({
     client, scope, agent, deliverOutcome, beforeDispatch, maxActionBytes,
     allowedActions: [...definitions.keys()],
-    dispatch: ({ action, actionBytes, idempotencyKey }) => {
+    dispatch: ({ action, actionBytes, idempotencyKey, receipt }) => {
       pending.get(idempotencyKey)?.();
-      return definitions.get(action).run(JSON.parse(actionBytes.toString('utf8')), { idempotencyKey, action });
+      return definitions.get(action).run(JSON.parse(actionBytes.toString('utf8')), { idempotencyKey, action, receipt });
     },
   });
 

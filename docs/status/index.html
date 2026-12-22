@@ -23,21 +23,21 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Agent SDKs and framework adapters</h1>
-  <p class="lead">Teams can now govern agent tool calls from the frameworks they already use. Canary ships JavaScript and Python SDKs with adapters for the OpenAI Agents SDK, LangChain and LangGraph, the Claude Agent SDK and CrewAI.</p>
-  <p class="meta">Updated <time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>404388cd636627cae84710e4e5561f3850ed2a61</code></p>
+  <h1>Tool boundary receipts and delegated runs</h1>
+  <p class="lead">A tool can now refuse any call that did not come through Canary, and teams can test that from where the agent runs. When one agent hands work to another, the second agent can never receive more authority or budget than the first had.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>0f9857e1489b2c215a7d26cf0df0c62115572dc6</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>packages/sdk/</code> packages the client, governed runtime and tool connector as <code>canary-assurance-sdk</code>, with TypeScript declarations and no runtime dependencies.</li>
-    <li><code>packages/sdk/src/tools.js</code> adds governed tools. A tool runs only with a claim for the canonical JSON bytes of its input. Blocked calls are kept separate from tool failures and undelivered outcomes.</li>
-    <li><code>packages/sdk/src/adapters/</code> adapts governed tools to the OpenAI Agents SDK, LangChain and LangGraph, and the Claude Agent SDK. Admission hooks cover the Claude Agent SDK's built-in tools.</li>
-    <li><code>python/</code> adds the <code>canary-assurance</code> Python SDK, which uses only the standard library, with adapters for LangChain and LangGraph, the OpenAI Agents SDK and CrewAI.</li>
-    <li><code>.github/workflows/ci.yml</code> tests, type-checks and builds both SDKs. <code>.github/workflows/publish-sdks.yml</code> publishes manually through registry trusted publishing.</li>
-    <li><code>docs/sdk.md</code> documents setup, approvals, attempt IDs and the enforcement boundary.</li>
+    <li><code>src/receipts.js</code> signs an Ed25519 receipt for every claim, bound to the attempt, deployment, action, exact action digest and expiry. <code>GET /api/receipts/keys</code> publishes the public keys.</li>
+    <li><code>packages/sdk/src/receipts.js</code> verifies receipts at the tool: signature, body digest, scope, expiry and single use. <code>examples/receipt-verified-tool.js</code> is a reference endpoint.</li>
+    <li><code>src/gateway.js</code> forwards the receipt as <code>Canary-Receipt</code>, and the JavaScript and Python SDKs pass it to governed tools.</li>
+    <li><code>scripts/boundary-probe.js</code> (<code>npm run boundary:probe</code>) sends bypass attempts from the agent's environment and fails if any is accepted.</li>
+    <li><code>src/agents.js</code> adds delegated runs: a subset of the parent's actions, a budget shared with every ancestor, blocking when a delegating run closes or changes, and at most four levels. <code>src/monitoring.js</code> counts budgets across the chain.</li>
+    <li><code>docs/tool-boundary.md</code> and <code>docs/agent-inventory.md</code> document receipts, the probe and delegation.</li>
   </ul>
 </section>
 
@@ -59,29 +59,29 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>The adapters take the framework's own tool factory, so the SDKs carry no framework dependency.</li><li>Both SDKs serialize input as canonical JSON with shared test vectors, so an approval digest from one language matches admission in the other.</li><li>A blocked call returns to the model as text by default. Tool failures and undelivered outcomes still raise, because the tool may have run.</li><li>The service loads its client, runtime and connector from the SDK. Its existing exports are unchanged.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Register trusted publishers on npm and PyPI, then publish release candidates.</li><li>Run one pilot agent through an adapter, with downstream credentials held only by the governed tool or gateway.</li><li>Treat the Claude Agent SDK hooks as an admission check, not an exclusive boundary.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Prove exclusivity at the tool, not the network. Canary cannot see network paths, but a tool that verifies receipts refuses unadmitted calls whatever path they take.</li><li>Receipts expire with the claim, within five seconds, and are single-use per verifier.</li><li>Without a key file, Canary keeps the signing key in its database; production should supply one from a file.</li><li>Delegation stays within one deployment and only narrows authority. Claims by delegates count against every ancestor.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Put a receipt check in front of one pilot tool and run the probe from the agent's environment.</li><li>Use a shared replay store when a tool runs as several instances.</li><li>Decide whether cross-deployment delegation is needed before building it.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The service suite passed all 62 tests locally, including the SDK tests; framework tests skip where their packages are not installed. The JavaScript SDK passed 11 tests, including an OpenAI Agents run driven by a scripted model, a LangGraph <code>ToolNode</code>, Zod strict mode, and the Claude Agent SDK's MCP tools and hooks. The Python SDK passed 11 tests: a scripted OpenAI Agents run, a LangGraph graph, CrewAI tools, and an installed wheel. The two SDKs produced identical bytes for the shared vectors and for 2,676 random floats. The type declarations compiled against the frameworks' own types, and the packed service tarball ran the quickstart.</p>
+    <p><span class="status verified">Verified.</span> The service suite passed 68 of 68 tests locally. Receipt tests covered signing on both claim paths, tampered fields, forged keys, changed bytes, wrong scope, expiry, replay, and key files with a rotated key. A gateway call reached a receipt-verifying tool. A direct call with the tool credential was refused. The probe recorded five refused bypasses, failed against a tool that trusts its credential alone, and passed against an unreachable tool. Delegation tests covered grant subsets, shared budgets, closing and revision changes, the depth limit and monitoring. The JavaScript SDK passed 11 tests and its type check. The Python SDK passed 13 tests with and without the frameworks installed.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> Neither package is published. No run used a live model provider. The new CI jobs and the publish workflow have not run on GitHub yet. Node 20 is checked for import only, and Python 3.10 has not been run locally. Governed tools are enforced only if agents cannot reach the underlying credentials another way.</p>
+    <p><span class="status unverified">Unverified.</span> No production tool verifies receipts yet, and the probe has not run in a pilot network. The in-memory replay store protects one process only. A key kept in the database is copied into its backups. GitHub CI has not run on this change yet. A passing probe covers only the paths it tested.</p>
   </section>
 </div>
 
 <section class="priority" aria-labelledby="decision">
   <h2 id="decision">Next steps</h2>
   <ol>
-    <li>Review and merge the SDK branch once the new CI jobs pass.</li>
-    <li>Configure npm and PyPI trusted publishing, then publish <code>1.3.0-rc.2</code> under the next tag.</li>
-    <li>Run a pilot agent through one adapter against a live model, keeping downstream credentials out of the agent.</li>
-    <li>Proceed to priority 2: prove the exclusive tool boundary and add delegation limits for multi-agent handoffs.</li>
+    <li>Merge once CI passes, then put a receipt check in front of one pilot tool.</li>
+    <li>Run <code>npm run boundary:probe</code> from the pilot agent's environment and attach the report hash to an operational validation.</li>
+    <li>Configure npm and PyPI trusted publishing and publish the SDKs, which now include receipt verification.</li>
+    <li>Proceed to priority 3: Postgres storage, horizontal scaling and published admission latency.</li>
   </ol>
 </section>
 
@@ -89,13 +89,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>packages/sdk/test/frameworks.test.js</code> runs the adapters inside the real framework packages.</li>
-    <li><code>packages/sdk/test/canonical-vectors.json</code> holds the canonical JSON vectors shared by both SDKs.</li>
-    <li><code>python/tests/test_adapters.py</code> runs the Python adapters in LangGraph, the OpenAI Agents SDK and CrewAI.</li>
-    <li><code>packages/sdk/typecheck/usage.ts</code> compiles SDK usage against the frameworks' types.</li>
+    <li><code>test/receipts.test.js</code> covers receipt signing and verification, key files and the gateway boundary probe.</li>
+    <li><code>test/delegation.test.js</code> covers delegated authority, shared budgets, lifetime, depth and monitoring.</li>
+    <li><code>python/tests/test_tools.py</code> covers receipt forwarding and <code>delegate_run</code> in Python.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Added signed claim receipts, the boundary probe and delegated runs at <code>0f9857e</code>.</li>
     <li><time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Added JavaScript and Python agent SDKs with framework adapters at <code>404388c</code>.</li>
     <li><time datetime="2026-12-19T23:55:17Z">2026-12-19T23:55:17Z (UTC)</time> · Refined the public page and removed the workspace form at website commit <code>8453c9c</code>.</li>
     <li><time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Added the animated decision lab, capability explorer, and adoption options at website commit <code>35fef43</code>.</li>
@@ -105,7 +105,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Packaged and verified the combined model assurance release candidate.</li>
     <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
     <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
-    <li><time datetime="2026-12-19T15:30:45Z">2026-12-19T15:30:45Z (UTC)</time> · Recast the status page as a board briefing with architecture and a release comparison.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>

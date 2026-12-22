@@ -18,6 +18,7 @@
     "evidence:gates": "node scripts/evidence-gates.js",
     "load:local": "node scripts/local-load.js",
     "trace:replay": "node scripts/trace-replay.js",
+    "boundary:probe": "node scripts/boundary-probe.js",
     "audit:exchange": "node scripts/audit-exchange.js",
     "alerts:forward": "node scripts/forward-alerts.js"
   },

@@ -88,7 +88,10 @@ class CanaryClient:
         self._check_allow(result, expected_id)
         if status != 201 or result.get("action_digest") != action_digest:
             raise CanaryError("Canary did not return a new claim for the action bytes.")
-        return {"action_digest": action_digest, "expires_at": result["expires_at"]}
+        claim = {"action_digest": action_digest, "expires_at": result["expires_at"]}
+        if isinstance(result.get("receipt"), str):
+            claim["receipt"] = result["receipt"]
+        return claim
 
     def admit(self, attempt: Mapping[str, Any], action_bytes: bytes | str) -> dict[str, str]:
         """Gate, then claim. Returns only an unexpired single-use claim for these exact bytes."""
@@ -115,6 +118,15 @@ class CanaryClient:
 
     def open_run(self, run: Mapping[str, Any]) -> Any:
         return self._request("agent-runs", run)[1]
+
+    def delegate_run(self, run_id: str, parent_run_id: str, deployment: str, agent: str, version: int,
+                     delegated_actions: list[str], max_claims: int | None = None) -> Any:
+        """Open a child run with a subset of the parent run's actions and a share of its claim budget."""
+        body: dict[str, Any] = {"id": run_id, "parentRunId": parent_run_id, "deployment": deployment, "agent": agent,
+                                "version": version, "delegatedActions": list(delegated_actions)}
+        if max_claims is not None:
+            body["maxClaims"] = max_claims
+        return self._request("agent-runs", body)[1]
 
     def close_run(self, run_id: str) -> Any:
         return self._request("agent-runs/close", {"id": run_id})[1]

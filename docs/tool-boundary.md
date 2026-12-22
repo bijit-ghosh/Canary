@@ -1,0 +1,66 @@
+# Exclusive tool boundary
+
+Canary admits actions, but it cannot see network paths. If an agent can reach a tool directly with a working credential, it can skip Canary. Two mechanisms close and test that gap: signed claim receipts that the tool verifies, and a boundary probe run from where the agent runs.
+
+## Claim receipts
+
+Every execution claim from `POST /api/claims` or `POST /api/admissions` carries a `receipt`. It is an Ed25519 signature over the attempt ID, deployment, action, the SHA-256 of the exact action bytes, and the claim's issue and expiry times:
+
+```text
+canary-receipt.v1.<base64url payload JSON>.<base64url signature>
+```
+
+The signature covers `canary-receipt.v1.` followed by the payload part. `GET /api/receipts/keys` publishes the public keys with their key IDs and needs no credential.
+
+The governed runtime passes the receipt to `dispatch`. Governed tools receive it as `context.receipt` in JavaScript, or as a `receipt=` keyword in Python when the tool function declares one. The [tool gateway](tool-gateway.md) forwards it as the `Canary-Receipt` header.
+
+### Verify at the tool
+
+```js
+import { checkRequestReceipt, createReceiptVerifier, fetchReceiptKeys } from 'canary-assurance-sdk/receipts';
+
+const verify = createReceiptVerifier({ keys: await fetchReceiptKeys(CANARY_URL), deployment: 'support-assistant',
+  actions: ['create-draft'] });
+
+// For each request: the exact body bytes and headers.
+const check = checkRequestReceipt(verify, request.headers, body);
+if (!check.ok) return reply(check.status, { error: check.reason });
+```
+
+The verifier refuses a receipt when any of these hold:
+
+- the signature is from an unpublished key, or is invalid;
+- the body differs by one byte;
+- the deployment or action is outside the configured list;
+- it has expired, allowing two seconds of clock skew by default;
+- it was already used.
+
+The default replay store is in memory and per process. For several tool instances, pass a shared store whose `use(id, expiresAtMs, nowMs)` records an ID atomically. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
+
+Receipts expire with the claim, within five seconds, so verify on arrival and do not queue receipts for later.
+
+### Keys
+
+Set `CANARY_RECEIPT_KEY_FILE` to a PKCS #8 PEM Ed25519 private key held outside the database. Without it, Canary generates a key on first start and stores it in its database, so database backups contain it. To rotate, publish the retired public key through `CANARY_RECEIPT_PREVIOUS_KEYS_FILE` (concatenated SPKI PEM) until its last receipts have expired.
+
+## Boundary probe
+
+Run the probe from the agent's own environment, with the network access and credentials the agent actually has:
+
+```bash
+CANARY_PROBE_TOOL_URL=https://tools.internal.example/drafts CANARY_PROBE_TOOL_KEY=... npm run boundary:probe
+```
+
+It sends direct calls with no receipt, a malformed receipt, and a receipt signed by an unpublished key. If you pass a receipt that was already used through the gateway (`CANARY_PROBE_RECEIPT`, with its exact body in `CANARY_PROBE_RECEIPT_BODY`), it also sends a straight replay and a replay with changed bytes. Every attempt must be refused: a non-2xx response, or no route to the tool at all.
+
+The script prints a JSON report with its SHA-256 and exits:
+
+- `0` when every attempt was refused;
+- `1` when a bypass was accepted;
+- `2` when the configuration is incomplete.
+
+Attach the report hash to an operational validation as evidence. Rerun the probe after network, credential or tool changes.
+
+## What this does not prove
+
+A passing probe shows the tested paths were refused at the time of the test. It does not enumerate every network path, and it does not cover tools that do not verify receipts. A tool that verifies receipts refuses unadmitted calls whatever the path. A tool that only checks a credential depends on keeping that credential away from the agent. The [coverage report](assurance-modes.md) lists the external assumptions that remain.

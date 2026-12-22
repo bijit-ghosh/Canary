@@ -23,6 +23,7 @@ import { advisoryAssessments } from './advisory.js';
 import { runtimeMonitor } from './runtime-monitor.js';
 import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
 import { interpretabilityPlane } from './interpretability.js';
+import { claimReceipts } from './receipts.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
@@ -223,6 +224,7 @@ const agents = agentInventory({ db, sql, field, fail, now, record });
 const assurance = modelAssurance({ db, sql, field, fail, now, record });
 const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
+const receipts = transaction(() => claimReceipts({ db, sql, now }));
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
 // Records where a journal checkpoint was published outside Canary (for example a transparency
@@ -448,6 +450,8 @@ const server = createServer(async (request, response) => {
       sql('SELECT 1 FROM journal LIMIT 1').get();
       return send(200, { status: 'ok' });
     }
+    // Public keys only: tools fetch them to verify claim receipts without a Canary credential.
+    if (request.method === 'GET' && path === '/api/receipts/keys') return send(200, receipts.keys());
     if (request.method === 'GET' && assets.has(path)) {
       if (!dashboardEnabled) fail(404, 'Dashboard is disabled.');
       const [type, file] = assets.get(path);
@@ -651,8 +655,8 @@ const server = createServer(async (request, response) => {
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
       '/api/validations': ['verifier', body => ({ data: submitValidation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
-      '/api/claims': ['ingest', safety.claim],
-      '/api/admissions': ['ingest', safety.admit],
+      '/api/claims': ['ingest', body => receipts.attach(safety.claim(body))],
+      '/api/admissions': ['ingest', body => receipts.attach(safety.admit(body))],
       '/api/incidents/hold': ['operator', body => ({ data: safety.emergencyHold(body) })],
       '/api/incidents/triage': ['operator', body => ({ data: safety.incidentTriage(body) })],
       '/api/incidents/contain': ['operator', body => ({ data: safety.incidentResponse(body, 'operator') })],

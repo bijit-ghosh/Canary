@@ -47,6 +47,10 @@
       "types": "./types/tools.d.ts",
       "default": "./src/tools.js"
     },
+    "./receipts": {
+      "types": "./types/receipts.d.ts",
+      "default": "./src/receipts.js"
+    },
     "./canonical": {
       "types": "./types/canonical.d.ts",
       "default": "./src/canonical.js"
