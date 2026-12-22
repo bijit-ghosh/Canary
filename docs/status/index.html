@@ -23,19 +23,20 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Compliance packs for the EU AI Act and NIST AI RMF</h1>
-  <p class="lead">Governance teams can now see, requirement by requirement, which Canary evidence supports the EU AI Act and the NIST AI RMF, and what Canary leaves to them. One command loads those mappings into the compliance register for a deployment.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>1315892dde0cf47ce58669d5df513108890a2409</code></p>
+  <h1>PostgreSQL storage: one workspace across several hosts</h1>
+  <p class="lead">Canary can now keep its state and evidence journal in PostgreSQL. Several Canary servers on separate machines can then serve one workspace, so losing a machine no longer stops admissions. Each action is still authorized once, and the evidence trail stays one unbroken chain.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T13:44:27Z">2026-12-22T13:44:27Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>5dcb5229cfc98bf43d87667f9de5ab6fced773cb</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>compliance/packs/eu-ai-act.json</code> maps Articles 9, 12, 14(4)(d), 14(4)(e), 15, 26(5), 26(6), 72 and 73 to Canary evidence and to work outside Canary.</li>
-    <li><code>compliance/packs/nist-ai-rmf.json</code> maps nine AI RMF 1.0 subcategories across GOVERN, MAP, MEASURE and MANAGE.</li>
-    <li><code>scripts/compliance-pack.js</code> (<code>npm run compliance:pack</code>) validates packs, prints evidence maps, and publishes register mappings idempotently.</li>
-    <li><code>docs/compliance.md</code> documents framework packs, and <code>package.json</code> now ships them.</li>
+    <li><code>src/storage/pg-wire.js</code> speaks the PostgreSQL protocol directly, with SCRAM authentication and verified TLS, so Canary still installs with no third-party packages.</li>
+    <li><code>src/storage/postgres.js</code> and <code>src/storage/pg-worker.js</code> let the existing safety logic run unchanged. A per-workspace database lock keeps one writer at a time across every machine.</li>
+    <li><code>src/storage/dialect.js</code> translates Canary's queries. Four modules (<code>src/agents.js</code>, <code>src/safety.js</code>, <code>src/compliance.js</code>, <code>src/server.js</code>) now use SQL that works on both databases.</li>
+    <li><code>.github/workflows/ci.yml</code> adds a job that runs the whole test suite, both SDKs and the quickstart against PostgreSQL 16.</li>
+    <li><code>docs/postgres.md</code> covers setup, guarantees, measured speed, backup and limits.</li>
   </ul>
 </section>
 
@@ -57,19 +58,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Packs are indicative mappings with paraphrased titles and a not-legal-advice disclaimer, and they name the work outside Canary.</li><li>ISO/IEC 42001 is not included yet; its clause numbers could not be checked against the source here.</li><li>SCIM provisioning and human single sign-on are not built yet. Credentials remain file-based or OIDC workload identities.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Have counsel review both packs before customers rely on them.</li><li>Add an ISO/IEC 42001 pack from the licensed standard text.</li><li>Decide whether SCIM and SSO, or PostgreSQL storage, come next.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>SQLite stays the default; PostgreSQL is opt-in with one setting.</li><li>Writes are serialized per workspace rather than spread across machines. This keeps the guarantees intact but caps speed at about 190 admissions per second per workspace.</li><li>A transaction cut off by a database failure is reported as failed, never retried, because its outcome is unknown.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Rehearse a real database failover with a managed PostgreSQL service before production use.</li><li>Reduce the queries per admission if a workspace needs more than about 190 admissions per second.</li><li>Build SCIM provisioning and single sign-on next.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The service suite passed 78 of 78 tests locally. Pack tests validated both packs, checked that every linked document exists, and printed evidence maps. They also published 18 mappings for two actions, showed that reapplying keeps versions, and showed that an unregistered action and an ingest key are refused. <code>npm pack</code> includes the packs.</p>
+    <p><span class="status verified">Verified.</span> Locally against PostgreSQL 16: 86 tests passed, 0 failed, and 2 SQLite-only recovery tests were skipped. The JavaScript SDK passed 12 of 12, the Python SDK passed 15 of 15, and the quickstart ran. Three servers sharing one database authorized each action exactly once. On SQLite, 84 tests passed, with 4 PostgreSQL-only tests skipped. Benchmark: 2,000 of 2,000 concurrent admissions succeeded at 1, 2 and 4 processes, about 190 per second.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> No legal or compliance professional has reviewed the mappings. The references come from the maintainers' reading of the sources. GitHub CI has not run on this change yet.</p>
+    <p><span class="status unverified">Unverified.</span> No failover of a production PostgreSQL cluster has been rehearsed, and the database has not run on a separate machine. Speed was measured on one machine. GitHub CI has not yet run the new PostgreSQL job. Risk: anyone with write access to the database can change records; the evidence chain detects this but cannot prevent it.</p>
   </section>
 </div>
 
@@ -77,9 +78,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
+    <li>Add SCIM provisioning and single sign-on for human users.</li>
+    <li>Rehearse PostgreSQL failover on a managed service and record the result.</li>
     <li>Configure npm and PyPI trusted publishing and the <code>release</code> environment, then tag a release candidate.</li>
-    <li>Choose the next platform investment: PostgreSQL storage for multi-host availability, or SCIM and SSO for enterprise identity.</li>
-    <li>Run a pilot that exercises receipts, probes and compliance packs together.</li>
   </ol>
 </section>
 
@@ -87,10 +88,12 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/compliance-packs.test.js</code> covers pack validation, document links, evidence maps and idempotent publishing.</li>
+    <li><code>test/postgres.test.js</code> covers reconnection, aborted transactions and lock scope. <code>test/pg-tls.test.js</code> covers each TLS mode. <code>test/storage-dialect.test.js</code> covers query translation.</li>
+    <li><code>docs/benchmarks/2026-12-22-container-4vcpu-postgres.json</code> holds the measured run.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T13:44:27Z">2026-12-22T13:44:27Z (UTC)</time> · Added PostgreSQL storage for multi-host workspaces at <code>5dcb522</code>.</li>
     <li><time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Added EU AI Act and NIST AI RMF compliance packs at <code>1315892</code>.</li>
     <li><time datetime="2026-12-22T01:08:02Z">2026-12-22T01:08:02Z (UTC)</time> · Added runtime interpretability probes at <code>b2fcd72</code>.</li>
     <li><time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Added release attestations, SBOMs and a threat model at <code>7e851c8</code>.</li>
@@ -100,7 +103,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T23:55:17Z">2026-12-19T23:55:17Z (UTC)</time> · Refined the public page and removed the workspace form at website commit <code>8453c9c</code>.</li>
     <li><time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Added the animated decision lab, capability explorer, and adoption options at website commit <code>35fef43</code>.</li>
     <li><time datetime="2026-12-19T23:45:14Z">2026-12-19T23:45:14Z (UTC)</time> · Added the public Canary landing page and deployment sign-in routing at website commit <code>3cfa651</code>.</li>
-    <li><time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Validated clean client installation, restart, and recovery on RC 2.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>

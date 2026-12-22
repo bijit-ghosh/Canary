@@ -1,6 +1,6 @@
 # Current status
 
-Canary is packaged for a controlled pilot on one workspace. The scope is a single instance with SQLite, role-based API keys, and a trusted workflow adapter. Organizations should evaluate their own deployment, evaluator, and permissions before enabling real side effects.
+Canary is packaged for a controlled pilot on one workspace. The default scope is a single instance with SQLite, role-based API keys, and a trusted workflow adapter. [PostgreSQL storage](postgres.md) lets several processes on separate hosts serve one workspace. Organizations should evaluate their own deployment, evaluator, and permissions before enabling real side effects.
 
 | Area | Current implementation and verification |
 | --- | --- |
@@ -12,6 +12,7 @@ Canary is packaged for a controlled pilot on one workspace. The scope is a singl
 | Compliance mapping | Role-separated assessments link current requirements, policies and action controls to execution evidence. Integration tests cover expiry, revision changes and journal integrity. |
 | Audit verification | The offline verifier detects changed entries, broken chains, and truncation before an external checkpoint. |
 | Demonstration | The synthetic quickstart runs locally and exercises block, allow, hold, verified recovery and journal export. |
-| Production evaluation | Real workload coverage, high availability, tenant isolation within one service, and enterprise identity remain to be demonstrated or built as outlined in the roadmap. |
+| PostgreSQL storage | The full test suite, both SDK suites and the quickstart run against PostgreSQL 16 in CI. A multi-process test races several processes on one schema and checks single claims and one verifiable chain. Reconnection, transaction-abort handling and TLS modes have their own tests. |
+| Production evaluation | Real workload coverage, a production PostgreSQL failover exercise, tenant isolation within one service, and enterprise identity remain to be demonstrated or built as outlined in the roadmap. |
 
 A pilot is ready to expand once operators can establish upstream enforcement coverage, maintain fresh independent evaluations, recover from an incident, and demonstrate backup restoration with journal checkpoints. See the [operations guide](operations.md) and [roadmap](../ROADMAP.md).

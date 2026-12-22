@@ -32,6 +32,47 @@ jobs:
           tar -xzf canary-assurance-*.tgz -C unpacked
           npm --prefix unpacked/package run quickstart
 
+  postgres:
+    # The whole suite again with PostgreSQL storage: each in-memory test database becomes a
+    # disposable schema, and tests that share a database share one schema across processes.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: canary
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: canary
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U canary" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      CANARY_DATABASE_URL: postgres://canary:ci-only-throwaway@127.0.0.1:5432/canary?sslmode=disable
+      CANARY_DATABASE_SCHEMA: auto
+      CANARY_ALLOW_DISPOSABLE_SCHEMA: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm test
+      - run: npm run quickstart
+      - name: JavaScript SDK against PostgreSQL
+        working-directory: packages/sdk
+        run: |
+          npm ci
+          npm test
+      - name: Python SDK against PostgreSQL
+        working-directory: python
+        run: |
+          pip install .
+          python -m unittest discover -s tests
+      - name: Multi-process benchmark smoke run
+        run: node scripts/benchmark.js --processes 1,2 --requests 300 --sequential 50 > /dev/null
+
   sdk-js:
     runs-on: ubuntu-latest
     defaults:

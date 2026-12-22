@@ -6,13 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { digestAction } from '../src/client.js';
+import { storageEnv } from './storage.js';
 
-async function start(database) {
+async function start(t, database) {
   const runner = `import { once } from 'node:events'; import { server } from './src/server.js';
     if (!server.listening) await once(server, 'listening'); console.log(server.address().port);`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', runner], {
     cwd: new URL('../', import.meta.url),
-    env: { ...process.env, CANARY_DEMO: '1', CANARY_DB: database, HOST: '127.0.0.1', PORT: '0', CANARY_CREDENTIALS_FILE: '' },
+    env: { ...process.env, CANARY_DEMO: '1', ...storageEnv(t, database), HOST: '127.0.0.1', PORT: '0', CANARY_CREDENTIALS_FILE: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -40,9 +41,9 @@ test('two processes sharing one database never issue two claims or two gates for
   const directory = await mkdtemp(join(tmpdir(), 'canary-race-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const database = join(directory, 'shared.sqlite');
-  const first = await start(database);
+  const first = await start(t, database);
   t.after(() => first.stop());
-  const second = await start(database);
+  const second = await start(t, database);
   t.after(() => second.stop());
   const scope = { deployment: 'race', model: 'm@1', infrastructure: 'local', harness: 'h', workflow: 'w', tier: 'sandbox' };
   const attempt = id => ({ ...scope, id, action: 'act', actionDigest: digestAction(id) });
@@ -74,7 +75,7 @@ test('replay, digest swap, scope smuggling, unclaimed reports and restart replay
   const directory = await mkdtemp(join(tmpdir(), 'canary-adversarial-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const database = join(directory, 'shared.sqlite');
-  const first = await start(database);
+  const first = await start(t, database);
   t.after(() => first.stop());
   const scope = { deployment: 'adv', model: 'm@1', infrastructure: 'local', harness: 'h', workflow: 'w', tier: 'sandbox' };
   const attempt = (id, extra = {}) => ({ ...scope, id, action: 'act', actionDigest: digestAction(id), ...extra });
@@ -105,7 +106,7 @@ test('replay, digest swap, scope smuggling, unclaimed reports and restart replay
 
   // A process restart does not reset single-use state.
   await first.stop();
-  const restarted = await start(database);
+  const restarted = await start(t, database);
   t.after(() => restarted.stop());
   assert.equal((await restarted.call('claims', 'ingest', attempt('a-1'))).body.reason, 'Execution authorization already claimed');
 

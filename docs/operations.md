@@ -15,6 +15,8 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_AUDITOR_KEY` | Optional distinct evidence-export-only key |
 | `CANARY_DASHBOARD` | Set to `0` to disable dashboard assets while keeping authorized APIs |
 | `CANARY_DB` | SQLite path on a durable volume, default `canary.sqlite` relative to the working directory |
+| `CANARY_DATABASE_URL` | Optional [PostgreSQL storage](postgres.md) in place of SQLite. Use `sslmode=verify-full`. Prefer `PGPASSWORD` to a password in the URL |
+| `CANARY_DATABASE_SCHEMA` | PostgreSQL schema for this workspace, default `public` |
 | `CANARY_RECEIPT_KEY_FILE` | Ed25519 private key (PKCS #8 PEM) for [claim receipts](tool-boundary.md#keys). Without it, a generated key is stored in the database |
 | `CANARY_METRICS_KEY` | Optional scrape-only key for [`GET /metrics`](observability.md), at least 24 characters |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional OTLP/HTTP collector for [admission traces](observability.md#opentelemetry-traces) |
@@ -22,7 +24,7 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `HOST` | Bind address, default `127.0.0.1` |
 | `PORT` | Service port, default `3000` |
 
-Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Use a proxy or private network for rate limits and ingress restrictions.
+Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. With [PostgreSQL storage](postgres.md), processes on separate hosts can serve one workspace behind a load balancer that checks `/readyz`. Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Use a proxy or private network for rate limits and ingress restrictions.
 
 ## Launch and operate
 

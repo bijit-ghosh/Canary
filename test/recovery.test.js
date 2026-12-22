@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { sqliteFileOnly } from './storage.js';
 
-test('recovery copies live WAL state, verifies journal checkpoints, and protects existing files', async t => {
+test('recovery copies live WAL state, verifies journal checkpoints, and protects existing files', { skip: sqliteFileOnly }, async t => {
   const folder = mkdtempSync(join(tmpdir(), 'canary-recovery-'));
   const source = join(folder, 'live.sqlite');
   const snapshot = join(folder, 'snapshot.sqlite');

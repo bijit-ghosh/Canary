@@ -16,7 +16,7 @@ export async function startCanary(t, env = {}) {
     stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => { if (server.exitCode === null) { server.kill(); return once(server, 'exit'); } });
   let errors = '';
-  server.stderr.on('data', chunk => { errors += chunk; });
+  server.stderr.on('data', chunk => { errors += chunk; if (process.env.CANARY_TEST_STDERR === '1') process.stderr.write(chunk); });
   const port = await new Promise((resolve, reject) => {
     let output = '';
     const timer = setTimeout(() => reject(new Error('Canary demo server did not start: ' + errors)), 30_000);

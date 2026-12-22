@@ -19,4 +19,4 @@ docker compose -f compose.workspaces.json up --build -d
 
 Publish each application through the appropriate private ingress. Keep environment files and generated manifests containing internal paths out of the repository. Make and verify backups and checkpoints separately per workspace with the [recovery tooling](recovery.md). Exercise workload separation, failover, and recovery against your enterprise’s infrastructure.
 
-Each service remains a single-instance SQLite deployment. Networks and volumes provide separate service boundaries on one host. Shared Postgres storage, multi-instance coordination, and multi-region HA require an additional implementation and independent validation.
+With SQLite, each service is a single-host deployment. Networks and volumes provide separate service boundaries on one host. With [PostgreSQL storage](postgres.md), give each workspace its own schema or database: each then has its own write lock and journal chain, and its processes can run on several hosts. Multi-region deployment and failover of the database itself remain your PostgreSQL deployment's responsibility and need independent validation.

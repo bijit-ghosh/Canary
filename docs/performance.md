@@ -1,6 +1,6 @@
 # Performance and scaling
 
-`npm run bench` measures admission latency and throughput against a file-backed SQLite database in WAL mode, the production storage mode. It starts one or more Canary processes on one host and prints a JSON report (`canary-benchmark.v1`):
+`npm run bench` measures admission latency and throughput against a file-backed SQLite database in WAL mode or, with `CANARY_DATABASE_URL` set, against [PostgreSQL](postgres.md#performance). It starts one or more Canary processes and prints a JSON report (`canary-benchmark.v1`):
 
 ```bash
 npm run bench -- --processes 1,4 --requests 2000 --concurrency 32 --report bench.json
@@ -41,6 +41,6 @@ With two processes behind a load balancer that checks `/readyz`, restart them on
 
 ## Limits and next steps
 
-- **One host.** SQLite in WAL mode needs a local disk and cannot be shared across hosts. Network file systems are not supported. Multi-host high availability needs a different store.
-- **Write ceiling.** Throughput is bounded by one writer. On this container that is about 900 admissions per second, enough for many agent workloads but not for a large shared platform.
-- **Planned.** A PostgreSQL store with serializable admission transactions and a per-workspace journal chain, to remove both limits. It is not implemented yet. Until it is, scale by running separate Canary instances per [workspace](workspace-isolation.md), each with its own database.
+- **One host with SQLite.** SQLite in WAL mode needs a local disk and cannot be shared across hosts. Network file systems are not supported. For processes on several hosts, use [PostgreSQL storage](postgres.md).
+- **Write ceiling.** Throughput is bounded by one writer per workspace. With SQLite on this container that is about 900 admissions per second. With PostgreSQL on the same machine it is about 190, because every statement is a network round trip while the write lock is held. PostgreSQL buys multi-host availability, not throughput.
+- **Scale by workspace.** Separate [workspaces](workspace-isolation.md) have separate databases or schemas, and so separate write locks and journal chains.

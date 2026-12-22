@@ -50,7 +50,7 @@ export function complianceRegister({ db, sql, field, fail, now, record }) {
       INSERT INTO compliance_requirements (framework, reference, title, owner, deployment, action, cadence_days, version)
       VALUES (?, ?, ?, ?, ?, ?, ?, 1)
       ON CONFLICT(framework, reference, deployment, action) DO UPDATE SET
-        title = excluded.title, owner = excluded.owner, cadence_days = excluded.cadence_days, version = version + 1
+        title = excluded.title, owner = excluded.owner, cadence_days = excluded.cadence_days, version = compliance_requirements.version + 1
       RETURNING *
     `).get(framework, reference, title, owner, deployment, action, cadence);
     record('operator', 'compliance.requirement_published', updated);

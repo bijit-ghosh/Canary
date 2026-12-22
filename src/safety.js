@@ -160,7 +160,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     checkTierChange(previous, tier, deployment);
     const updated = sql(`
       INSERT INTO scaling_policies VALUES (?, ?, 1, ?, ?, ?)
-      ON CONFLICT(deployment) DO UPDATE SET version = version + 1, tier = excluded.tier,
+      ON CONFLICT(deployment) DO UPDATE SET version = scaling_policies.version + 1, tier = excluded.tier,
         max_age = excluded.max_age, paused = excluded.paused RETURNING *
     `).get(deployment, scope, tier, body.maxAgeMinutes, Number(body.paused));
     record('operator', 'scaling.policy', updated);
