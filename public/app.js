@@ -442,15 +442,31 @@ async function load() {
   for (const id of ['human-review', 'control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
 }
 
-byId('login').addEventListener('submit', action(async event => {
-  key = new FormData(event.currentTarget).get('key');
-  event.currentTarget.reset();
+async function signIn(credential) {
+  key = credential;
   try { await load(); }
   catch (error) { key = ''; throw error; }
   byId('dashboard').hidden = byId('logout').hidden = false;
   byId('login').hidden = true;
+}
+byId('login').addEventListener('submit', action(async event => {
+  const credential = new FormData(event.currentTarget).get('key');
+  event.currentTarget.reset();
+  await signIn(credential);
 }));
-byId('logout').addEventListener('click', () => location.reload());
+byId('logout').addEventListener('click', action(async () => {
+  // A single sign-on session is ended on the server; an access key simply leaves memory.
+  if (key.startsWith('canary_sso_')) await fetch('/sso/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + key } });
+  location.reload();
+}));
+// Single sign-on returns the session in the URL fragment. Keep it in memory only and remove it
+// from the address bar and history straight away.
+const ssoSession = new URLSearchParams(location.hash.slice(1)).get('sso');
+if (ssoSession) {
+  history.replaceState(null, '', location.pathname);
+  signIn(ssoSession).catch(error => show(error.message, true));
+}
+fetch('/sso/config').then(response => response.json()).then(config => { byId('sso-login').hidden = !config.enabled; }).catch(() => {});
 byId('refresh').addEventListener('click', action(load));
 byId('export').addEventListener('click', action(async () => {
   const evidence = await api('evidence');

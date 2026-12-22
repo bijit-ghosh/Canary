@@ -41,6 +41,8 @@ This model covers the Canary service, its tool gateway, the JavaScript and Pytho
 | T11 | Telemetry leaks sensitive content | Metric labels and span attributes are limited to route templates, names, decisions and Canary-written reasons. Action bytes, approval references and credentials are never included. | `test/telemetry.test.js` |
 | T12 | Request floods or oversized bodies | JSON bodies are capped at 16 KiB, the tool gateway caps its input, and claims expire quickly. Rate limiting belongs to the ingress proxy. | `test/gateway.test.js` |
 | T13 | A tampered release or dependency | The service and SDKs have no runtime package dependencies. Releases carry SHA-256 sums, CycloneDX SBOMs, Sigstore build provenance and SBOM attestations. npm and PyPI publishing use trusted publishing without long-lived tokens. | [release verification](release-verification.md), `.github/workflows/release.yml` |
+| T14 | A person keeps access after leaving, or holds two conflicting roles | SCIM deactivation, deletion or a group change ends access at the next request, because every session request is checked against the directory. A person in two role groups gets no access. `GET /api/access/review` lists roles, conflicts and sessions. | `test/scim-sso.test.js`, [people and SSO](sso.md) |
+| T15 | A sign-in is forged, replayed or planted | PKCE, single-use state and nonce, pinned ID-token keys with exact issuer and audience, refusal of unverified email, and a browser-binding cookie against login CSRF. Session tokens travel in the URL fragment and as bearer tokens, never as cookies. | `test/scim-sso.test.js` |
 
 ## Residual risks
 

@@ -250,7 +250,7 @@ The evidence gates are local, synthetic checks. They do not stand in for target-
 
 Run Canary self-hosted with Docker Compose, as API-only, or as an internal Node package. The dashboard is optional. [Packaging and deployment](docs/packaging.md) · [Operations](docs/operations.md) · [Recovery](docs/recovery.md)
 
-**Current limits:** By default each Canary workspace runs as a single-instance service on SQLite. With [PostgreSQL storage](docs/postgres.md), several processes on separate hosts can serve one workspace; database failover is your PostgreSQL deployment's. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. Live identity federation and shared multi-tenant storage are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
+**Current limits:** By default each Canary workspace runs as a single-instance service on SQLite. With [PostgreSQL storage](docs/postgres.md), several processes on separate hosts can serve one workspace; database failover is your PostgreSQL deployment's. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. People can be provisioned with SCIM and sign in with [single sign-on](docs/sso.md). Shared multi-tenant storage is on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
 
 ## Repository map
 
