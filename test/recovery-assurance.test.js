@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { digestAction } from '../src/client.js';
 import { verifyEvidence } from '../src/evidence.js';
 import { snapshotDatabase, verifyDatabase } from '../src/recovery.js';
+import { sqliteFileOnly } from './storage.js';
 
 async function start(database) {
   const runner = `import { once } from 'node:events'; import { server } from './src/server.js';
@@ -42,7 +43,7 @@ async function start(database) {
   } };
 }
 
-test('live snapshot restores assurance state, keeps claims single-use and detects journal tampering', async t => {
+test('live snapshot restores assurance state, keeps claims single-use and detects journal tampering', { skip: sqliteFileOnly }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'canary-restore-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const live = await start(join(directory, 'live.sqlite'));

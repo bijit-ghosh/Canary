@@ -1,0 +1,95 @@
+{
+  "format": "canary-benchmark.v1",
+  "storage": "postgres",
+  "scope": "Canary processes and PostgreSQL on one host over loopback, demo credentials. Measures this machine only; not a capacity guarantee.",
+  "node": "v22.23.5",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 4,
+  "at": "2026-12-22T13:39:29.429Z",
+  "runs": [
+    {
+      "processes": 1,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 5.9,
+        "p95_ms": 8.8,
+        "p99_ms": 10.57,
+        "max_ms": 16.26
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 9.77,
+        "p95_ms": 14.15,
+        "p99_ms": 15.83,
+        "max_ms": 16.86
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 159.23,
+        "p95_ms": 230.83,
+        "p99_ms": 448.3,
+        "max_ms": 2937.18,
+        "per_second": 182.27
+      },
+      "failures": 0
+    },
+    {
+      "processes": 2,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 6.83,
+        "p95_ms": 11.46,
+        "p99_ms": 13.87,
+        "max_ms": 16.13
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 10.78,
+        "p95_ms": 16.28,
+        "p99_ms": 19.09,
+        "max_ms": 27.4
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 154.52,
+        "p95_ms": 300.78,
+        "p99_ms": 343.79,
+        "max_ms": 1406.36,
+        "per_second": 192.24
+      },
+      "failures": 0
+    },
+    {
+      "processes": 4,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 7.95,
+        "p95_ms": 12.79,
+        "p99_ms": 14.67,
+        "max_ms": 15.47
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 11.27,
+        "p95_ms": 17.78,
+        "p99_ms": 20.49,
+        "max_ms": 24.67
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 149.09,
+        "p95_ms": 311.17,
+        "p99_ms": 361.55,
+        "max_ms": 632.18,
+        "per_second": 186.39
+      },
+      "failures": 0
+    }
+  ]
+}

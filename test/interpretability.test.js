@@ -3,15 +3,15 @@ import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { digestAction } from '../src/client.js';
+import { openRaw, storageEnv } from './storage.js';
 
 test('interpretability research is preregistered, provenance-checked, independently reviewed and never authorizes', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'canary-interp-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const database = join(directory, 'canary.sqlite');
-  Object.assign(process.env, { CANARY_DEMO: '1', CANARY_DB: database, HOST: '127.0.0.1', PORT: '0' });
+  Object.assign(process.env, { CANARY_DEMO: '1', ...storageEnv(t, database), HOST: '127.0.0.1', PORT: '0' });
   const { server } = await import('../src/server.js');
   if (!server.listening) await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -99,7 +99,7 @@ test('interpretability research is preregistered, provenance-checked, independen
   // Editing a stored result outside the API is detected and blocks further use.
   await api('interpretability/experiments', 'researcher', experiment('exp-3'));
   await api('interpretability/results', 'researcher', result('exp-3'));
-  const raw = new DatabaseSync(database);
+  const raw = openRaw(database);
   raw.prepare("UPDATE interp_results SET effect = 0.99 WHERE experiment_id = 'exp-3'").run();
   raw.close();
   const tampered = await api('interpretability/experiments/exp-3', 'verifier');

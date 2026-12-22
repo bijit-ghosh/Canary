@@ -29,7 +29,7 @@
 - [Interpretability research plane](interpretability.md) and [evidence gates](evidence-gates.md)
 - [Improvement inventory](improvement-inventory.md) and [pilot and market work outside the code](pilot-and-market.md)
 - [Threat model](threat-model.md) and [release verification](release-verification.md)
-- [Operations and incident runbooks](operations.md), [observability: metrics and traces](observability.md), and [performance and scaling](performance.md)
+- [Operations and incident runbooks](operations.md), [observability: metrics and traces](observability.md), [performance and scaling](performance.md), and [PostgreSQL storage](postgres.md)
 - [Responsible scaling and safety controls](responsible-scaling.md) and [policy simulation](policy-simulation.md)
 - [Emergency holds](emergency-hold.md), [approval revocation](approval-revocation.md), and [signed validation](validation-attestation.md)
 - [Coverage reconciliation and adversarial policy regression](coverage-review.md)

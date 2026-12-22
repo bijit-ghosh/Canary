@@ -167,7 +167,7 @@ export function agentInventory({ db, sql, field, fail, now, record }) {
   // Claims made by a run and every run it delegated to, directly or indirectly.
   function claimsUsed(run) {
     return sql(`WITH RECURSIVE tree(id) AS (
-        SELECT ? UNION ALL SELECT agent_runs.id FROM agent_runs JOIN tree ON agent_runs.parent_id = tree.id)
+        SELECT id FROM agent_runs WHERE id = ? UNION ALL SELECT agent_runs.id FROM agent_runs JOIN tree ON agent_runs.parent_id = tree.id)
       SELECT COUNT(*) AS count FROM gates JOIN execution_claims USING (event_id)
       WHERE json_extract(gates.request, '$.runId') IN (SELECT id FROM tree) AND gates.deployment = ?`)
       .get(run.id, run.deployment).count;

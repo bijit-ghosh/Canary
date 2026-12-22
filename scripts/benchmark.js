@@ -1,5 +1,5 @@
-// Admission latency and throughput benchmark against a file-backed SQLite database in WAL mode,
-// the production storage mode. It starts one or more Canary processes on this host, measures
+// Admission latency and throughput benchmark against a file-backed SQLite database in WAL mode or,
+// with CANARY_DATABASE_URL set, a PostgreSQL schema. It starts one or more Canary processes, measures
 // sequential latency and concurrent throughput, and prints a JSON report. The numbers describe the
 // machine that ran it: rerun on the target hardware before relying on them.
 //
@@ -90,9 +90,12 @@ export async function runBenchmark({ processes = [1, 4], requests = 2000, concur
     }
   }
   agent.destroy();
+  const postgres = Boolean(process.env.CANARY_DATABASE_URL);
   return {
     format: 'canary-benchmark.v1',
-    scope: 'One host, file-backed SQLite in WAL mode, loopback HTTP, demo credentials. Measures this machine only; not a capacity guarantee.',
+    storage: postgres ? 'postgres' : 'sqlite',
+    scope: (postgres ? 'Canary processes and PostgreSQL on one host over loopback'
+      : 'One host, file-backed SQLite in WAL mode, loopback HTTP') + ', demo credentials. Measures this machine only; not a capacity guarantee.',
     node: process.version, cpu: cpus()[0]?.model ?? 'unknown', cpus: availableParallelism(), at: new Date().toISOString(),
     runs,
   };

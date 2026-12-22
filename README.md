@@ -198,7 +198,7 @@ The [threat model](docs/threat-model.md) maps each threat to its defence and the
 
 ### Operate it: metrics, traces and measured latency (unreleased)
 
-`GET /metrics` serves Prometheus metrics. Admissions can be exported as OpenTelemetry spans that join your agent's trace through `traceparent` ([observability](docs/observability.md)). `npm run bench` measures admission latency on your hardware. The reference 4 vCPU run recorded 1.3 ms p50 for a sequential admission and about 930 admissions per second. [Performance and scaling](docs/performance.md) states the single-writer limits honestly. `/readyz` and a SIGTERM drain support rolling restarts.
+`GET /metrics` serves Prometheus metrics. Admissions can be exported as OpenTelemetry spans that join your agent's trace through `traceparent` ([observability](docs/observability.md)). `npm run bench` measures admission latency on your hardware. The reference 4 vCPU run recorded 1.3 ms p50 for a sequential admission and about 930 admissions per second. [Performance and scaling](docs/performance.md) states the single-writer limits honestly. `/readyz` and a SIGTERM drain support rolling restarts. Set `CANARY_DATABASE_URL` to run on [PostgreSQL](docs/postgres.md) with processes on several hosts. It needs no added dependency, and the whole test suite runs against it in CI.
 
 ### Prove the tool boundary and govern handoffs (unreleased)
 
@@ -250,7 +250,7 @@ The evidence gates are local, synthetic checks. They do not stand in for target-
 
 Run Canary self-hosted with Docker Compose, as API-only, or as an internal Node package. The dashboard is optional. [Packaging and deployment](docs/packaging.md) · [Operations](docs/operations.md) · [Recovery](docs/recovery.md)
 
-**Current limits:** Each Canary workspace runs as a single-instance service on SQLite. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. Live identity federation, shared multi-tenant storage and high availability are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
+**Current limits:** By default each Canary workspace runs as a single-instance service on SQLite. With [PostgreSQL storage](docs/postgres.md), several processes on separate hosts can serve one workspace; database failover is your PostgreSQL deployment's. Compose can run [isolated workspaces](docs/workspace-isolation.md) side by side. Live identity federation and shared multi-tenant storage are on the [roadmap](ROADMAP.md). It is not yet proven in production. Treat it as a pilot-grade control with a stated scope. [Validation status](docs/status.md)
 
 ## Repository map
 

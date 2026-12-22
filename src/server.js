@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { readFileSync, watchFile } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { openDatabase } from './storage/index.js';
 import { genesisHash, journalHash } from './evidence.js';
 import { createIdentity } from './identity.js';
 import { monitoringSnapshot } from './monitoring.js';
@@ -50,7 +51,7 @@ if (identity.credentialsPath) {
 const requestIdentity = new AsyncLocalStorage();
 const hash = value => createHash('sha256').update(value).digest('hex');
 
-const db = new DatabaseSync(process.env.CANARY_DB ?? (demo ? ':memory:' : 'canary.sqlite'));
+const db = openDatabase({ env: process.env, demo, DatabaseSync });
 db.exec(`
   PRAGMA foreign_keys = ON;
   PRAGMA journal_mode = WAL;
@@ -298,7 +299,7 @@ function configure(body) {
   }
   const control = sql(`
     INSERT INTO controls (action, version, require_approval, review_tier) VALUES (?, 1, ?, ?)
-    ON CONFLICT(action) DO UPDATE SET version = version + 1, require_approval = excluded.require_approval,
+    ON CONFLICT(action) DO UPDATE SET version = controls.version + 1, require_approval = excluded.require_approval,
       review_tier = excluded.review_tier
     RETURNING *
   `).get(action, Number(body.requireApproval), tier);
@@ -780,6 +781,7 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
       deployment: deployment.deployment, action: 'issue_refund', cadenceDays: 30 });
   });
 }
+db.releaseStartupLock?.();
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');
 
 // Graceful drain for rolling restarts: /readyz turns 503, new connections are refused, requests in

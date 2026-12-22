@@ -1,0 +1,81 @@
+import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
+
+// A synchronous PostgreSQL handle with the subset of the node:sqlite DatabaseSync API that Canary
+// uses (exec, prepare().get/all/run, close). Canary's modules are synchronous, so the connection
+// lives in a worker thread and each call blocks this thread until the worker answers, as a SQLite
+// call blocks on disk. Writers serialize on a PostgreSQL advisory lock taken by BEGIN, which keeps
+// SQLite's single-writer guarantees (one claim per attempt, one journal chain) across hosts.
+
+export function openPostgres({ url, schema = 'public', disposable = false, timeoutMs = 30_000 }) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(schema)) throw new Error('CANARY_DATABASE_SCHEMA must be a plain identifier.');
+  const signal = new Int32Array(new SharedArrayBuffer(4));
+  const { port1, port2 } = new MessageChannel();
+  const worker = new Worker(new URL('./pg-worker.js', import.meta.url), {
+    workerData: { url, schema, disposable, port: port2, signal }, transferList: [port2],
+    // Inherited flags such as --input-type=module would stop the worker from loading.
+    execArgv: process.execArgv.filter(flag => !flag.startsWith('--input-type')) });
+  worker.unref();
+  port1.unref();
+  let closed = false;
+  let failure = null;
+  worker.once('error', error => { failure = error; });
+
+  function call(request) {
+    if (closed) throw new Error('The database is closed.');
+    if (failure) throw failure;
+    Atomics.store(signal, 0, 0);
+    port1.postMessage(request);
+    if (Atomics.wait(signal, 0, 0, timeoutMs) === 'timed-out') {
+      throw new Error('PostgreSQL did not answer within ' + timeoutMs + ' ms.');
+    }
+    const reply = receiveMessageOnPort(port1)?.message;
+    if (!reply) throw failure ?? new Error('The PostgreSQL worker stopped.');
+    if (reply.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
+    return reply.ok;
+  }
+
+  // Inside a transaction, which holds the global write lock, no other Canary process can write, so
+  // an identical SELECT run again returns the same rows unless this transaction has since written
+  // to a table it reads. Admission evaluates the same policy rows several times; answering repeats
+  // from this cache removes their round trips. A write drops the cached reads that name its table
+  // (Canary's schema has no triggers or cascades); any other statement, COMMIT and ROLLBACK clear it.
+  let transactionReads = null;
+  const cacheable = sql => /^\s*SELECT\b/i.test(sql) && !/\bpg_/i.test(sql);
+  const writtenTable = sql => /^\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE|DELETE\s+FROM)\s+([A-Za-z_][A-Za-z0-9_]*)/i.exec(sql)?.[1];
+  function query(sql, params, mode) {
+    if (!transactionReads || !cacheable(sql)) {
+      if (transactionReads) {
+        const table = writtenTable(sql);
+        if (!table) transactionReads.clear();
+        else {
+          const mentions = new RegExp('\\b' + table + '\\b', 'i');
+          for (const [key, entry] of transactionReads) if (mentions.test(entry.sql)) transactionReads.delete(key);
+        }
+      }
+      return call({ op: 'query', sql, params, mode });
+    }
+    const key = mode + '\u0000' + sql + '\u0000' + JSON.stringify(params);
+    if (!transactionReads.has(key)) transactionReads.set(key, { sql, result: call({ op: 'query', sql, params, mode }) });
+    return structuredClone(transactionReads.get(key).result);
+  }
+
+  return {
+    kind: 'postgres',
+    exec: sql => {
+      transactionReads = null;
+      call({ op: 'exec', sql });
+      if (/^\s*BEGIN\b/i.test(sql)) transactionReads = new Map();
+    },
+    prepare: sql => ({
+      get: (...params) => query(sql, params, 'get'),
+      all: (...params) => query(sql, params, 'all'),
+      run: (...params) => query(sql, params, 'run'),
+    }),
+    /** Let other starting processes run their migrations. Call once this process has finished its own. */
+    releaseStartupLock: () => { call({ op: 'release' }); },
+    close() {
+      if (closed) return;
+      try { call({ op: 'close' }); } finally { closed = true; void worker.terminate(); }
+    },
+  };
+}
