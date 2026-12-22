@@ -23,20 +23,20 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>PostgreSQL storage: one workspace across several hosts</h1>
-  <p class="lead">Canary can now keep its state and evidence journal in PostgreSQL. Several Canary servers on separate machines can then serve one workspace, so losing a machine no longer stops admissions. Each action is still authorized once, and the evidence trail stays one unbroken chain.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T13:44:27Z">2026-12-22T13:44:27Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>5dcb5229cfc98bf43d87667f9de5ab6fced773cb</code></p>
+  <h1>People sign in with company accounts, one role each</h1>
+  <p class="lead">Staff can now get Canary access from the company identity system, such as Okta or Microsoft Entra ID, and sign in with their usual account instead of a shared key. When someone leaves or changes team, their access ends at their next click. Nobody can hold two roles that should be kept apart.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T14:00:16Z">2026-12-22T14:00:16Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>d14d85b150c28eb8ad2e91096b9eb981d8a40cf2</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/storage/pg-wire.js</code> speaks the PostgreSQL protocol directly, with SCRAM authentication and verified TLS, so Canary still installs with no third-party packages.</li>
-    <li><code>src/storage/postgres.js</code> and <code>src/storage/pg-worker.js</code> let the existing safety logic run unchanged. A per-workspace database lock keeps one writer at a time across every machine.</li>
-    <li><code>src/storage/dialect.js</code> translates Canary's queries. Four modules (<code>src/agents.js</code>, <code>src/safety.js</code>, <code>src/compliance.js</code>, <code>src/server.js</code>) now use SQL that works on both databases.</li>
-    <li><code>.github/workflows/ci.yml</code> adds a job that runs the whole test suite, both SDKs and the quickstart against PostgreSQL 16.</li>
-    <li><code>docs/postgres.md</code> covers setup, guarantees, measured speed, backup and limits.</li>
+    <li><code>src/scim.js</code> lets the identity system create, update and remove Canary users. Membership of a role group gives one role: operator, verifier, auditor or researcher.</li>
+    <li><code>src/sso.js</code> signs people in through the identity system. It refuses replayed, forged or planted sign-ins, and accepts only people the identity system has provisioned.</li>
+    <li><code>src/server.js</code> rechecks every request against the directory. It also adds an access review listing each person's role, any conflicts and their sessions.</li>
+    <li><code>public/app.js</code> adds a "Sign in with single sign-on" button and a sign-out that ends the session.</li>
+    <li><code>docs/sso.md</code> covers setup, how sign-in works, the evidence recorded, and limits. <code>docs/threat-model.md</code> adds two threats.</li>
   </ul>
 </section>
 
@@ -58,19 +58,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>SQLite stays the default; PostgreSQL is opt-in with one setting.</li><li>Writes are serialized per workspace rather than spread across machines. This keeps the guarantees intact but caps speed at about 190 admissions per second per workspace.</li><li>A transaction cut off by a database failure is reported as failed, never retried, because its outcome is unknown.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Rehearse a real database failover with a managed PostgreSQL service before production use.</li><li>Reduce the queries per admission if a workspace needs more than about 190 admissions per second.</li><li>Build SCIM provisioning and single sign-on next.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>A person in two role groups gets no access rather than a guessed role, so the same person cannot both operate and verify.</li><li>Only provisioned people can sign in. There is no automatic account creation at first sign-in.</li><li>Sign-in sessions are never cookies, so other websites cannot act with them. A short-lived cookie only ties each sign-in to the browser that started it.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Connect a real Okta or Entra ID tenant in a pilot and record the result.</li><li>Run access reviews on a schedule using the new review list.</li><li>Investigate the one-off database test failure noted under risks if it recurs.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> Locally against PostgreSQL 16: 86 tests passed, 0 failed, and 2 SQLite-only recovery tests were skipped. The JavaScript SDK passed 12 of 12, the Python SDK passed 15 of 15, and the quickstart ran. Three servers sharing one database authorized each action exactly once. On SQLite, 84 tests passed, with 4 PostgreSQL-only tests skipped. Benchmark: 2,000 of 2,000 concurrent admissions succeeded at 1, 2 and 4 processes, about 190 per second.</p>
+    <p><span class="status verified">Verified.</span> On SQLite, 86 tests passed, with 4 PostgreSQL-only tests skipped. On PostgreSQL 16, 88 passed, with 2 SQLite-only tests skipped. The new tests cover sign-in, refusal of forged, replayed and cross-browser sign-ins, one role per person, and immediate removal of access. A real browser signed in through a test identity provider, reached the dashboard as an operator, and signed out. The PostgreSQL change merged with all 8 CI checks green.</p></p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> No failover of a production PostgreSQL cluster has been rehearsed, and the database has not run on a separate machine. Speed was measured on one machine. GitHub CI has not yet run the new PostgreSQL job. Risk: anyone with write access to the database can change records; the evidence chain detects this but cannot prevent it.</p>
+    <p><span class="status unverified">Unverified.</span> No live Okta or Entra ID tenant has been connected. GitHub CI has not yet run this change. Risk: one earlier CI run of the PostgreSQL job had a single request error during a three-server race. Each action was still authorized only once. The run passed on retry, 15 local runs under heavy load passed, and the test now prints server errors if it happens again.</p></p>
   </section>
 </div>
 
@@ -78,7 +78,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Add SCIM provisioning and single sign-on for human users.</li>
+    <li>Pilot single sign-on with a real identity provider tenant.</li>
     <li>Rehearse PostgreSQL failover on a managed service and record the result.</li>
     <li>Configure npm and PyPI trusted publishing and the <code>release</code> environment, then tag a release candidate.</li>
   </ol>
@@ -88,11 +88,12 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/postgres.test.js</code> covers reconnection, aborted transactions and lock scope. <code>test/pg-tls.test.js</code> covers each TLS mode. <code>test/storage-dialect.test.js</code> covers query translation.</li>
-    <li><code>docs/benchmarks/2026-12-22-container-4vcpu-postgres.json</code> holds the measured run.</li>
+    <li><code>test/scim-sso.test.js</code> covers provisioning, sign-in, conflicts, deactivation, sign-out, and the absence of personal details in the journal.</li>
+    <li><code>src/oidc.js</code> now shares its token verification between workload tokens and sign-in.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T14:00:16Z">2026-12-22T14:00:16Z (UTC)</time> · Added SCIM provisioning and single sign-on for people at <code>d14d85b</code>.</li>
     <li><time datetime="2026-12-22T13:44:27Z">2026-12-22T13:44:27Z (UTC)</time> · Added PostgreSQL storage for multi-host workspaces at <code>5dcb522</code>.</li>
     <li><time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Added EU AI Act and NIST AI RMF compliance packs at <code>1315892</code>.</li>
     <li><time datetime="2026-12-22T01:08:02Z">2026-12-22T01:08:02Z (UTC)</time> · Added runtime interpretability probes at <code>b2fcd72</code>.</li>
@@ -102,7 +103,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Added JavaScript and Python agent SDKs with framework adapters at <code>404388c</code>.</li>
     <li><time datetime="2026-12-19T23:55:17Z">2026-12-19T23:55:17Z (UTC)</time> · Refined the public page and removed the workspace form at website commit <code>8453c9c</code>.</li>
     <li><time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Added the animated decision lab, capability explorer, and adoption options at website commit <code>35fef43</code>.</li>
-    <li><time datetime="2026-12-19T23:45:14Z">2026-12-19T23:45:14Z (UTC)</time> · Added the public Canary landing page and deployment sign-in routing at website commit <code>3cfa651</code>.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>
