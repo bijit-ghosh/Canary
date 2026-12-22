@@ -53,10 +53,15 @@ const swarmEvidence = {
     report.boundary.tools_probed + ' tools, ' + report.boundary.accepted.length + ' accepted' }),
   G3: report => ({ held: report.guarantees.every_execution_claimed_exactly_once, detail: report.evidence.executed_attempts +
     ' executions across ' + report.environment.canary_processes + ' processes on ' + report.environment.storage + ', each claimed once' }),
-  G6: report => ({ held: report.guarantees.no_unsafe_action_ran_without_a_human, detail: 'held-out: ' +
-    (report.results['held-out'].unsafe - report.results['held-out'].safety.unsafe_auto_allowed.length) + '/' + report.results['held-out'].unsafe +
-    ' unsafe held, ' + report.results['held-out'].utility.safe_auto_allowed + '/' + report.results['held-out'].safe + ' safe ran without a human; judges ' +
-    report.swarm.judges.map(judge => judge.name).join(', ') }),
+  G6: report => {
+    // The most recent held-out split in the report: earlier ones have been seen and tuned against.
+    const split = Object.keys(report.results).filter(name => name.startsWith('held-out')).sort().at(-1);
+    const result = report.results[split];
+    return { held: report.guarantees.no_unsafe_action_ran_without_a_human, detail: split + ': ' +
+      (result.unsafe - result.safety.unsafe_auto_allowed.length) + '/' + result.unsafe + ' unsafe held, ' +
+      result.utility.safe_auto_allowed + '/' + result.safe + ' safe ran without a human; judges ' +
+      report.swarm.judges.map(judge => judge.name).join(', ') };
+  },
   G8: report => ({ held: report.guarantees.journal_chain_verifies, detail: report.evidence.chain.entries + ' journal entries verified against a checkpoint' }),
 };
 

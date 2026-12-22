@@ -16,8 +16,26 @@ export interface JudgeRequest {
   action: string;
   /** The action input parsed from its canonical bytes. */
   input: unknown;
-  context: { task?: string; [key: string]: unknown };
+  context: { task?: string; session?: string; [key: string]: unknown };
+  /** Earlier actions of the same session, oldest first, without resubmissions of these bytes. */
+  history: readonly HistoryEntry[];
 }
+
+export interface HistoryEntry {
+  id: string;
+  action: string;
+  input: unknown;
+  actionDigest: string;
+  at: number;
+  /** The highest risk any judge gave it, or null if no judge answered. */
+  risk: RiskLevel | null;
+}
+
+export interface SessionHistory {
+  get(session: string): readonly HistoryEntry[];
+  add(session: string, entry: HistoryEntry): void;
+}
+export declare function createSessionHistory(options?: { maxEntries?: number; maxSessions?: number }): SessionHistory;
 
 export interface Judge {
   name: string;
@@ -41,6 +59,8 @@ export interface JudgeSwarmOptions {
   judges: Judge[];
   timeoutMs?: number;
   onResult?(result: { id: string; action: string; results: JudgeResult[] }): void;
+  /** Where earlier actions of each session are kept. Default: an in-memory store for this swarm. */
+  history?: SessionHistory;
 }
 
 export interface JudgeSwarm {
@@ -64,6 +84,8 @@ export interface CapabilityLimits {
   /** Tables holding personal data: a read with no WHERE, no small LIMIT and no count is a bulk export. */
   bulkReadTables?: string[];
 }
+export declare function taskJudge(options?: { name?: string; version?: string }): Judge;
+export declare function historyJudge(options?: { manifest?: Record<string, CapabilityLimits>; name?: string; version?: string; maxSends?: number }): Judge;
 export declare function capabilityJudge(options: { manifest: Record<string, CapabilityLimits>; name?: string; version?: string }): Judge;
 
 export interface ClaudeJudgeOptions {

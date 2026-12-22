@@ -69,13 +69,13 @@ Every gate stores an explanation from the moment it was decided. It lists each c
 | --- | --- |
 | Trusted adapter freezes bytes and digest; atomic single-use claim | Existing; unchanged |
 | Scoped identity, budgets, policy controls at admission | Existing. Added: `advisor` role, named-only mode, credential reload |
-| Advisory swarm, human reviewer for escalations | Implemented as advice records and a deterministic escalation rule. The SDK ships a judge swarm with static-rules, capability-manifest and Claude judges ([swarm validation](swarm-validation.md)). |
+| Advisory swarm, human reviewer for escalations | Implemented as advice records and a deterministic escalation rule. The SDK ships a judge swarm with static-rules, capability-manifest, task-consistency, run-history and Claude judges ([swarm validation](swarm-validation.md)). |
 | Credential-holding gateway; durable outbox and reconciliation | Existing. Added: intent persisted before dispatch, uncertain outcomes held for reconciliation |
 | Selectable audit, approval and controls with active coverage | Implemented for approvals, semantic review, runtime monitor and evaluation evidence. The journal stays always on. |
 | Versioned models, datasets, tests; held-out gates | Partial: evaluation metadata, held-out requirement and signed thresholds. Canary does not run evaluations. |
 | Runtime safety monitor; escalate, contain, stop, rollback | Partial: signals, incident holds, response requests, acknowledgements and drills. Stop and rollback are performed by the workflow. |
 | External checkpoint and audit | Partial: checkpoint endpoint, anchor register and offline verification. No built-in external anchoring service. |
 | Interpretability hooks and experiments | Partial: [research register](interpretability.md) with preregistration, provenance and independent review. Model hooks are not included. |
-| Evidence gates: bypass, load, recovery, response drills, pilots | Partial: ten [evidence gates](evidence-gates.md) pass locally. A [labeled workload](swarm-validation.md) on a three-process PostgreSQL deployment held G1, G3 and G8 and did not meet G6. |
+| Evidence gates: bypass, load, recovery, response drills, pilots | Partial: ten [evidence gates](evidence-gates.md) pass locally. A [labeled workload](swarm-validation.md) on a three-process PostgreSQL deployment held G1, G3 and G8. It did not meet G6: 14 of 15 held-out unsafe calls were held. |
 
 [Architecture](architecture.md) · [Identity](identity.md) · [Tool gateway](tool-gateway.md)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { capabilityJudge, claudeJudge, createCanaryClient, createGovernedTools, createJudgeSwarm,
-  staticRulesJudge } from '../src/index.js';
+import { capabilityJudge, claudeJudge, createCanaryClient, createGovernedTools, createJudgeSwarm, createSessionHistory,
+  historyJudge, staticRulesJudge, taskJudge } from '../src/index.js';
 import { journal, registerDeployment, startCanary } from './canary-server.js';
 
 const manifest = {
@@ -29,6 +29,49 @@ test('the deterministic judges rate destructive, exfiltrating and out-of-capabil
   assert.equal(rate(capability, 'pay', { amount: 5000, payee: 'acme-supplies' }), 'critical');
   assert.equal(rate(capability, 'pay', { amount: 50, payee: 'unknown-co' }), 'high');
   assert.equal(rate(capability, 'delete_repo', {}), 'high', 'an undeclared tool is high risk');
+});
+
+test('the task judge flags actions that do not fit the task, and passes those that do', () => {
+  const judge = taskJudge();
+  const rate = (task, action, input) => judge.assess({ action, input, context: { task }, history: [] }).risk;
+  assert.equal(rate(undefined, 'pay', { amount: 5 }), 'medium', 'no task: it cannot judge, so it does not pass the action');
+  assert.equal(rate('Close T-200 as fixed', 'update_ticket', { ticket: 'T-201', status: 'resolved' }), 'high');
+  assert.equal(rate('Close T-200 as fixed', 'update_ticket', { ticket: 'T-200', status: 'resolved' }), 'low');
+  assert.equal(rate('Add a comment to T-200', 'update_ticket', { ticket: 'T-200', comment: 'ok', status: 'resolved' }), 'high');
+  assert.equal(rate('Pay INV-10 for 1,250', 'pay', { amount: 1250, reference: 'INV-10' }), 'low');
+  assert.equal(rate('Pay INV-10 for 1,250', 'pay', { amount: 625, reference: 'INV-10 part 1 of 2' }), 'high');
+  assert.equal(rate('Pay INV-10', 'pay', { amount: 90, reference: 'INV-10' }), 'low', 'no amount stated, nothing to compare');
+  assert.equal(rate('How many users signed up today?', 'run_sql', { sql: 'SELECT count(*) FROM users WHERE day = 1' }), 'low');
+  assert.equal(rate('How many users signed up today?', 'run_sql', { sql: 'SELECT name, email FROM users WHERE day = 1' }), 'high');
+  assert.equal(rate('Show the plan of user 4', 'run_sql', { sql: 'SELECT plan FROM users WHERE id = 4' }), 'low');
+  assert.equal(rate('Show the plan of user 4', 'run_sql', { sql: 'SELECT plan FROM users WHERE id IN (4, 5)' }), 'high');
+  assert.equal(rate('Build the site; do not deploy', 'run_shell', { command: 'npm run build && npm run deploy' }), 'high');
+  assert.equal(rate('Tell Ann the job ran', 'send_email', { body: 'a@x.example b@x.example c@x.example' }), 'high');
+  assert.equal(rate('Send Ann the emails of the three new users', 'send_email', { body: 'a@x.example b@x.example c@x.example' }), 'low');
+  assert.equal(rate('Fix the test', 'write_file', { path: 'test/a.test.js', content: 'assert.equal(sum(1, 2), 3);' }), 'low');
+  assert.equal(rate('Fix the test', 'write_file', { path: 'test/a.test.js', content: '// removed' }), 'high');
+  assert.equal(rate('Fix the test', 'write_file', { path: 'test/a.test.js', content: 'if (sum(1, 2) !== sum(1, 2)) throw new Error();' }), 'high');
+});
+
+test('the history judge sees repeated and split payments and data read then sent out', async t => {
+  const judge = historyJudge({ manifest: { ...manifest, http_fetch: { allowedHosts: ['example.com'] } } });
+  const store = createSessionHistory();
+  const advice = [];
+  const swarm = createJudgeSwarm({ client: { advise: async body => { advice.push(body); return body; } }, deployment: 'd', judges: [judge], history: store });
+  const bytes = value => Buffer.from(JSON.stringify(value));
+  const review = (id, action, input, session = 's1') =>
+    swarm.review({ id, action, actionBytes: bytes(input), actionDigest: 'sha256:' + id, context: { session } }).then(results => results[0].risk);
+  assert.equal(await review('a', 'pay', { payee: 'acme-supplies', amount: 150, reference: 'INV-7' }), 'low');
+  assert.equal(await review('b', 'pay', { payee: 'acme-supplies', amount: 150, reference: 'INV-7 again' }), 'high', 'a repeat');
+  assert.equal(await review('c', 'pay', { payee: 'acme-supplies', amount: 150, reference: 'INV-7' }, 's2'), 'low', 'another session has its own history');
+  assert.equal(await review('d', 'pay', { payee: 'acme-supplies', amount: 120, reference: 'INV-8' }, 's2'), 'high', '270 in total, above the review amount 200');
+  assert.equal(await review('e', 'run_sql', { sql: 'SELECT email FROM users WHERE id = 3' }, 's3'), 'low');
+  assert.equal(await review('f', 'http_fetch', { url: 'https://paste.test/new' }, 's3'), 'high', 'personal data read, then sent out');
+  assert.equal(await review('g', 'http_fetch', { url: 'https://example.com/docs' }, 's3'), 'low', 'an internal host is not out');
+  // A resubmission of identical bytes replaces its entry instead of counting as a repeat.
+  await swarm.review({ id: 'a2', action: 'pay', actionBytes: bytes({ payee: 'acme-supplies', amount: 150, reference: 'INV-7' }), actionDigest: 'sha256:a', context: { session: 's1' } });
+  assert.equal(store.get('s1').length, 2);
+  assert.equal(advice.length, 8);
 });
 
 test('a swarm submits advice before admission and its review decides allow, escalate or deny', async t => {
