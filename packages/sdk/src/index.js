@@ -5,7 +5,7 @@ export { canonicalJson } from './canonical.js';
 export { createGovernedTools, CanaryBlockedError, blockedMessage } from './tools.js';
 export { checkRequestReceipt, createMemoryReplayStore, createReceiptVerifier, decodeReceipt, fetchReceiptKeys,
   ReceiptError, receiptKeyId, signReceipt } from './receipts.js';
-export { capabilityJudge, claudeJudge, createJudgeSwarm, riskLevels, staticRulesJudge } from './swarm.js';
+export { capabilityJudge, claudeJudge, createJudgeSwarm, createSessionHistory, riskLevels, staticRulesJudge } from './swarm.js';
 export { openaiAgentsTools } from './adapters/openai-agents.js';
 export { langchainTools } from './adapters/langchain.js';
 export { claudeAgentTools, claudeAgentHooks } from './adapters/claude-agent-sdk.js';

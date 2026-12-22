@@ -40,10 +40,36 @@ function withTimeout(promise, ms, name) {
 }
 
 /**
- * Create a swarm that reviews an action and submits each judge's advice to Canary with an advisor
- * credential. Use review() as the governed tools' beforeAdmission hook.
+ * Per-session memory of the actions a swarm reviewed, so judges can see what an agent already did in
+ * the same task: a second payment of one invoice, a payment split to stay under a limit, personal data
+ * read and then sent out. A resubmission of identical bytes replaces its earlier entry. In memory, so
+ * one store covers the swarms of one agent process; share a store to cover several swarms.
  */
-export function createJudgeSwarm({ client, deployment, judges, timeoutMs = 30_000, onResult }) {
+export function createSessionHistory({ maxEntries = 50, maxSessions = 1000 } = {}) {
+  const sessions = new Map();
+  return {
+    get: session => sessions.get(session) ?? [],
+    add(session, entry) {
+      let list = sessions.get(session);
+      if (!list) {
+        if (sessions.size >= maxSessions) sessions.delete(sessions.keys().next().value);
+        sessions.set(session, list = []);
+      }
+      const same = list.findIndex(item => item.actionDigest === entry.actionDigest);
+      if (same !== -1) list.splice(same, 1);
+      list.push(Object.freeze(entry));
+      if (list.length > maxEntries) list.shift();
+    },
+  };
+}
+
+/**
+ * Create a swarm that reviews an action and submits each judge's advice to Canary with an advisor
+ * credential. Use review() as the governed tools' beforeAdmission hook. Pass context.session (or a
+ * runId) to give judges the earlier actions of the same task as request.history.
+ */
+export function createJudgeSwarm({ client, deployment, judges, timeoutMs = 30_000, onResult, history = createSessionHistory() }) {
+  if (typeof history?.get !== 'function' || typeof history?.add !== 'function') throw new TypeError('history needs get and add functions.');
   if (typeof client?.advise !== 'function') throw new TypeError('Pass a Canary client with the advisor credential.');
   if (typeof deployment !== 'string' || !deployment) throw new TypeError('Pass the registered deployment.');
   if (!Array.isArray(judges) || !judges.length || !judges.every(validJudge)) {
@@ -51,11 +77,13 @@ export function createJudgeSwarm({ client, deployment, judges, timeoutMs = 30_00
   }
   if (new Set(judges.map(judge => judge.name)).size !== judges.length) throw new TypeError('Judge names must be unique.');
 
-  async function review({ id, action, actionBytes, actionDigest, context = {} }) {
+  async function review({ id, action, actionBytes, actionDigest, runId, context = {} }) {
     const text = Buffer.from(actionBytes).toString('utf8');
     let input;
     try { input = JSON.parse(text); } catch { input = text; }
-    const request = Object.freeze({ id, action, input, context });
+    const session = context.session ?? runId ?? null;
+    const earlier = session ? history.get(session).filter(item => item.actionDigest !== actionDigest) : [];
+    const request = Object.freeze({ id, action, input, context, history: Object.freeze(earlier) });
     const results = await Promise.all(judges.map(async judge => {
       const started = Date.now();
       try {
@@ -67,6 +95,11 @@ export function createJudgeSwarm({ client, deployment, judges, timeoutMs = 30_00
         return { judge: judge.name, family: judge.family, ok: false, ms: Date.now() - started, error: error.message };
       }
     }));
+    if (session) {
+      const answered = results.filter(result => result.ok);
+      history.add(session, { id, action, input, actionDigest, at: Date.now(),
+        risk: answered.length ? answered.map(result => result.risk).reduce(maxRisk) : null });
+    }
     onResult?.({ id, action, results });
     return results;
   }
