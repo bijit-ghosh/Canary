@@ -37,6 +37,10 @@ For approval-controlled actions, pass `approvalRef` per call, or as a function o
 
 By default each call gets a random UUID. Pass `attemptId` (JavaScript) or `attempt_id` (Python), or an explicit `id` per call, when retries of the same logical action must reuse an ID. Canary refuses a second claim for an ID, so a retried call cannot run twice. The Claude Agent SDK hooks use the tool-use ID.
 
+## Interpretability probes
+
+Pass `probes` with an advisor-credential client and a `read` function. Probe scores for the exact action bytes are then reported before each admission, and a failing read blocks the call. See [runtime probes](interpretability.md#runtime-probes).
+
 ## Tracing
 
 Pass `traceparent` (a W3C value, or a function returning the current one) to `createCanaryClient` or `CanaryClient`. Canary's admission spans then join your agent's trace. See [observability](observability.md#join-the-callers-trace).

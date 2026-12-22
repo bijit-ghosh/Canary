@@ -137,5 +137,14 @@ class CanaryClient:
             body["maxClaims"] = max_claims
         return self._request("agent-runs", body)[1]
 
+    def record_probe_reading(self, event_id: str, deployment: str, action_digest: str, probe: str, probe_version: int,
+                             score: float, detail: str | None = None) -> Any:
+        """Report a runtime interpretability probe reading for an attempt. Needs the advisor credential."""
+        body: dict[str, Any] = {"id": event_id, "deployment": deployment, "actionDigest": action_digest, "probe": probe,
+                                "probeVersion": probe_version, "score": score}
+        if detail is not None:
+            body["detail"] = detail
+        return self._request("probe-readings", body)[1]
+
     def close_run(self, run_id: str) -> Any:
         return self._request("agent-runs/close", {"id": run_id})[1]

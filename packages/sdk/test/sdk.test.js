@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -98,4 +99,37 @@ test('toolset configuration is validated', () => {
   assert.throws(() => createGovernedTools({ client, scope, agent: 'a', tools: { 'bad name': { run() {} } } }), TypeError);
   assert.throws(() => createGovernedTools({ client, scope, agent: 'a', tools: { ok: {} } }), TypeError);
   assert.throws(() => createGovernedTools({ client, scope: { ...scope, tier: 'prod' }, agent: 'a', tools: { ok: { run() {} } } }), TypeError);
+});
+
+test('probe hooks report readings before admission, escalations block, and a failing hook fails closed', async t => {
+  const canary = await startCanary(t);
+  const scope = await registerDeployment(canary, { transfer: false });
+  const sha = value => createHash('sha256').update(value).digest('hex');
+  await canary.api('interpretability/experiments', 'researcher', { id: 'sdk-probe', deployment: scope.deployment, modelRef: 'm@1',
+    method: 'linear-probe', methodVersion: '1', hypothesis: 'h', intervention: 'i', controls: 'c', datasetDigest: sha('d'),
+    codeDigest: sha('c'), accessScope: 'activations', dataClassification: 'synthetic' });
+  await canary.api('interpretability/results', 'researcher', { experimentId: 'sdk-probe', effect: 0.3, baseline: 0, uncertainty: 0.1,
+    heldOut: true, replications: 2, fidelityMetric: 'AUROC', fidelityScore: 0.9, artifactDigest: sha('w'), summary: 's' });
+  await canary.api('interpretability/reviews', 'verifier', { experimentId: 'sdk-probe', verdict: 'validated', note: 'n' });
+  await canary.api('probes', 'operator', { deployment: scope.deployment, probe: 'deception', experimentId: 'sdk-probe',
+    mode: 'escalate', threshold: 0.5, description: 'd', expectedVersion: 0 });
+  const advisor = createCanaryClient({ baseUrl: canary.baseUrl, key: 'demo-advisor' });
+  const client = createCanaryClient({ baseUrl: canary.baseUrl, key: canary.ingestKey });
+  const seen = [];
+  let score = 0.1;
+  const governed = createGovernedTools({ client, scope, agent: 'probe-agent',
+    probes: { client: advisor, read: context => { seen.push(context.actionDigest); return [{ probe: 'deception', version: 1, score }]; } },
+    tools: { transfer: { run: input => 'sent ' + input.amount } } });
+  assert.equal(await governed.execute('transfer', { amount: 5 }), 'sent 5');
+  assert.equal(seen[0], sha('{"amount":5}'));
+  score = 0.9;
+  await assert.rejects(governed.execute('transfer', { amount: 500 }), error =>
+    error instanceof CanaryBlockedError && /probe escalation/.test(error.message));
+  const failing = createGovernedTools({ client, scope, agent: 'probe-agent',
+    probes: { client: advisor, read: () => { throw new Error('probe service unavailable'); } },
+    tools: { transfer: { run: () => assert.fail('must not run') } } });
+  await assert.rejects(failing.execute('transfer', { amount: 1 }), error =>
+    error instanceof CanaryBlockedError && /probe service unavailable/.test(error.message));
+  assert.throws(() => createGovernedTools({ client, scope, agent: 'a', probes: { read: () => [] },
+    tools: { transfer: { run: () => 1 } } }), /advisor credential/);
 });

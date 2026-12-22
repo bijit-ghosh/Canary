@@ -184,6 +184,10 @@ const tools = openaiAgentsTools(governed, { tool });
 
 See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
 
+### Interpretability at decision time (unreleased)
+
+A probe over model internals, such as a linear probe for deception on activations, can now take part in admission. It must be backed by an independently validated research finding, and it can only escalate an action to a human, never allow it. The SDKs report readings for the exact action bytes before each call and fail closed ([runtime probes](docs/interpretability.md#runtime-probes)).
+
 ### Trust it: threat model and verifiable releases (unreleased)
 
 The [threat model](docs/threat-model.md) maps each threat to its defence and the test that exercises it, and states the residual risks. Tagged releases carry SBOMs and Sigstore-signed build provenance that anyone can check with `gh attestation verify` ([release verification](docs/release-verification.md)).

@@ -14,7 +14,7 @@ export class OutcomeDeliveryError extends Error {
 }
 
 export function createGovernedRuntime({ client, scope, agent, allowedActions, dispatch,
-  deliverOutcome, beforeDispatch, maxActionBytes = 65_536 }) {
+  deliverOutcome, beforeDispatch, probes, maxActionBytes = 65_536 }) {
   if (typeof client?.admit !== 'function' || typeof dispatch !== 'function' ||
       (deliverOutcome === undefined ? typeof client.report !== 'function' : typeof deliverOutcome !== 'function') ||
       (beforeDispatch !== undefined && typeof beforeDispatch !== 'function')) {
@@ -27,6 +27,9 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
   if (!Array.isArray(allowedActions) || !allowedActions.length || !allowedActions.every(canonical) ||
       !Number.isSafeInteger(maxActionBytes) || maxActionBytes < 1) {
     throw new TypeError('Configure a nonempty action allowlist and a positive byte limit.');
+  }
+  if (probes !== undefined && (typeof probes?.read !== 'function' || typeof probes?.client?.recordProbeReading !== 'function')) {
+    throw new TypeError('probes needs a read function and a Canary client with the advisor credential.');
   }
   const registered = Object.fromEntries(scopeFields.map(field => [field, scope[field]]));
   const allowed = new Set(allowedActions);
@@ -45,6 +48,17 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
     const actionDigest = digestAction(bytes);
     const attempt = { ...registered, id, action, ...(approvalRef == null ? {} : { approvalRef }),
       ...(runId == null ? {} : { runId }), ...(intent == null ? {} : { intent }) };
+    // Runtime interpretability probes read the model's internals for this exact action and report
+    // before admission. A failing probe hook blocks the action: it never runs unread.
+    if (probes) {
+      const readings = await probes.read(Object.freeze({ id, action, actionBytes: bytes, actionDigest,
+        deployment: registered.deployment, ...(runId == null ? {} : { runId }) }));
+      if (!Array.isArray(readings)) throw new TypeError('probes.read must return an array of readings.');
+      for (const reading of readings) {
+        await probes.client.recordProbeReading({ id, deployment: registered.deployment, actionDigest, probe: reading.probe,
+          probeVersion: reading.version, score: reading.score, detail: reading.detail });
+      }
+    }
     const claim = await client.admit(attempt, bytes);
     const occurredAt = new Date().toISOString();
     if (claim?.actionDigest !== actionDigest || digestAction(bytes) !== actionDigest ||

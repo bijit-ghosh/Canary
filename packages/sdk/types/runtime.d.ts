@@ -26,7 +26,32 @@ export interface GovernedRuntimeOptions<Result = unknown> {
   deliverOutcome?(event: OutcomeEvent): unknown;
   /** Persist the intent before the side effect, so a crash leaves a record to reconcile. */
   beforeDispatch?(event: Omit<OutcomeEvent, 'outcome'>): unknown;
+  /** Runtime interpretability probes, read and reported before admission. A failing hook blocks the action. */
+  probes?: ProbeHook;
   maxActionBytes?: number;
+}
+
+export interface ProbeContext {
+  id: string;
+  action: string;
+  actionBytes: Buffer;
+  actionDigest: string;
+  deployment: string;
+  runId?: string;
+}
+
+export interface ProbeReading {
+  probe: string;
+  /** The registered probe version that produced the score. */
+  version: number;
+  score: number;
+  detail?: string;
+}
+
+export interface ProbeHook {
+  /** A client holding the advisor credential, separate from the ingest client. */
+  client: Pick<CanaryClient, 'recordProbeReading'>;
+  read(context: ProbeContext): ProbeReading[] | Promise<ProbeReading[]>;
 }
 
 export interface ExecuteRequest extends AttemptFields {

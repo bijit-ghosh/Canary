@@ -23,6 +23,7 @@ import { advisoryAssessments } from './advisory.js';
 import { runtimeMonitor } from './runtime-monitor.js';
 import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
 import { interpretabilityPlane } from './interpretability.js';
+import { runtimeProbes } from './probes.js';
 import { claimReceipts } from './receipts.js';
 import { createTelemetry, routeLabel } from './telemetry.js';
 
@@ -150,7 +151,8 @@ function requireWriteDeploymentScope(principal, path, body) {
     if (!principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
     return;
   }
-  if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses') {
+  if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses' ||
+      path === '/api/probe-readings') {
     if (!principal.deployments.has(field(body, 'deployment'))) {
       fail(403, 'This credential is not scoped for the deployment.');
     }
@@ -209,6 +211,7 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   humanReview: (...args) => reviews.evaluate(...args),
   profileFor: deployment => profiles.current(deployment),
   advisory: (...args) => advisories.assess(...args),
+  probes: (...args) => probes.assess(...args),
   evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
   intentAdmission: (...args) => intent.evaluate(...args),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
@@ -230,6 +233,7 @@ const interpretability = interpretabilityPlane({ db, sql, field, fail, now, reco
   const principal = requestIdentity.getStore();
   return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
 } });
+const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id) });
 const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident: safety.openIncident,
   profileFor: deployment => profiles.current(deployment) });
 
@@ -537,6 +541,12 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, monitor.responses(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
     }
+    if (request.method === 'GET' && path === '/api/probes') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
+      const deployment = url.searchParams.get('deployment');
+      if (!deployment) fail(400, 'Choose a deployment.');
+      return send(200, probes.list(deployment));
+    }
     if (request.method === 'GET' && path === '/api/advisories/performance') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, advisories.performance());
@@ -672,6 +682,9 @@ const server = createServer(async (request, response) => {
       '/api/evidence/anchors': ['operator', body => ({ data: anchor(body) })],
       '/api/assurance/profiles': ['operator', body => ({ data: profiles.configure(body) })],
       '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
+      '/api/probe-readings': ['advisor', body => ({ status: 201, data: probes.submit(body) })],
+      '/api/probes': ['operator', body => ({ status: 201, data: probes.register(body) })],
+      '/api/probes/retire': ['operator', body => ({ data: probes.retire(body) })],
       '/api/interpretability/experiments': ['researcher', body => ({ data: interpretability.register(body) })],
       '/api/interpretability/results': ['researcher', body => ({ data: interpretability.report(body) })],
       '/api/interpretability/reviews': ['verifier', body => ({ data: interpretability.review(body) })],

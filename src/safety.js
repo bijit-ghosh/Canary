@@ -7,9 +7,11 @@ const claimWindow = 5_000;
 
 const defaultProfile = () => ({ version: 0, approvals: 'per-control', semanticReview: 'off' });
 const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
+const noProbes = () => ({ issue: null, readings: [], fired: [], missing: [] });
 
 export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, validationTrusted = () => true,
   agentAdmissionIssue = () => null, humanReview = () => null, profileFor = defaultProfile, advisory = noAdvice,
+  probes = noProbes,
   evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null,
   modelAssuranceProfile = () => null, modelAssuranceIssue = () => null,
   intentAdmission = () => null }) {
@@ -242,6 +244,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       }
     }
     const advice = current ? advisory(deployment, eventId, input, profile, approval) : noAdvice();
+    const probeReview = current ? probes(deployment, eventId, input, approval) : noProbes();
     const approvalRequired = Boolean(control?.require_approval) || profile.approvals === 'all';
     const approvalMatches = approval && approval.reference === input.approvalRef &&
       approval.workflow === input.workflow && approval.action === input.action &&
@@ -263,6 +266,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ['prior_approval', () => approvalRequired && !approvalMatches ? 'Missing or invalid prior approval'
         : approvalRequired && profile.approvalQuorum > 1 ? quorumIssue(eventId, profile.approvalQuorum) : null],
       ['semantic_review', () => advice.issue],
+      ['interpretability_probe', () => probeReview.issue],
     ];
     let reason = null;
     const trace = [];
@@ -279,7 +283,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       approval_required: approvalRequired, approval_mode: profile.approvals, approval_quorum: profile.approvalQuorum ?? 1,
       execution_path: profile.executionPath ?? 'any', caller: simulated ? null : caller().label,
       checks: trace, validation_checks: validation?.checks ?? [], intent_attestation_id: intent?.id ?? null,
-      semantic_review: advice,
+      semantic_review: advice, interpretability_probes: probeReview,
       basis: 'Deterministic rule trace over recorded state; advisory assessments can only add a denial or escalation.',
     };
     return { current, control, validation, reason, review, profile, advice, explanation, intent };

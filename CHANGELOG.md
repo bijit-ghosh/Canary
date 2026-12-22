@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added runtime interpretability probes. An operator registers a versioned probe (`observe`, `escalate` or `required`, with a threshold) backed by a validated interpretability finding with intact provenance. Probe services report readings for the exact action digest with the advisor credential before the claim. A new `interpretability_probe` admission check escalates to human approval made after the reading, or denies when a required reading is missing. It never allows. Calibration against outcomes is listed per probe version.
+- Added `probes` hooks to the JavaScript and Python SDKs. They read probes for the exact bytes before admission and block the call if reading fails. Added `recordProbeReading` and `record_probe_reading`.
+
 - Added a release workflow for version tags. It builds the service package, source bundle, both SDKs and the container image from one commit, then attaches CycloneDX SBOMs, SHA-256 sums, and Sigstore-signed SLSA build provenance and SBOM attestations. Releases can be verified with `gh attestation verify`.
 - Added `scripts/sbom.js`, a deterministic CycloneDX 1.5 SBOM generator that refuses to run if a package gains runtime dependencies. `scripts/package-release.sh` now includes the service SBOM in `SHA256SUMS`.
 - Added a threat model covering thirteen threats, with the defence and test for each, plus the residual risks. Added a release verification guide and supported-version guidance in `SECURITY.md`.
