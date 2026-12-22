@@ -34,6 +34,7 @@ tar -xzf "$output/$bundle.tar.gz" -C "$stage"
 (
   cd "$output"
   printf 'version=%s\nsource=%s\n' "$version" "$revision" > RELEASE
-  sha256sum "canary-assurance-$version.tgz" "$bundle.tar.gz" RELEASE > SHA256SUMS
+  node "$root/scripts/sbom.js" service "canary-assurance-$version.tgz" --source "$revision" --out "canary-assurance-$version.cdx.json"
+  sha256sum "canary-assurance-$version.tgz" "$bundle.tar.gz" "canary-assurance-$version.cdx.json" RELEASE > SHA256SUMS
   sha256sum -c SHA256SUMS
 )

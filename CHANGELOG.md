@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a release workflow for version tags. It builds the service package, source bundle, both SDKs and the container image from one commit, then attaches CycloneDX SBOMs, SHA-256 sums, and Sigstore-signed SLSA build provenance and SBOM attestations. Releases can be verified with `gh attestation verify`.
+- Added `scripts/sbom.js`, a deterministic CycloneDX 1.5 SBOM generator that refuses to run if a package gains runtime dependencies. `scripts/package-release.sh` now includes the service SBOM in `SHA256SUMS`.
+- Added a threat model covering thirteen threats, with the defence and test for each, plus the residual risks. Added a release verification guide and supported-version guidance in `SECURITY.md`.
+
 - Added Prometheus metrics at `GET /metrics` (operator, verifier or a scrape-only `CANARY_METRICS_KEY`): request counts and latency by bounded route, admission decisions by deployment, outcomes, journal size, active incidents and open runs.
 - Added optional OpenTelemetry trace export over OTLP/HTTP JSON, with one span per gate, claim and admission. Canary continues a W3C `traceparent` and returns its own. The JavaScript and Python clients accept a `traceparent` value or function. Telemetry never includes action bytes, approval references or credentials.
 - Added `GET /readyz`, and a graceful drain on SIGTERM or SIGINT that finishes in-flight requests, flushes spans and closes the database.

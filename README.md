@@ -184,6 +184,10 @@ const tools = openaiAgentsTools(governed, { tool });
 
 See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
 
+### Trust it: threat model and verifiable releases (unreleased)
+
+The [threat model](docs/threat-model.md) maps each threat to its defence and the test that exercises it, and states the residual risks. Tagged releases carry SBOMs and Sigstore-signed build provenance that anyone can check with `gh attestation verify` ([release verification](docs/release-verification.md)).
+
 ### Operate it: metrics, traces and measured latency (unreleased)
 
 `GET /metrics` serves Prometheus metrics. Admissions can be exported as OpenTelemetry spans that join your agent's trace through `traceparent` ([observability](docs/observability.md)). `npm run bench` measures admission latency on your hardware. The reference 4 vCPU run recorded 1.3 ms p50 for a sequential admission and about 930 admissions per second. [Performance and scaling](docs/performance.md) states the single-writer limits honestly. `/readyz` and a SIGTERM drain support rolling restarts.

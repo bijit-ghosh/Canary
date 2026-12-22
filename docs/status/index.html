@@ -23,21 +23,20 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Metrics, traces and measured admission latency</h1>
-  <p class="lead">Operators can now watch Canary with standard tools, follow an admission inside an agent's own trace, restart without dropping requests, and see measured latency and throughput rather than estimates. The measurements also showed a real limit: SQLite's single writer caps throughput, and extra processes only help availability.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>fff525e8d2d19376d3aef4513ea2bfbd54704edc</code></p>
+  <h1>Verifiable releases and a written threat model</h1>
+  <p class="lead">Anyone receiving a Canary release can now check where each file came from and what it contains. Reviewers can read, in one place, which threats Canary defends against, which test proves each defence, and which risks remain.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>7e851c88d60c959d81afd7fe5ff95d1b22c21eb2</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/telemetry.js</code> adds Prometheus metrics at <code>GET /metrics</code> with bounded labels, and optional OTLP/HTTP span export for gates, claims and admissions. Canary continues a W3C <code>traceparent</code>.</li>
-    <li><code>packages/sdk/src/client.js</code> and <code>python/src/canary_assurance/client.py</code> accept a <code>traceparent</code> value or function.</li>
-    <li><code>src/server.js</code> caches prepared statements, adds <code>GET /readyz</code>, and drains gracefully on SIGTERM.</li>
-    <li><code>scripts/benchmark.js</code> (<code>npm run bench</code>) and <code>scripts/cluster.js</code> measure file-backed latency for one or several processes. The reference report is in <code>docs/benchmarks/</code>.</li>
-    <li><code>test/multi-process.test.js</code> races three processes on one database, and drains one process while another keeps serving.</li>
-    <li><code>docs/observability.md</code> and <code>docs/performance.md</code> document metrics, traces, measured numbers and limits.</li>
+    <li><code>.github/workflows/release.yml</code> builds every artifact and the container image from one tag. It attaches SBOMs and checksums, and records Sigstore-signed provenance and SBOM attestations.</li>
+    <li><code>scripts/sbom.js</code> writes deterministic CycloneDX 1.5 SBOMs bound to each artifact's hash. It refuses to run if a package gains runtime dependencies.</li>
+    <li><code>scripts/package-release.sh</code> now writes the service SBOM and includes it in <code>SHA256SUMS</code>.</li>
+    <li><code>docs/threat-model.md</code> maps thirteen threats to their defences and tests, and lists the residual risks.</li>
+    <li><code>docs/release-verification.md</code> and <code>SECURITY.md</code> explain how to verify a release and which versions receive fixes.</li>
   </ul>
 </section>
 
@@ -59,29 +58,29 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Implement OTLP/HTTP JSON and Prometheus text directly, keeping the service dependency-free.</li><li>Never put action bytes, approval references or credentials in telemetry.</li><li>Recommend one process per database. Measurements show extra processes raise p99 without adding throughput.</li><li>PostgreSQL is deferred rather than half-built. Until then, scale by running a separate instance per workspace.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Run <code>npm run bench</code> on pilot hardware behind the real proxy, and set latency objectives from that run.</li><li>Design the PostgreSQL store with a per-workspace journal chain.</li><li>Add Grafana dashboards and alert rules on top of the documented metrics.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Use GitHub artifact attestations (Sigstore keyless) rather than managing signing keys.</li><li>Generate SBOMs in-repo, because <code>npm sbom</code> output was empty for dependency-free packages.</li><li>Name residual risks explicitly, including that no external penetration test has been done.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Commission an external penetration test of the admission path and the gateway.</li><li>Tag a release candidate to exercise the release workflow end to end.</li><li>Anchor journal checkpoints to an external transparency log.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The service suite passed 73 of 73 tests twice locally. A collector test received spans that continued the caller's trace, with the expected attributes and headers, and no action bytes or keys. Metrics showed decision counts by deployment and refused an ingest key. Three processes claimed each of 40 raced attempts exactly once, and the journal chain verified. SIGTERM exited 0 while another process kept serving. The JavaScript SDK passed 11 tests and its type check. The Python SDK passed with and without the frameworks installed. The reference benchmark recorded about 930 admissions per second and a 1.31 ms sequential p50 on one process.</p>
+    <p><span class="status verified">Verified.</span> The service suite passed 74 of 74 tests locally, including a new SBOM test that caught and fixed a parser bug. The SBOMs for the service, the JavaScript SDK and the Python SDK passed strict CycloneDX 1.5 schema validation. The release workflow's build step ran locally in a clean worktree. It produced nine artifacts with matching checksums and the expected step outputs.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> The benchmark ran on one 4 vCPU container with Node.js 22, not on pilot hardware or behind a proxy. Spans were not sent to a real collector product. Multi-host high availability is not available, because SQLite stays on one host. Metrics counters are per process. GitHub CI has not run on this change yet.</p>
+    <p><span class="status unverified">Unverified.</span> The attestation, container push and GitHub release steps only run on a tag, so they have not run yet. No external security assessment has been performed. The threat model is the maintainers' own analysis.</p>
   </section>
 </div>
 
 <section class="priority" aria-labelledby="decision">
   <h2 id="decision">Next steps</h2>
   <ol>
-    <li>Merge once CI passes, then scrape <code>/metrics</code> and export traces in the pilot environment.</li>
-    <li>Proceed to priority 4: signed releases, an SBOM, and a written threat model.</li>
-    <li>Design and build the PostgreSQL store for multi-host availability.</li>
-    <li>Configure npm and PyPI trusted publishing and publish the SDKs.</li>
+    <li>Merge once CI passes, then push a release-candidate tag to exercise the release workflow.</li>
+    <li>Configure npm and PyPI trusted publishing and the protected <code>release</code> environment.</li>
+    <li>Proceed to priority 5: interpretability hooks.</li>
+    <li>Commission an external penetration test.</li>
   </ol>
 </section>
 
@@ -89,12 +88,12 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/telemetry.test.js</code> covers metrics, OTLP export, trace continuation and redaction.</li>
-    <li><code>test/multi-process.test.js</code> covers racing processes, journal integrity and the SIGTERM drain.</li>
-    <li><code>docs/benchmarks/2026-12-22-container-4vcpu.json</code> is the recorded benchmark report.</li>
+    <li><code>test/sbom.test.js</code> covers determinism, artifact hashes, package identities and optional integrations.</li>
+    <li><code>docs/threat-model.md</code> links each defence to its test file.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Added release attestations, SBOMs and a threat model at <code>7e851c8</code>.</li>
     <li><time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Added metrics, traces, a readiness drain and a measured benchmark at <code>fff525e</code>.</li>
     <li><time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Added signed claim receipts, the boundary probe and delegated runs at <code>0f9857e</code>.</li>
     <li><time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Added JavaScript and Python agent SDKs with framework adapters at <code>404388c</code>.</li>
@@ -104,7 +103,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Validated clean client installation, restart, and recovery on RC 2.</li>
     <li><time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>.</li>
     <li><time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Packaged and verified the combined model assurance release candidate.</li>
-    <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>
