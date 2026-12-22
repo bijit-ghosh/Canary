@@ -43,6 +43,8 @@ export interface GovernedToolsOptions<Tools extends Record<string, GovernedToolD
   attemptId?(tool: string, input: unknown): string;
   deliverOutcome?(event: OutcomeEvent): unknown;
   beforeDispatch?(event: Omit<OutcomeEvent, 'outcome'>): unknown;
+  /** Review before admission, for example a judge swarm's review(). A failing hook blocks the action. */
+  beforeAdmission?(context: import('./runtime.js').AdmissionContext): unknown;
   /** Runtime interpretability probes, read and reported before admission. */
   probes?: ProbeHook;
   maxActionBytes?: number;

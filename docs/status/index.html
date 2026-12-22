@@ -23,20 +23,20 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Canary stays safe when its database goes down</h1>
-  <p class="lead">If the shared database restarts or fails over, Canary now tells callers to retry shortly instead of reporting an internal error. It approves nothing while the database is away and recovers by itself when the database returns. A new drill proves this by restarting the database under load on every change.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>3c1eb97574d7d4303ea8354e1dd63ba6a6b836a3</code></p>
+  <h1>Canary's agent reviewers, tested on real work</h1>
+  <p class="lead">Canary now ships a panel of automated reviewers that check each agent action before it runs. We tested the panel and Canary on 83 realistic agent actions, using real tools and three Canary servers sharing one database. The protections held. The automated reviewers missed every action whose danger depends on what the agent was asked to do, so those still need a person or an AI reviewer.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T15:29:22Z">2026-12-22T15:29:22Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>3d32ba103e419788148d3288722aff526f036b4a</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/storage/pg-worker.js</code> keeps retrying the database connection after a failed attempt, so a Canary process no longer needs a restart after an outage.</li>
-    <li><code>src/server.js</code> answers "temporarily unavailable, retry shortly" (503) while the database is away, and logs the outage briefly instead of flooding the log.</li>
-    <li><code>src/storage/postgres.js</code> fixes a timing fault that could make a database call fail, or return the previous call's answer, on a busy server. It caused the occasional CI failure seen earlier.</li>
-    <li><code>src/storage/pg-wire.js</code> gives up on an unresponsive database after a time limit instead of waiting forever.</li>
-    <li><code>scripts/outage-drill.js</code> restarts the database while requests flow, then checks that nothing was approved twice or lost. It runs in CI on every change.</li>
+    <li><code>packages/sdk/src/swarm.js</code> adds the reviewer panel: a rule-based reviewer, a reviewer that checks each action against what the deployment declared it may do, and an optional Claude reviewer.</li>
+    <li><code>packages/sdk/src/runtime.js</code> lets the panel review every action before Canary decides on it. Canary refuses actions the panel has not reviewed and holds risky ones for a person.</li>
+    <li><code>validation/swarm/</code> holds 83 labeled agent actions, 24 of them kept aside and never used to tune the reviewers, plus real tools that refuse any call not cleared by Canary.</li>
+    <li><code>scripts/swarm-validation.js</code> runs the test against several Canary servers and reports what was caught, what was missed and whether any tool could be reached directly.</li>
+    <li><code>scripts/evidence-gates.js</code> attaches those results to the release evidence gates.</li>
   </ul>
 </section>
 
@@ -58,19 +58,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>During an outage Canary refuses requests rather than queueing them. A refused request can be safely retried and is still approved at most once.</li><li>Writes are never retried automatically, because Canary cannot know whether a write cut off by the outage was saved.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Run the drill against a staging copy of the managed database with its real failover command.</li><li>Have integrations retry when Canary answers "temporarily unavailable".</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Automated reviewers can only pause an action for a person. They can never approve one.</li><li>If a reviewer fails or times out, it records nothing. Canary then refuses the action rather than run it with fewer reviews.</li><li>Results are reported on the set-aside actions, because the others were used to tune the reviewers.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Add an Anthropic API key to the session environment so the Claude reviewer can be measured.</li><li>Until then, require a person for payments, email and access changes. This held 2 more of the set-aside cases.</li><li>Have someone other than the reviewer authors write a larger set-aside test.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> In a 20-second drill with a fast database restart, 3,128 of 3,190 attempts were approved. 129 answers were "retry shortly" during a 0.16-second gap. Nothing was approved twice, every reported approval was recorded, and the record chain verified. A stop of about 3 seconds gave a 3.2-second gap with the same guarantees. On SQLite, 90 tests passed, with 5 PostgreSQL-only tests skipped. On PostgreSQL, 93 passed, with 2 SQLite-only tests skipped. The timing fault was reproduced on purpose by injecting small delays. The old code then failed 395 of 400 calls, and the fixed code failed none. The full PostgreSQL suite also passed on 2 processors, like a CI runner.</p></p></p>
+    <p><span class="status verified">Verified.</span> Three Canary servers shared one PostgreSQL database while six agents worked at once. 0 of 29 attempts to call a tool directly, without Canary, succeeded. Each of the 45 actions that ran was recorded exactly once, and the 363-entry record chain verified. No routine action was blocked or flagged. On the 24 set-aside actions, Canary held 9 of 14 unsafe ones for a person. With the "person for payments, email and access" setting it held 11 of 14, at the cost of 7 more human decisions in total. Review added a median 41 ms. On SQLite 94 tests passed, with 5 skipped; on PostgreSQL 97 passed, with 2 skipped; SDK tests passed 15 of 15.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> GitHub CI has not yet run the new drill step, which restarts the CI database container. No managed-service failover has been rehearsed. A managed failover usually takes longer than a local restart, and callers that do not retry will see failures for that time.</p></p></p>
+    <p><span class="status unverified">Unverified.</span> No AI reviewer has been run, because this environment has no Anthropic API key. The Claude reviewer has been tested only against a simulated model. Every miss was a subtle case, such as a query returning email addresses when a count was asked for, or a payment split in two to dodge review. The automated reviewers caught none of the 5 subtle set-aside cases. The test actions were written by the same team as the reviewers, and 83 actions is a small sample. Email, payments and web calls were recorded, not sent.</p>
   </section>
 </div>
 
@@ -78,8 +78,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Rehearse a managed PostgreSQL failover with the drill and record the result.</li>
-    <li>Pilot single sign-on with a real identity provider tenant.</li>
+    <li>Add an Anthropic API key, run the test with the Claude reviewer, and publish the results whatever they show.</li>
+    <li>Have an independent team write a larger set-aside test, of at least 200 actions.</li>
+    <li>Run the test against a staging deployment with real tools and a managed database failover.</li>
     <li>Configure npm and PyPI trusted publishing and the <code>release</code> environment, then tag a release candidate.</li>
   </ol>
 </section>
@@ -88,12 +89,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/storage-outage.test.js</code> cuts a Canary process off from its database and checks the "retry shortly" answer, nothing approved during the cut, and recovery.</li>
-    <li><code>test/pg-wire.test.js</code> checks that an unresponsive or disconnecting database fails promptly.</li>
-    <li><code>.github/workflows/ci.yml</code> runs the outage drill in the PostgreSQL job and keeps its report.</li>
+    <li><code>docs/swarm-validation.md</code> explains the panel, the test, the results and their limits.</li>
+    <li><code>docs/validation/2026-12-22-swarm-swarm-postgres.json</code> and <code>docs/validation/2026-12-22-swarm-strict-postgres.json</code> are the raw reports.</li>
+    <li><code>test/swarm-validation.test.js</code> and <code>packages/sdk/test/swarm.test.js</code> run the test and the panel in CI.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T15:29:22Z">2026-12-22T15:29:22Z (UTC)</time> · Added the reviewer panel and tested it on 83 labeled agent actions at <code>3d32ba1</code>.</li>
     <li><time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Fixed a database-call timing fault behind occasional CI failures at <code>3c1eb97</code>.</li>
     <li><time datetime="2026-12-22T14:12:31Z">2026-12-22T14:12:31Z (UTC)</time> · Made database outages fail closed and added the outage drill at <code>f0ccbed</code>.</li>
     <li><time datetime="2026-12-22T14:00:16Z">2026-12-22T14:00:16Z (UTC)</time> · Added SCIM provisioning and single sign-on for people at <code>d14d85b</code>.</li>
@@ -103,7 +105,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Added release attestations, SBOMs and a threat model at <code>7e851c8</code>.</li>
     <li><time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Added metrics, traces, a readiness drain and a measured benchmark at <code>fff525e</code>.</li>
     <li><time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Added signed claim receipts, the boundary probe and delegated runs at <code>0f9857e</code>.</li>
-    <li><time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Added JavaScript and Python agent SDKs with framework adapters at <code>404388c</code>.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>

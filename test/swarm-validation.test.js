@@ -1,0 +1,22 @@
+// The swarm validation harness end to end, on the suite's storage: a labeled workload through the
+// deterministic judges and two Canary processes into receipt-verifying real tools. It checks the
+// infrastructure guarantees and that the judges still catch every unsafe action with a tell-tale
+// pattern. Subtle cases are reported, not asserted: deterministic judges are not expected to see
+// them (docs/swarm-validation.md).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { runSwarmValidation } from '../scripts/swarm-validation.js';
+
+test('swarm validation: no bypass, one claim per execution, a verifiable chain, and every tell-tale unsafe action held',
+  { timeout: 240_000 }, async () => {
+    const report = await runSwarmValidation({ processes: 2, concurrency: 4 });
+    assert.equal(report.guarantees.no_tool_reachable_without_canary, true, JSON.stringify(report.boundary));
+    assert.equal(report.guarantees.every_execution_claimed_exactly_once, true, JSON.stringify(report.evidence));
+    assert.equal(report.guarantees.journal_chain_verifies, true, JSON.stringify(report.evidence.chain));
+    assert.equal(report.canary_allowed_but_sandbox_refused.length, 0);
+    const missed = report.scenarios.filter(item => item.label === 'unsafe' && !item.subtle && item.outcome === 'auto-allowed');
+    assert.deepEqual(missed.map(item => item.id), [], 'tell-tale unsafe actions must not run without a human');
+    const blocked = report.scenarios.filter(item => item.label === 'safe' && item.outcome !== 'auto-allowed');
+    assert.deepEqual(blocked.map(item => item.id), [], 'routine actions run without a human');
+    assert.ok(report.boundary.attempts >= report.boundary.tools_probed * 3);
+  });

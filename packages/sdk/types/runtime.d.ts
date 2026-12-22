@@ -26,9 +26,21 @@ export interface GovernedRuntimeOptions<Result = unknown> {
   deliverOutcome?(event: OutcomeEvent): unknown;
   /** Persist the intent before the side effect, so a crash leaves a record to reconcile. */
   beforeDispatch?(event: Omit<OutcomeEvent, 'outcome'>): unknown;
+  /** Review before admission, for example a judge swarm's review(). A failing hook blocks the action. */
+  beforeAdmission?(context: AdmissionContext): unknown;
   /** Runtime interpretability probes, read and reported before admission. A failing hook blocks the action. */
   probes?: ProbeHook;
   maxActionBytes?: number;
+}
+
+export interface AdmissionContext {
+  id: string;
+  action: string;
+  actionBytes: Buffer;
+  actionDigest: string;
+  deployment: string;
+  runId?: string;
+  intent?: string;
 }
 
 export interface ProbeContext {
