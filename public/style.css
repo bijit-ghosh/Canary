@@ -12,6 +12,7 @@ h1 { font-size: clamp(2.1rem, 5vw, 4rem); line-height: 1.04; letter-spacing: -.0
 #login { max-width: 430px; }
 button, input, textarea { font: inherit; border-radius: 7px; }
 button { background: #e9ee8a; color: #202514; border: 1px solid transparent; cursor: pointer; font-weight: 700; padding: .6rem .85rem; }
+.button-link { display: inline-block; color: inherit; font-weight: 700; padding: .6rem .85rem; border: 1px solid currentColor; border-radius: 7px; text-decoration: none; }
 button:disabled { opacity: .55; cursor: wait; }
 .secondary,#refresh,#logout { background: transparent; border-color: #65705d; color: #eaece4; }
 input,textarea { background: #151914; color: inherit; border: 1px solid #65705d; padding: .5rem; max-width: 100%; }

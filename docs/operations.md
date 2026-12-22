@@ -18,6 +18,8 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_DATABASE_URL` | Optional [PostgreSQL storage](postgres.md) in place of SQLite. Use `sslmode=verify-full`. Prefer `PGPASSWORD` to a password in the URL |
 | `CANARY_DATABASE_SCHEMA` | PostgreSQL schema for this workspace, default `public` |
 | `CANARY_RECEIPT_KEY_FILE` | Ed25519 private key (PKCS #8 PEM) for [claim receipts](tool-boundary.md#keys). Without it, a generated key is stored in the database |
+| `CANARY_SCIM_TOKEN` | Optional bearer token for [SCIM provisioning](sso.md) of people, at least 32 characters |
+| `CANARY_SSO_CONFIG` | Optional [single sign-on](sso.md) configuration file; needs SCIM. `CANARY_SSO_CLIENT_SECRET` holds the client secret |
 | `CANARY_METRICS_KEY` | Optional scrape-only key for [`GET /metrics`](observability.md), at least 24 characters |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional OTLP/HTTP collector for [admission traces](observability.md#opentelemetry-traces) |
 | `CANARY_SHUTDOWN_GRACE_MS` | How long SIGTERM waits for in-flight requests, default 10,000 |

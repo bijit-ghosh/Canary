@@ -27,6 +27,8 @@ import { interpretabilityPlane } from './interpretability.js';
 import { runtimeProbes } from './probes.js';
 import { claimReceipts } from './receipts.js';
 import { createTelemetry, routeLabel } from './telemetry.js';
+import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
+import { accessReview, bindingCookie, singleSignOn, SsoError, ssoConfig } from './sso.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
@@ -244,6 +246,13 @@ const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const receipts = transaction(() => claimReceipts({ db, sql, now }));
 const telemetry = createTelemetry({ sql });
+// People: SCIM provisioning from the identity provider, and single sign-on for provisioned users.
+const directory = (settings => settings && scimDirectory({ db, sql, record, now, config: settings }))(scimConfig(process.env));
+const sso = (settings => {
+  if (!settings) return null;
+  if (!directory) throw new Error('Single sign-on needs SCIM provisioning: set CANARY_SCIM_TOKEN.');
+  return singleSignOn({ db, sql, record, now, config: settings, directory });
+})(ssoConfig(process.env));
 const admissionRoutes = { '/api/gates': 'gate', '/api/claims': 'claim', '/api/admissions': 'admission' };
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
@@ -455,6 +464,56 @@ const assets = new Map([
   ['/style.css', ['text/css', 'style.css']],
   ['/favicon.svg', ['image/svg+xml', 'favicon.svg']],
 ]);
+// Browser-facing single sign-on routes. They answer with redirects or short plain-text messages.
+async function handleSso(request, response, url, send) {
+  const path = url.pathname;
+  const plain = (status, message) => {
+    response.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    response.end(message + '\n');
+  };
+  const redirect = location => {
+    response.writeHead(302, { Location: location, 'Referrer-Policy': 'no-referrer' });
+    response.end();
+  };
+  if (request.method === 'GET' && path === '/sso/config') return send(200, { enabled: Boolean(sso) });
+  if (!sso) fail(404, 'Single sign-on is not configured.');
+  try {
+    if (request.method === 'GET' && path === '/sso/login') {
+      const { location, cookie } = transaction(() => sso.begin());
+      response.setHeader('Set-Cookie', cookie);
+      return redirect(location);
+    }
+    if (request.method === 'GET' && path === '/sso/callback') {
+      if (url.searchParams.has('error')) return plain(401, 'The identity provider did not sign you in. Return to Canary and try again.');
+      response.setHeader('Set-Cookie', bindingCookie + '=; Path=/sso/; HttpOnly; SameSite=Lax; Max-Age=0');
+      const login = transaction(() => sso.takeLogin(url.searchParams.get('state'), request.headers.cookie));
+      const claims = await sso.exchange(url.searchParams.get('code'), login);
+      const result = transaction(() => sso.start(claims));
+      if (result.refused) {
+        return plain(403, {
+          not_provisioned: 'Your account has not been provisioned for Canary. Ask your identity administrator for access.',
+          deactivated: 'Your Canary account is deactivated.',
+          conflicting_roles: 'Your account is in more than one Canary role group. Canary needs one role per person, so sign-in is refused until an administrator fixes the assignment.',
+          no_role: 'Your account has no Canary role. Ask your identity administrator to add you to a Canary role group.',
+        }[result.refused]);
+      }
+      // The session token travels in the fragment, which browsers do not send to servers or in
+      // referrers; the dashboard reads it and removes it from the address bar.
+      return redirect('/#sso=' + result.session);
+    }
+    if (request.method === 'POST' && path === '/sso/logout') {
+      const principal = sso.authenticate(request.headers.authorization);
+      if (!principal) fail(401, 'A valid sign-in session is required.');
+      transaction(() => sso.end(principal));
+      return send(200, { ended: true });
+    }
+  } catch (error) {
+    if (error instanceof SsoError) return plain(error.status, error.message);
+    throw error;
+  }
+  fail(404, 'Unknown sign-in route.');
+}
+
 const server = createServer(async (request, response) => {
   const started = performance.now();
   response.on('finish', () => {
@@ -498,7 +557,22 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       return response.end(readFileSync(new URL('../public/' + file, import.meta.url)));
     }
-    const principal = identity.authenticate(request.headers.authorization);
+    if (path === '/scim/v2' || path.startsWith('/scim/v2/')) {
+      if (!directory) fail(404, 'SCIM provisioning is not configured.');
+      try {
+        const result = await directory.handle(request, url, transaction);
+        response.writeHead(result.status, { 'Content-Type': 'application/scim+json', ...(result.location ? { Location: result.location } : {}) });
+        return response.end(result.body === undefined ? undefined : JSON.stringify(result.body));
+      } catch (error) {
+        if (!(error instanceof ScimError)) throw error;
+        response.writeHead(error.status, { 'Content-Type': 'application/scim+json' });
+        return response.end(JSON.stringify(scimErrorBody(error)));
+      }
+    }
+    if (path.startsWith('/sso/')) return await handleSso(request, response, url, send);
+    // A single sign-on session token is checked against the directory; anything else is a key.
+    const ssoPrincipal = sso ? sso.authenticate(request.headers.authorization) : undefined;
+    const principal = ssoPrincipal !== undefined ? ssoPrincipal : identity.authenticate(request.headers.authorization);
     if (!principal) fail(401, 'A valid Canary access key is required.');
     if (!identity.permits(principal, request.method, path)) fail(403, 'This credential is not scoped for the route.');
     const { role } = principal;
@@ -513,6 +587,11 @@ const server = createServer(async (request, response) => {
       try { id = decodeURIComponent(explanationPath[1]); }
       catch { fail(400, 'Invalid gate ID.'); }
       return send(200, safety.explain(field({ id }, 'id')));
+    }
+    if (request.method === 'GET' && path === '/api/access/review') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      if (!directory) fail(404, 'SCIM provisioning is not configured.');
+      return send(200, accessReview({ sql, directory, now, sessions: Boolean(sso) }));
     }
     if (request.method === 'GET' && path === '/api/evidence/anchors') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');

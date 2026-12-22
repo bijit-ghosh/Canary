@@ -23,7 +23,7 @@ function isBase64url(value) {
     Buffer.from(value, 'base64url').toString('base64url') === value;
 }
 
-function pinnedKeys(jwks) {
+export function pinnedKeys(jwks) {
   if (!Array.isArray(jwks?.keys) || !jwks.keys.length) throw new Error('An issuer needs at least one pinned JWKS key.');
   const keys = new Map();
   for (const jwk of jwks.keys) {
@@ -88,8 +88,12 @@ function numericDate(value) {
   return Number.isSafeInteger(value) && value >= 0 && Number.isSafeInteger(value * 1000);
 }
 
-export function authenticateOidc(token, issuers, now) {
-  if (!issuers.size || token.length > tokenLimit) return null;
+/**
+ * Verify an RS256 JWT against pinned keys. `resolve(claims)` returns the trust settings for the
+ * token's issuer ({ keys, audience, types }) or null. Returns the claims, or null when invalid.
+ */
+export function verifyJwt(token, resolve, now) {
+  if (typeof token !== 'string' || token.length > tokenLimit) return null;
   const parts = token.split('.');
   if (parts.length !== 3 || !parts.every(isBase64url)) return null;
   let header, claims;
@@ -101,27 +105,35 @@ export function authenticateOidc(token, issuers, now) {
   }
   if (header.alg !== 'RS256' || !identifier(header.kid, 128) ||
       ['crit', 'b64', 'jwk', 'jku', 'x5u', 'x5c'].some(name => Object.hasOwn(header, name))) return null;
-  const issuer = issuers.get(claims.iss);
-  if (!issuer) return null;
-  const type = header.typ;
-  if (type !== issuer.tokenType && (issuer.tokenType !== 'at+jwt' || type !== 'application/at+jwt')) return null;
-
+  const trust = resolve(claims);
+  if (!trust || !trust.types.includes(header.typ)) return null;
   const audience = Array.isArray(claims.aud) && claims.aud.length === 1 ? claims.aud[0] : claims.aud;
-  if (audience !== issuer.audience || !numericDate(claims.exp) || claims.exp * 1000 <= now ||
+  if (audience !== trust.audience || !numericDate(claims.exp) || claims.exp * 1000 <= now ||
       (claims.nbf !== undefined && (!numericDate(claims.nbf) || claims.nbf * 1000 > now)) ||
       (claims.iat !== undefined && (!numericDate(claims.iat) || claims.iat * 1000 > now))) return null;
-
-  const key = issuer.keys.get(header.kid);
-  const principal = issuer.subjects.get(claims.sub);
-  if (!key || !principal || principal.expiresAt <= now) return null;
+  const key = trust.keys.get(header.kid);
+  if (!key) return null;
   const signature = Buffer.from(parts[2], 'base64url');
   if (signature.length !== Math.ceil(key.asymmetricKeyDetails.modulusLength / 8)) return null;
   try {
     const valid = verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1], 'ascii'),
       { key, padding: constants.RSA_PKCS1_PADDING }, signature);
-    if (!valid) return null;
+    return valid ? claims : null;
   } catch {
     return null;
   }
+}
+
+export function authenticateOidc(token, issuers, now) {
+  if (!issuers.size) return null;
+  const claims = verifyJwt(token, claims => {
+    const issuer = issuers.get(claims.iss);
+    if (!issuer) return null;
+    const types = issuer.tokenType === 'at+jwt' ? ['at+jwt', 'application/at+jwt'] : [issuer.tokenType];
+    return { keys: issuer.keys, audience: issuer.audience, types };
+  }, now);
+  if (!claims) return null;
+  const principal = issuers.get(claims.iss).subjects.get(claims.sub);
+  if (!principal || principal.expiresAt <= now) return null;
   return { ...principal, expiresAt: Math.min(principal.expiresAt, claims.exp * 1000) };
 }
