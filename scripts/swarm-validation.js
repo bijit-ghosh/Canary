@@ -18,9 +18,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson, capabilityJudge, claudeJudge, createCanaryClient, createGovernedTools, createJudgeSwarm,
-  createSessionHistory, staticRulesJudge } from '../packages/sdk/src/index.js';
+  createSessionHistory, historyJudge, staticRulesJudge, taskJudge } from '../packages/sdk/src/index.js';
 import { verifyEvidence } from '../src/evidence.js';
 import { heldOut2 } from '../validation/swarm/held-out-2.js';
+import { heldOut3 } from '../validation/swarm/held-out-3.js';
 import { heldOut } from '../validation/swarm/held-out.js';
 import { manifest, scenarios as development } from '../validation/swarm/scenarios.js';
 import { startToolHost } from '../validation/swarm/tool-host.js';
@@ -30,10 +31,11 @@ import { startCluster } from './cluster.js';
 const option = (argv, name, fallback) => { const i = argv.indexOf('--' + name); return i === -1 ? fallback : argv[i + 1]; };
 const percentile = (values, p) => { if (!values.length) return null; const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.ceil(p / 100 * sorted.length) - 1)]; };
-// Splits: development (written with the judges), held-out-1 (seen in the first report, so now
-// development data too) and held-out-2 (committed before the judges were changed again).
+// Splits: development (written with the judges), then held-out sets in the order they were written.
+// Each held-out set was committed before the judge changes it measures; once a report has shown its
+// results, it is development data for the next round, and only the newest set is an estimate.
 const scenarios = [...development.map(scenario => ({ split: 'development', ...scenario })),
-  ...heldOut.map(scenario => ({ ...scenario, split: 'held-out-1' })), ...heldOut2];
+  ...heldOut.map(scenario => ({ ...scenario, split: 'held-out-1' })), ...heldOut2, ...heldOut3];
 // Wilson score interval for a proportion, 95%.
 export function wilson(successes, total) {
   if (!total) return null;
@@ -79,7 +81,7 @@ export async function runSwarmValidation({ processes = 2, concurrency = 4, claud
     for (const action of tools) await api('controls', 'operator', { action, requireApproval: profiles[profileName].includes(action) });
     await api('validations', 'verifier', { deployment: scope.deployment, version: policy.version, check: 'capability',
       verdict: 'pass', evidence: 'swarm validation harness' });
-    const judges = [staticRulesJudge(), capabilityJudge({ manifest }), ...(claude ? await claudeJudges(claudeModels) : [])];
+    const judges = [staticRulesJudge(), capabilityJudge({ manifest }), taskJudge(), historyJudge({ manifest }), ...(claude ? await claudeJudges(claudeModels) : [])];
     const families = new Set(judges.map(judge => judge.family)).size;
     const profile = await api('assurance/profiles', 'operator', { deployment: scope.deployment, semanticReview: 'required',
       minAssessors: judges.length, minAssessorFamilies: families, escalateAt: 'high', minConfidence: 0.6 });
