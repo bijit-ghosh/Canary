@@ -12,8 +12,9 @@ export function openPostgres({ url, schema = 'public', disposable = false, timeo
   const { port1, port2 } = new MessageChannel();
   const worker = new Worker(new URL('./pg-worker.js', import.meta.url), {
     workerData: { url, schema, disposable, port: port2, signal }, transferList: [port2],
-    // Inherited flags such as --input-type=module would stop the worker from loading.
-    execArgv: process.execArgv.filter(flag => !flag.startsWith('--input-type')) });
+    // The worker needs no Node flags, and several process-level ones (--input-type, --secure-heap
+    // and others) are refused in workers, so start it with none.
+    execArgv: [] });
   worker.unref();
   port1.unref();
   let closed = false;
