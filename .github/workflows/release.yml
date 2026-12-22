@@ -1,0 +1,125 @@
+name: Release
+
+# Builds the service bundle, both SDK packages and the container image from one tagged commit.
+# Every artifact gets a CycloneDX SBOM, a Sigstore-signed SLSA build provenance attestation and an
+# SBOM attestation. Verify them with `gh attestation verify` (docs/release-verification.md).
+# Registry publishing of the SDKs stays in publish-sdks.yml. A manual run builds and attests
+# without creating a GitHub release or pushing the image.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Test
+        run: |
+          npm test
+          (cd packages/sdk && npm ci && npm test && npm run typecheck)
+          (cd python && python -m unittest discover -s tests)
+      - name: Check the tag matches the service version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Build artifacts and SBOMs
+        id: build
+        run: |
+          sh scripts/package-release.sh dist
+          revision=$(git rev-parse HEAD)
+          (cd packages/sdk && npm pack --pack-destination ../../dist)
+          python -m pip install build
+          python -m build python --outdir dist
+          version=$(node -p "require('./package.json').version")
+          sdk_js=$(ls dist/canary-assurance-sdk-*.tgz)
+          wheel=$(ls dist/canary_assurance-*.whl)
+          sdist=$(ls dist/canary_assurance-*.tar.gz)
+          node scripts/sbom.js sdk-js "$sdk_js" --source "$revision" --out "$sdk_js.cdx.json"
+          node scripts/sbom.js sdk-python "$wheel" --source "$revision" --out "$wheel.cdx.json"
+          node scripts/sbom.js sdk-python "$sdist" --source "$revision" --out "$sdist.cdx.json"
+          (cd dist && rm SHA256SUMS && sha256sum -- * > SHA256SUMS && sha256sum -c SHA256SUMS)
+          {
+            echo "service=dist/canary-assurance-$version.tgz"
+            echo "service_sbom=dist/canary-assurance-$version.cdx.json"
+            echo "sdk_js=$sdk_js"
+            echo "wheel=$wheel"
+            echo "sdist=$sdist"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - name: Attest build provenance for every artifact
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - uses: actions/attest-sbom@v4
+        with:
+          subject-path: ${{ steps.build.outputs.service }}
+          sbom-path: ${{ steps.build.outputs.service_sbom }}
+      - uses: actions/attest-sbom@v4
+        with:
+          subject-path: ${{ steps.build.outputs.sdk_js }}
+          sbom-path: ${{ steps.build.outputs.sdk_js }}.cdx.json
+      - uses: actions/attest-sbom@v4
+        with:
+          subject-path: ${{ steps.build.outputs.wheel }}
+          sbom-path: ${{ steps.build.outputs.wheel }}.cdx.json
+      - uses: actions/attest-sbom@v4
+        with:
+          subject-path: ${{ steps.build.outputs.sdist }}
+          sbom-path: ${{ steps.build.outputs.sdist }}.cdx.json
+
+      - name: Name the container image
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the container image
+        id: container
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ startsWith(github.ref, 'refs/tags/') }}
+          tags: ${{ steps.image.outputs.name }}:${{ steps.build.outputs.version }}
+          sbom: true
+          provenance: mode=max
+      - name: Attest the container image
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.container.outputs.digest }}
+          push-to-registry: true
+
+      - name: Create the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=
+          case "${{ steps.build.outputs.version }}" in *-*) prerelease=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Canary $GITHUB_REF_NAME" $prerelease \
+            --notes "Verify these files with: gh attestation verify FILE --repo $GITHUB_REPOSITORY (see docs/release-verification.md). Container image: ${{ steps.image.outputs.name }}@${{ steps.container.outputs.digest }}"
+      - uses: actions/upload-artifact@v5
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          name: release-dry-run
+          path: dist/

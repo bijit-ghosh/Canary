@@ -1,0 +1,55 @@
+# Threat model
+
+This model covers the Canary service, its tool gateway, the JavaScript and Python SDKs, and the release pipeline. It describes the defences Canary has now, the tests that exercise them, and the risks that remain. Review it when a trust boundary changes and at least once per release.
+
+## What Canary protects
+
+| Asset | Why it matters |
+| --- | --- |
+| Admission decisions | A wrong `allow` lets an agent take an action its operators did not authorize |
+| Execution claims and receipts | A forged, replayed or reused authorization lets one approval cover other actions |
+| The hash-chained journal | It is the audit evidence; silent edits would defeat accountability |
+| Role credentials (operator, verifier, ingest, auditor, metrics) | Each role can change or read a different part of the system |
+| Receipt signing key | Whoever holds it can mint receipts that tools accept |
+| Policy, validations, controls and agent revisions | They define what may be admitted |
+| Telemetry | It could leak action content or identifiers if it carried them |
+
+## Trust boundaries
+
+1. **Agent → adapter or gateway.** The agent and its model are untrusted. They can request any action with any arguments.
+2. **Adapter or gateway → Canary.** Trusted integration code holds the ingest credential.
+3. **People and evaluators → Canary.** Operators configure, verifiers attest evidence, auditors export. These roles are kept separate.
+4. **Canary or gateway → tool.** The side-effect boundary. Canary cannot see this network path.
+5. **Canary → telemetry collectors and alert webhooks.** Outbound only.
+6. **Repository → release artifacts.** The build pipeline and its dependencies.
+
+## Threats and defences
+
+| # | Threat | Defence | Evidence |
+| --- | --- | --- | --- |
+| T1 | An agent calls the tool directly and skips Canary | The tool verifies the signed claim receipt for the exact bytes and refuses calls without one. The gateway holds the tool credential, so the agent never sees it. The boundary probe tests this from the agent's environment. | `test/receipts.test.js`, `test/gateway.test.js`, [tool boundary](tool-boundary.md) |
+| T2 | An admitted action is executed with different arguments | The claim and receipt bind the SHA-256 of the exact action bytes. Runtimes dispatch only those bytes. | `test/action-boundary.test.js`, `test/runtime.test.js`, `test/receipts.test.js` |
+| T3 | One authorization is replayed or claimed twice | Claims are single-use and expire after five seconds. Receipts are single-use per verifier. Several processes on one database still claim once. | `test/atomic-admission.test.js`, `test/multi-process.test.js`, `test/receipts.test.js` |
+| T4 | An agent escalates authority by delegating to another agent | A delegate's actions must be a subset of its parent's. Budgets are shared up the chain, depth is limited, and closing or changing a parent revokes the chain. | `test/delegation.test.js` |
+| T5 | A model judge or advisor is manipulated into approving | Advisors can only escalate or deny. They never allow. Escalations need digest-bound human approval. | `test/advisory-isolation.test.js`, `test/assurance-modes.test.js` |
+| T6 | An approval is reused for a changed action, or after revocation | Approvals are bound to the action digest. Revoking an approval blocks its event ID at admission and claim. A quorum of two distinct reviewers is optional. | `test/approval-revocation.test.js`, `test/approval-queue.test.js` |
+| T7 | A stolen or over-broad credential is misused | Roles are separate, and named credentials can carry route allowlists, deployment scopes and expiry. Keys are compared as SHA-256 digests in constant time. OIDC workload identity avoids static keys. | `test/identity.test.js`, `test/identity-rotation.test.js`, `test/oidc.test.js`, `test/deployment-scope.test.js` |
+| T8 | Someone edits or deletes journal history | Each entry hashes the previous one. Checkpoints and external anchors let auditors detect rewrites offline, and recovery verifies restored databases. | `test/evidence.test.js`, `test/recovery.test.js`, [evidence verification](evidence-verification.md) |
+| T9 | Admission continues during an incident or on stale evidence | Incidents, pauses and validation freshness are checked at gate and again at claim. Runtime-monitor holds can block new admissions. | `test/safety.test.js`, `test/emergency-hold.test.js`, `test/runtime-monitor.test.js` |
+| T10 | Receipts are forged after the signing key leaks | `CANARY_RECEIPT_KEY_FILE` keeps the key out of the database. Rotation publishes the old public key only until its receipts expire. Receipts last at most five seconds. | `test/receipts.test.js`, [keys](tool-boundary.md#keys) |
+| T11 | Telemetry leaks sensitive content | Metric labels and span attributes are limited to route templates, names, decisions and Canary-written reasons. Action bytes, approval references and credentials are never included. | `test/telemetry.test.js` |
+| T12 | Request floods or oversized bodies | JSON bodies are capped at 16 KiB, the tool gateway caps its input, and claims expire quickly. Rate limiting belongs to the ingress proxy. | `test/gateway.test.js` |
+| T13 | A tampered release or dependency | The service and SDKs have no runtime package dependencies. Releases carry SHA-256 sums, CycloneDX SBOMs, Sigstore build provenance and SBOM attestations. npm and PyPI publishing use trusted publishing without long-lived tokens. | [release verification](release-verification.md), `.github/workflows/release.yml` |
+
+## Residual risks
+
+- **Tools that do not verify receipts.** For those tools, exclusivity depends on network controls and on keeping the credential away from the agent. Canary cannot detect a direct call.
+- **A compromised ingest integration.** Trusted adapter code that holds the ingest key can request admission for any action its scope allows. Scope ingest credentials narrowly, and use per-gateway principals.
+- **Collusion between roles.** An operator and a verifier who collude can approve changes together. Role separation detects mistakes and single bad actors, not coordinated insiders. The journal records who did what.
+- **Semantic harm within an allowed action.** Canary decides whether an action may run, not whether its content is wise. Advisory review and human approval reduce this risk; they do not remove it.
+- **Single host.** SQLite keeps the journal on one host. Losing it without a backup loses evidence after the last backup. See [recovery](recovery.md).
+- **Not yet independently assessed.** No external penetration test or audit has been performed. This model is the maintainers' own analysis.
+
+## Keeping this model current
+
+Add a row when you add a trust boundary, a credential type or a way to admit actions. Link the test that exercises the defence. Remove a residual risk only when a defence and its test exist.
