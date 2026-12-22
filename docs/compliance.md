@@ -11,6 +11,33 @@ The register connects a requirement from an enterprise’s internal policy, cont
 
 Each mapping covers one action on one deployment. Use separate mappings to collect evidence across multiple actions or deployments. The register provides a point-in-time assessment. [Responsible scaling policies and action controls](responsible-scaling.md) govern admission. A passing sample supports the reviewer’s conclusion for its recorded scope and time.
 
+## Framework packs
+
+Packs in [`compliance/packs/`](../compliance/packs/) map framework requirements to the Canary evidence behind them. Each requirement also lists the work the organisation must do outside Canary. Two packs are included:
+
+| Pack | Covers |
+| --- | --- |
+| [`eu-ai-act.json`](../compliance/packs/eu-ai-act.json) | Regulation (EU) 2024/1689: Articles 9, 12, 14(4)(d), 14(4)(e), 15, 26(5), 26(6), 72 and 73 |
+| [`nist-ai-rmf.json`](../compliance/packs/nist-ai-rmf.json) | AI RMF 1.0: GOVERN 1.5 and 2.1, MAP 3.5, MEASURE 2.4, 2.7 and 2.9, MANAGE 2.4, 4.1 and 4.3 |
+
+The packs are indicative mappings, not legal advice or a conformity assessment. Titles are paraphrased; read the source text. Your counsel and compliance owners decide applicability and interpretation.
+
+Print a pack's evidence map, check the plan, then publish it for the actions of one deployment:
+
+```bash
+node scripts/compliance-pack.js show compliance/packs/eu-ai-act.json
+```
+
+```bash
+node scripts/compliance-pack.js apply compliance/packs/eu-ai-act.json --deployment support-assistant --actions issue_refund,send_email --owner "AI governance" --dry-run
+```
+
+```bash
+CANARY_URL=https://canary.example CANARY_OPERATOR_KEY=... node scripts/compliance-pack.js apply compliance/packs/eu-ai-act.json --deployment support-assistant --actions issue_refund,send_email --owner "AI governance"
+```
+
+Each requirement becomes one mapping per action. Reapplying an unchanged pack keeps the mapping versions. Verifiers then assess each mapping as usual. To write your own pack, copy the format (`canary-compliance-pack.v1`); `loadPack` validates it.
+
 ## API
 
 | Endpoint | Role | Body |
