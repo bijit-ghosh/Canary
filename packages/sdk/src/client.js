@@ -83,6 +83,11 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
       return (await request('probe-readings', { id, deployment, actionDigest, probe, probeVersion, score,
         ...(detail == null ? {} : { detail }) })).result;
     },
+    /** Submit one judge's advice for an attempt (advisor credential). */
+    async advise({ id, deployment, actionDigest, assessor, assessorFamily, assessorVersion, risk, confidence, rationale, evidence }) {
+      return (await request('advisories', { id, deployment, actionDigest, assessor, assessorFamily, assessorVersion, risk,
+        confidence, rationale, ...(evidence == null ? {} : { evidence }) })).result;
+    },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;
     },

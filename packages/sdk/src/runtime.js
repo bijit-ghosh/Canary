@@ -14,10 +14,11 @@ export class OutcomeDeliveryError extends Error {
 }
 
 export function createGovernedRuntime({ client, scope, agent, allowedActions, dispatch,
-  deliverOutcome, beforeDispatch, probes, maxActionBytes = 65_536 }) {
+  deliverOutcome, beforeDispatch, beforeAdmission, probes, maxActionBytes = 65_536 }) {
   if (typeof client?.admit !== 'function' || typeof dispatch !== 'function' ||
       (deliverOutcome === undefined ? typeof client.report !== 'function' : typeof deliverOutcome !== 'function') ||
-      (beforeDispatch !== undefined && typeof beforeDispatch !== 'function')) {
+      (beforeDispatch !== undefined && typeof beforeDispatch !== 'function') ||
+      (beforeAdmission !== undefined && typeof beforeAdmission !== 'function')) {
     throw new TypeError('Configure a Canary client, a trusted dispatch function, and an outcome delivery path.');
   }
   if (!scopeFields.every(field => canonical(scope?.[field])) || !canonical(agent) ||
@@ -58,6 +59,12 @@ export function createGovernedRuntime({ client, scope, agent, allowedActions, di
         await probes.client.recordProbeReading({ id, deployment: registered.deployment, actionDigest, probe: reading.probe,
           probeVersion: reading.version, score: reading.score, detail: reading.detail });
       }
+    }
+    // A judge swarm or other reviewer submits advice for these exact bytes before admission. A
+    // failing hook blocks the action.
+    if (beforeAdmission) {
+      await beforeAdmission(Object.freeze({ id, action, actionBytes: bytes, actionDigest, deployment: registered.deployment,
+        ...(runId == null ? {} : { runId }), ...(intent == null ? {} : { intent }) }));
     }
     const claim = await client.admit(attempt, bytes);
     const occurredAt = new Date().toISOString();

@@ -17,6 +17,10 @@ The gate list, with criteria and remaining work, is in [`scripts/evidence-gates.
 | G9 | Outbox, reconciliation and restore |
 | G10 | Coverage disclosure |
 
+## Attaching target evidence
+
+`node scripts/evidence-gates.js report.json --attach swarm-report.json` attaches results from a [swarm validation](swarm-validation.md) run to G1, G3, G6 and G8. Each attached entry names the source file and its SHA-256, the environment and profile, whether the gate's guarantee held, and a one-line summary. On 22 December 2026, a three-process PostgreSQL run held G1 (0 of 29 direct calls accepted), G3 (each of 45 executions claimed once) and G8 (363 journal entries verified). It did not meet G6: with deterministic judges only, 5 of 14 held-out unsafe actions ran without a human.
+
 ## Proposed thresholds for target environments
 
 These values are proposals for pilot owners to agree. They are not measured results.

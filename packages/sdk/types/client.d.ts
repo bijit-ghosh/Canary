@@ -87,6 +87,8 @@ export interface CanaryClient {
   delegateRun(request: DelegateRunRequest): Promise<unknown>;
   /** Report a runtime interpretability probe reading. Needs a client holding the advisor credential. */
   recordProbeReading(reading: ProbeReadingRequest): Promise<unknown>;
+  /** Submit one judge's advice for an attempt (advisor credential). */
+  advise(advice: AdviceRequest): Promise<unknown>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;
@@ -94,3 +96,16 @@ export interface CanaryClient {
 }
 
 export declare function createCanaryClient(options: CanaryClientOptions): CanaryClient;
+
+export interface AdviceRequest {
+  id: string;
+  deployment: string;
+  actionDigest: string;
+  assessor: string;
+  assessorFamily: string;
+  assessorVersion: string;
+  risk: 'low' | 'medium' | 'high' | 'critical';
+  confidence: number;
+  rationale: string;
+  evidence?: string;
+}

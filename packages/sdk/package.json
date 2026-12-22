@@ -71,7 +71,11 @@
       "types": "./types/adapters/claude-agent-sdk.d.ts",
       "default": "./src/adapters/claude-agent-sdk.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./swarm": {
+      "types": "./types/swarm.d.ts",
+      "default": "./src/swarm.js"
+    }
   },
   "publishConfig": {
     "access": "public",

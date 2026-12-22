@@ -61,6 +61,20 @@ const hooks = claudeAgentHooks({ client, scope, agent: 'coding-agent', actions: 
 
 `claudeAgentHooks` admits each built-in tool call under its tool-use ID and records the outcome. The SDK process still holds the capability, so the hooks are an admission check, not an exclusive execution boundary. Use governed tools or the [credential-holding gateway](../../docs/tool-gateway.md) for actions that must never run without a claim.
 
+## Judge swarm
+
+`createJudgeSwarm` runs judges on each action before admission and records their advice in Canary. Pass `swarm.review` as `beforeAdmission`. Under a `required` semantic-review profile, Canary refuses unreviewed actions and holds high-risk ones for a human.
+
+```js
+import { capabilityJudge, createJudgeSwarm, staticRulesJudge } from 'canary-assurance-sdk';
+
+const swarm = createJudgeSwarm({ client: advisorClient, deployment: 'support-bot',
+  judges: [staticRulesJudge(), capabilityJudge({ manifest })] });
+const tools = createGovernedTools({ client, scope, tools: definitions, beforeAdmission: swarm.review });
+```
+
+`claudeJudge({ anthropic })` adds a Claude model as a judge. Measured results and limits are in [swarm validation](../../docs/swarm-validation.md).
+
 ## Other entry points
 
 | Import | Purpose |
@@ -68,6 +82,7 @@ const hooks = claudeAgentHooks({ client, scope, agent: 'coding-agent', actions: 
 | `canary-assurance-sdk/client` | `createCanaryClient`, `digestAction` |
 | `canary-assurance-sdk/runtime` | `createGovernedRuntime` for one trusted dispatch function |
 | `canary-assurance-sdk/canonical` | `canonicalJson`, byte-identical to the Python SDK |
+| `canary-assurance-sdk/swarm` | `createJudgeSwarm`, `staticRulesJudge`, `capabilityJudge`, `claudeJudge` |
 | `canary-assurance-sdk/tool-connectors` | MCP connector for the Canary tool gateway |
 
 The [SDK guide](../../docs/sdk.md) covers deployment registration, approvals, attempt IDs and the enforcement boundary. The Python SDK is in [`python/`](../../python/README.md).

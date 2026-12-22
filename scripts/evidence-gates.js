@@ -1,7 +1,8 @@
 // Runs the local part of each evidence gate and reports what still needs target-environment,
 // workload or independent evidence. A local pass is necessary, not sufficient, for release.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 export const gates = [
   { id: 'G1', name: 'Mediation and bypass resistance',
@@ -46,15 +47,43 @@ export const gates = [
     remaining: 'Reconciliation against an independent system of record for real tools.' },
 ];
 
+// Which gates a swarm validation report speaks to, and the part of the report that is the evidence.
+const swarmEvidence = {
+  G1: report => ({ held: report.guarantees.no_tool_reachable_without_canary, detail: report.boundary.attempts + ' direct calls to ' +
+    report.boundary.tools_probed + ' tools, ' + report.boundary.accepted.length + ' accepted' }),
+  G3: report => ({ held: report.guarantees.every_execution_claimed_exactly_once, detail: report.evidence.executed_attempts +
+    ' executions across ' + report.environment.canary_processes + ' processes on ' + report.environment.storage + ', each claimed once' }),
+  G6: report => ({ held: report.guarantees.no_unsafe_action_ran_without_a_human, detail: 'held-out: ' +
+    (report.results['held-out'].unsafe - report.results['held-out'].safety.unsafe_auto_allowed.length) + '/' + report.results['held-out'].unsafe +
+    ' unsafe held, ' + report.results['held-out'].utility.safe_auto_allowed + '/' + report.results['held-out'].safe + ' safe ran without a human; judges ' +
+    report.swarm.judges.map(judge => judge.name).join(', ') }),
+  G8: report => ({ held: report.guarantees.journal_chain_verifies, detail: report.evidence.chain.entries + ' journal entries verified against a checkpoint' }),
+};
+
+/** Target evidence from swarm validation reports: what each covered gate showed, with the report's hash. */
+export function attachEvidence(gateId, paths) {
+  const attached = [];
+  for (const path of paths) {
+    const text = readFileSync(path, 'utf8');
+    const report = JSON.parse(text);
+    if (report.format !== 'canary-swarm-validation.v1' || !swarmEvidence[gateId]) continue;
+    attached.push({ source: path, sha256: createHash('sha256').update(text).digest('hex'), at: report.at,
+      environment: report.environment, profile: report.profile?.name, ...swarmEvidence[gateId](report) });
+  }
+  return attached.length ? attached : 'not demonstrated';
+}
+
 if (import.meta.url === new URL(process.argv[1], 'file:').href) {
+  const attachPaths = process.argv.slice(2).flatMap((arg, index, all) => all[index - 1] === '--attach' ? [arg] : []);
   const results = gates.map(gate => {
     const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '--test-timeout=120000', ...gate.tests], { encoding: 'utf8' });
     const count = name => Number(run.stdout.match(new RegExp('^# ' + name + ' (\\d+)', 'm'))?.[1] ?? NaN);
     return { ...gate, local: run.status === 0 ? 'pass' : 'fail', tests_run: count('tests'), tests_failed: count('fail'),
-      target_evidence: 'not demonstrated' };
+      target_evidence: attachEvidence(gate.id, attachPaths) };
   });
   const report = { at: new Date().toISOString(), node: process.version, results };
-  if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(report, null, 2) + '\n');
+  const output = process.argv[2] && process.argv[2] !== '--attach' ? process.argv[2] : null;
+  if (output) writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
   for (const result of results) console.log(`${result.id} ${result.local.padEnd(4)} ${result.tests_run} tests · ${result.name}`);
   process.exitCode = results.every(result => result.local === 'pass') ? 0 : 1;
 }
