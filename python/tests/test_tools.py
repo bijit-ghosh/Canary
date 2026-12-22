@@ -116,3 +116,31 @@ class ReceiptAndDelegationTest(CanaryServerTest):
         self.assertEqual(governed.execute("draft", {}), "drafted")
         with self.assertRaisesRegex(CanaryBlockedError, "budget exhausted"):
             governed.execute("draft", {})
+
+
+class TraceparentTest(unittest.TestCase):
+    def test_a_valid_traceparent_is_forwarded_and_an_invalid_one_dropped(self):
+        import http.server
+        import threading
+
+        seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(self.headers.get("traceparent"))
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(201)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        origin = f"http://127.0.0.1:{server.server_port}"
+        parent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+        CanaryClient(origin, "k", traceparent=lambda: parent).report({"id": "x"})
+        CanaryClient(origin, "k", traceparent="not-a-traceparent").report({"id": "y"})
+        self.assertEqual(seen, [parent, None])

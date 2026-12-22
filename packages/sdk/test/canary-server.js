@@ -6,17 +6,28 @@ import { fileURLToPath } from 'node:url';
 const serverPath = fileURLToPath(new URL('../../../src/server.js', import.meta.url));
 
 export async function startCanary(t, env = {}) {
-  const port = String(40000 + Math.floor(Math.random() * 5000));
-  const server = spawn(process.execPath, [serverPath, '--demo'], {
-    env: { ...process.env, CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: port, CANARY_DEMO: '', ...env },
-    stdio: ['ignore', 'ignore', 'pipe'] });
+  // Port 0 and a reported port: random ports could collide between parallel test files.
+  const server = spawn(process.execPath, ['--input-type=module', '-e', `
+    const { server } = await import(${JSON.stringify(new URL('file://' + serverPath).href)});
+    const { once } = await import('node:events');
+    if (!server.listening) await once(server, 'listening');
+    process.stdout.write('PORT ' + server.address().port + '\\n');
+  `], { env: { ...process.env, CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: '0', CANARY_DEMO: '1', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'] });
   t.after(() => { if (server.exitCode === null) { server.kill(); return once(server, 'exit'); } });
+  let errors = '';
+  server.stderr.on('data', chunk => { errors += chunk; });
+  const port = await new Promise((resolve, reject) => {
+    let output = '';
+    const timer = setTimeout(() => reject(new Error('Canary demo server did not start: ' + errors)), 30_000);
+    server.stdout.on('data', chunk => {
+      output += chunk;
+      const found = output.match(/PORT (\d+)/)?.[1];
+      if (found) { clearTimeout(timer); resolve(found); }
+    });
+    server.once('exit', code => { clearTimeout(timer); reject(new Error('Canary demo server did not start (exit ' + code + '): ' + errors)); });
+  });
   const baseUrl = 'http://127.0.0.1:' + port;
-  for (let attempt = 0; ; attempt++) {
-    try { if ((await fetch(baseUrl + '/healthz')).ok) break; } catch {}
-    if (attempt > 150) throw new Error('Canary demo server did not start');
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
   async function api(path, role, body) {
     const response = await fetch(baseUrl + '/api/' + path, {
       method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),

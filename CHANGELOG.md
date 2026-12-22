@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added Prometheus metrics at `GET /metrics` (operator, verifier or a scrape-only `CANARY_METRICS_KEY`): request counts and latency by bounded route, admission decisions by deployment, outcomes, journal size, active incidents and open runs.
+- Added optional OpenTelemetry trace export over OTLP/HTTP JSON, with one span per gate, claim and admission. Canary continues a W3C `traceparent` and returns its own. The JavaScript and Python clients accept a `traceparent` value or function. Telemetry never includes action bytes, approval references or credentials.
+- Added `GET /readyz`, and a graceful drain on SIGTERM or SIGINT that finishes in-flight requests, flushes spans and closes the database.
+- Prepared SQL statements are now cached. On the reference container, single-process admissions rose from 583 to about 930 per second, and sequential p50 fell from 1.85 to 1.31 ms.
+- Added `npm run bench` and a recorded reference report. A multi-process test shows several processes on one database claim each attempt once and keep one journal chain. Extra processes help availability, not throughput.
+- Test servers now bind port 0 and report it, removing port collisions between parallel test files.
+
 - Added signed claim receipts. Every claim carries an Ed25519 receipt bound to the attempt, deployment, action, exact action digest and expiry. `GET /api/receipts/keys` publishes the public keys, and keys can come from a file and be rotated. The gateway forwards receipts as `Canary-Receipt`, and the SDKs pass them to governed tools.
 - Added a tool-side receipt verifier (`canary-assurance-sdk/receipts`) with replay protection, a reference receipt-verifying tool, and `npm run boundary:probe`. The probe checks from the agent's environment that calls without a valid receipt, with a forged or replayed one, or with changed bytes are refused.
 - Added delegated agent runs. A child run receives a subset of its parent's actions, shares its parent's claim budget, is blocked when any delegating run closes or its revision changes, and is limited to four levels. Traces and monitoring cover the whole chain. Added `delegateRun` and `delegate_run` to the SDKs.

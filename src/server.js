@@ -24,6 +24,7 @@ import { runtimeMonitor } from './runtime-monitor.js';
 import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
 import { interpretabilityPlane } from './interpretability.js';
 import { claimReceipts } from './receipts.js';
+import { createTelemetry, routeLabel } from './telemetry.js';
 
 const demo = process.env.CANARY_DEMO === '1' || process.argv.includes('--demo');
 const dashboardEnabled = process.env.CANARY_DASHBOARD !== '0';
@@ -74,7 +75,19 @@ db.exec(`
     data TEXT NOT NULL, previous_hash TEXT NOT NULL, hash TEXT NOT NULL
   );
 `);
-const sql = statement => db.prepare(statement);
+// Prepared statements are reused: preparation was the largest single CPU cost per admission. The
+// cache is bounded because a few callers build statement text; node:sqlite resets a statement after
+// each get, all or run, and nothing in Canary iterates a statement while reusing it.
+const statements = new Map();
+const sql = statement => {
+  let prepared = statements.get(statement);
+  if (!prepared) {
+    if (statements.size >= 1000) statements.clear();
+    prepared = db.prepare(statement);
+    statements.set(statement, prepared);
+  }
+  return prepared;
+};
 const now = () => new Date().toISOString();
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
@@ -225,6 +238,8 @@ const assurance = modelAssurance({ db, sql, field, fail, now, record });
 const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const receipts = transaction(() => claimReceipts({ db, sql, now }));
+const telemetry = createTelemetry({ sql });
+const admissionRoutes = { '/api/gates': 'gate', '/api/claims': 'claim', '/api/admissions': 'admission' };
 const coverage = coverageReview({ sql, field, fail, now, actionDigest, simulate: safety.simulate });
 
 // Records where a journal checkpoint was published outside Canary (for example a transparency
@@ -436,6 +451,14 @@ const assets = new Map([
   ['/favicon.svg', ['image/svg+xml', 'favicon.svg']],
 ]);
 const server = createServer(async (request, response) => {
+  const started = performance.now();
+  response.on('finish', () => {
+    let route = 'other';
+    try { route = routeLabel(request.method, new URL(request.url, 'http://localhost').pathname); } catch {}
+    telemetry.count('canary_http_requests_total', { route, status: Math.floor(response.statusCode / 100) + 'xx' });
+    telemetry.observe('canary_http_request_duration_seconds', { route }, (performance.now() - started) / 1000);
+  });
+  if (draining) response.setHeader('Connection', 'close');
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -446,12 +469,24 @@ const server = createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
     const path = url.pathname;
+    if (request.method === 'GET' && path === '/readyz') {
+      if (draining) return send(503, { status: 'draining' });
+      sql('SELECT 1 FROM journal LIMIT 1').get();
+      return send(200, { status: 'ready' });
+    }
     if (request.method === 'GET' && path === '/healthz') {
       sql('SELECT 1 FROM journal LIMIT 1').get();
       return send(200, { status: 'ok' });
     }
     // Public keys only: tools fetch them to verify claim receipts without a Canary credential.
     if (request.method === 'GET' && path === '/api/receipts/keys') return send(200, receipts.keys());
+    const sendMetrics = () => {
+      response.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
+      return response.end(telemetry.render());
+    };
+    if (request.method === 'GET' && path === '/metrics' && telemetry.authorizedScrape(request.headers.authorization)) {
+      return sendMetrics();
+    }
     if (request.method === 'GET' && assets.has(path)) {
       if (!dashboardEnabled) fail(404, 'Dashboard is disabled.');
       const [type, file] = assets.get(path);
@@ -462,6 +497,10 @@ const server = createServer(async (request, response) => {
     if (!principal) fail(401, 'A valid Canary access key is required.');
     if (!identity.permits(principal, request.method, path)) fail(403, 'This credential is not scoped for the route.');
     const { role } = principal;
+    if (request.method === 'GET' && path === '/metrics') {
+      if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator, verifier or metrics key is required.');
+      return sendMetrics();
+    }
     const explanationPath = path.match(/^\/api\/gates\/([^/]+)\/explanation$/);
     if (request.method === 'GET' && explanationPath) {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
@@ -673,10 +712,30 @@ const server = createServer(async (request, response) => {
     if (role !== required) fail(403, 'This action requires the ' + required + ' key.');
     const body = await jsonBody(request);
     if (principal.expiresAt <= Date.now()) fail(401, 'A valid Canary access key is required.');
-    const result = requestIdentity.run(principal, () => transaction(() => {
-      requireWriteDeploymentScope(principal, path, body);
-      return operation(body);
-    }));
+    const kind = admissionRoutes[path];
+    const span = kind ? telemetry.startSpan('canary.' + kind, request.headers.traceparent) : null;
+    if (span) response.setHeader('traceparent', '00-' + span.traceId + '-' + span.spanId + '-01');
+    let result;
+    try {
+      result = requestIdentity.run(principal, () => transaction(() => {
+        requireWriteDeploymentScope(principal, path, body);
+        return operation(body);
+      }));
+    } catch (error) {
+      if (span) telemetry.endSpan(span, { 'canary.route': kind, 'http.response.status_code': error.status ?? 500 }, error.message);
+      throw error;
+    }
+    if (span) {
+      const id = typeof body.id === 'string' ? body.id : null;
+      const gate = id ? sql('SELECT deployment, request FROM gates WHERE event_id = ?').get(id) : null;
+      const deployment = gate?.deployment ?? 'unknown';
+      const decision = result.data?.decision ?? 'deny';
+      telemetry.count('canary_admission_decisions_total', { route: kind, deployment, decision });
+      telemetry.endSpan(span, { 'canary.route': kind, 'canary.event_id': id, 'canary.deployment': deployment,
+        'canary.action': gate ? JSON.parse(gate.request).action : null, 'canary.decision': decision,
+        'canary.reason': result.data?.reason ?? null, 'http.response.status_code': result.status ?? 200 });
+    }
+    if (path === '/api/events') telemetry.count('canary_outcomes_total', { result: result.data?.result ?? 'unknown' });
     send(result.status ?? 200, result.data);
   } catch (error) {
     if (!error.status) console.error(error);
@@ -709,5 +768,27 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
   });
 }
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');
+
+// Graceful drain for rolling restarts: /readyz turns 503, new connections are refused, requests in
+// flight finish (each admission is one short transaction), spans are flushed, then the process exits.
+let draining = false;
+const shutdownGraceMs = Number(process.env.CANARY_SHUTDOWN_GRACE_MS ?? 10_000);
+function drain(signal) {
+  if (draining) return;
+  draining = true;
+  console.error(`Canary received ${signal}; draining for up to ${shutdownGraceMs} ms.`);
+  const force = setTimeout(() => server.closeAllConnections(), shutdownGraceMs);
+  force.unref();
+  server.close(async () => {
+    clearTimeout(force);
+    await telemetry.flush().catch(() => {});
+    telemetry.close();
+    db.close();
+    process.exit(0);
+  });
+  server.closeIdleConnections();
+}
+process.once('SIGTERM', () => drain('SIGTERM'));
+process.once('SIGINT', () => drain('SIGINT'));
 
 export { server };

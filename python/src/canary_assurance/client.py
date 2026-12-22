@@ -8,7 +8,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
-from typing import Any, Mapping
+import re
+from typing import Any, Callable, Mapping
+
+_TRACEPARENT = re.compile(r"^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$")
 
 
 def digest_action(action_bytes: bytes | str) -> str:
@@ -43,7 +46,8 @@ def _parse_time(value: Any) -> datetime | None:
 class CanaryClient:
     """Admit actions, record outcomes and request approvals with an ingest credential."""
 
-    def __init__(self, base_url: str, key: str, timeout: float = 5.0):
+    def __init__(self, base_url: str, key: str, timeout: float = 5.0,
+                 traceparent: str | Callable[[], str | None] | None = None):
         origin = urllib.parse.urlsplit(base_url)
         if (origin.scheme not in ("http", "https") or not origin.hostname or origin.username or origin.password
                 or origin.path not in ("", "/") or origin.query or origin.fragment):
@@ -54,10 +58,15 @@ class CanaryClient:
         self._key = key
         self._timeout = timeout
         self._opener = urllib.request.build_opener(_NoRedirect)
+        # W3C traceparent, or a callable returning the current one, so Canary spans join the caller's trace.
+        self._traceparent = traceparent
 
     def _request(self, path: str, body: Mapping[str, Any] | None = None) -> tuple[int, Any]:
         data = None if body is None else json.dumps(body).encode("utf-8")
         headers = {"Authorization": "Bearer " + self._key}
+        parent = self._traceparent() if callable(self._traceparent) else self._traceparent
+        if isinstance(parent, str) and _TRACEPARENT.match(parent):
+            headers["traceparent"] = parent
         if data is not None:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(self._origin + "/api/" + path, data=data, headers=headers,

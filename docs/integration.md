@@ -28,6 +28,8 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/admissions` | Ingest | [Atomic gate and execution claim](atomic-admission.md), with a claim receipt |
 | `POST /api/claims` | Ingest | Reserved action `id` and `actionDigest`. A 201 response includes a signed [claim receipt](tool-boundary.md#claim-receipts) |
 | `GET /api/receipts/keys` | None | Published Ed25519 receipt keys with key IDs |
+| `GET /readyz` | None | 200 when ready, 503 while draining |
+| `GET /metrics` | Operator, verifier or metrics key | [Prometheus metrics](observability.md) |
 | `POST /api/events` | Ingest | Gate request fields plus `agent`, `outcome` (`succeeded`, `failed`), ISO 8601 `occurredAt` with timezone |
 | `POST /api/remediate` | Operator | Original event `id`, `owner`, `note` |
 | `POST /api/verify` | Verifier | Original event `id`, `decision` (`verify`, `reopen`), `note`, `retestId` for verification |
