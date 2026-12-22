@@ -72,6 +72,14 @@ jobs:
           python -m unittest discover -s tests
       - name: Multi-process benchmark smoke run
         run: node scripts/benchmark.js --processes 1,2 --requests 300 --sequential 50 > /dev/null
+      - name: Database outage drill (restart PostgreSQL under load)
+        run: node scripts/outage-drill.js --disrupt "docker restart ${{ job.services.postgres.id }}" --seconds 30 --report outage-drill.json
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: outage-drill
+          path: outage-drill.json
+          if-no-files-found: ignore
 
   sdk-js:
     runs-on: ubuntu-latest

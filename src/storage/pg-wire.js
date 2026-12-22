@@ -28,6 +28,8 @@ export function parseConnectionString(url) {
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) throw new Error('Use a postgres:// connection string.');
   const sslmode = parsed.searchParams.get('sslmode') ?? 'prefer';
   if (!['disable', 'prefer', 'require', 'verify-ca', 'verify-full'].includes(sslmode)) throw new Error('Unsupported sslmode ' + sslmode + '.');
+  const connectTimeout = Number(parsed.searchParams.get('connect_timeout') || 10);
+  if (!Number.isFinite(connectTimeout) || connectTimeout <= 0) throw new Error('connect_timeout must be a positive number of seconds.');
   // libpq style: ?host=/var/run/postgresql selects a Unix-domain socket directory.
   const socketDirectory = parsed.searchParams.get('host');
   return {
@@ -38,6 +40,8 @@ export function parseConnectionString(url) {
     database: decodeURIComponent(parsed.pathname.replace(/^\//, '') || parsed.username || 'postgres'),
     sslmode,
     sslrootcert: parsed.searchParams.get('sslrootcert'),
+    // libpq's connect_timeout, in seconds. Canary defaults to 10 so an unreachable server fails promptly.
+    connectTimeoutMs: connectTimeout * 1000,
   };
 }
 
@@ -49,11 +53,28 @@ const message = (type, ...parts) => {
   return Buffer.concat([Buffer.from(type, 'ascii'), int32(body.length + 4), body]);
 };
 
-export async function connectPostgres(config, { statementCacheSize = 500 } = {}) {
+// Connect and authenticate, or fail within the connect timeout: a server that never answers, or
+// hangs up during the handshake, must not leave the caller waiting.
+export async function connectPostgres(config, options = {}) {
+  const timeoutMs = options.connectTimeoutMs ?? config.connectTimeoutMs ?? 10_000;
+  const sockets = [];
+  const timer = setTimeout(() => {
+    const error = Object.assign(new Error('Connecting to PostgreSQL timed out after ' + timeoutMs + ' ms.'), { code: 'ETIMEDOUT' });
+    for (const socket of sockets) socket.destroy(error);
+  }, timeoutMs);
+  try {
+    return await establish(config, options, sockets);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function establish(config, { statementCacheSize = 500 }, sockets) {
   let socket = await new Promise((resolve, reject) => {
     const raw = config.host.startsWith('/')
       ? netConnect({ path: config.host.replace(/\/$/, '') + '/.s.PGSQL.' + config.port })
       : netConnect({ host: config.host, port: config.port });
+    sockets.push(raw);
     raw.once('connect', () => resolve(raw));
     raw.once('error', reject);
   });
@@ -64,6 +85,7 @@ export async function connectPostgres(config, { statementCacheSize = 500 } = {})
     const answer = await new Promise((resolve, reject) => {
       socket.once('data', data => resolve(String.fromCharCode(data[0])));
       socket.once('error', reject);
+      socket.once('close', () => reject(new Error('The PostgreSQL connection closed during TLS negotiation.')));
     });
     if (answer === 'S') {
       const verify = config.sslmode === 'verify-ca' || config.sslmode === 'verify-full';
@@ -73,6 +95,7 @@ export async function connectPostgres(config, { statementCacheSize = 500 } = {})
         const secure = tlsConnect({ socket, ...(isIP(config.host) ? {} : { servername: config.host }), rejectUnauthorized: verify,
           ...(config.sslrootcert ? { ca: readFileSync(config.sslrootcert) } : {}),
           checkServerIdentity: (_, certificate) => config.sslmode === 'verify-full' ? checkServerIdentity(config.host, certificate) : undefined });
+        sockets.push(secure);
         secure.once('secureConnect', () => resolve(secure));
         secure.once('error', reject);
       });

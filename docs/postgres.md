@@ -14,7 +14,7 @@ Canary still has no runtime dependencies. It speaks the PostgreSQL wire protocol
 
 | Variable | Purpose |
 | --- | --- |
-| `CANARY_DATABASE_URL` | `postgres://user[:password]@host[:port]/database[?options]`. Options: `sslmode`, `sslrootcert`, and `host` for a Unix socket directory, e.g. `postgres://canary@/canary?host=/var/run/postgresql`. With this set, `CANARY_DB` is ignored. |
+| `CANARY_DATABASE_URL` | `postgres://user[:password]@host[:port]/database[?options]`. Options: `sslmode`, `sslrootcert`, `connect_timeout` (seconds, default 10), and `host` for a Unix socket directory, e.g. `postgres://canary@/canary?host=/var/run/postgresql`. With this set, `CANARY_DB` is ignored. |
 | `PGPASSWORD`, `PGUSER` | Used when the URL omits the password or user. Prefer these to a password in the URL, which can appear in process listings. |
 | `CANARY_DATABASE_SCHEMA` | Schema for this workspace, default `public`. Give each workspace its own schema, or its own database. |
 
@@ -32,10 +32,10 @@ Authentication supports SCRAM-SHA-256 (the PostgreSQL default), MD5 and cleartex
 
 ## How it works
 
-- **Same code, same guarantees.** Canary's modules are synchronous and written in SQLite's SQL dialect. The PostgreSQL connection runs in a worker thread, and each call blocks until the worker answers, as a SQLite call blocks on disk ([`src/storage/postgres.js`](../src/storage/postgres.js)). A small translator handles Canary's dialect differences: placeholders, column types, positional inserts, `json_extract` and two-argument `MIN`/`MAX` ([`src/storage/dialect.js`](../src/storage/dialect.js)). Text columns use the `C` collation, so ordering matches SQLite. Numbers and booleans come back as SQLite returns them.
+- **Same code, same guarantees.** Canary's modules are synchronous and written in SQLite's SQL dialect. The PostgreSQL connection runs in a worker thread, and each call blocks until the worker answers, as a SQLite call blocks on disk ([`src/storage/postgres.js`](../src/storage/postgres.js)). Each reply carries its request's id, and the calling thread polls for it rather than trusting a wake-up, so a late signal from one call can never make a later call fail or receive the wrong rows. A small translator handles Canary's dialect differences: placeholders, column types, positional inserts, `json_extract` and two-argument `MIN`/`MAX` ([`src/storage/dialect.js`](../src/storage/dialect.js)). Text columns use the `C` collation, so ordering matches SQLite. Numbers and booleans come back as SQLite returns them.
 - **One writer at a time, across hosts.** Every write transaction starts by taking a PostgreSQL transaction-level advisory lock keyed by the workspace schema. That serializes the workspace's writers on every host, as SQLite's single writer does on one host. This is what keeps one claim per attempt and one unbroken journal chain. The lock is released at commit or rollback, including when a process dies.
 - **Safe startup.** Processes starting together take a session advisory lock while they create or migrate tables, so migrations do not race.
-- **Failures.** PostgreSQL aborts a transaction when any statement in it fails. Canary rolls it back and refuses further statements on that connection until the caller's own rollback. They can never run outside the transaction and its lock. A lost connection, such as a server restart or failover, is replaced at the next statement outside a transaction. A read is retried once on the new connection. A write is not retried, because whether it committed is unknown, and a transaction cut off mid-way is reported as failed. `GET /readyz` fails while the database is unreachable.
+- **Failures.** PostgreSQL aborts a transaction when any statement in it fails. Canary rolls it back and refuses further statements on that connection until the caller's own rollback. They can never run outside the transaction and its lock. A lost connection, such as a server restart or failover, is replaced at the next statement outside a transaction. A read is retried once on the new connection. A write is not retried, because whether it committed is unknown, and a transaction cut off mid-way is reported as failed. While the database is unreachable, requests fail closed with `503` and `Retry-After: 1`, nothing is admitted or claimed, `GET /readyz` fails, and the log notes the outage at most every 10 seconds. Each later request tries to reconnect, so the process recovers by itself when the database returns. See [outages and failover](#outages-and-failover).
 - **Fewer round trips.** Within a transaction, which holds the write lock, an identical read repeated before this transaction writes to that table returns the same rows. Canary answers such repeats from memory. Admission evaluates its policy twice, at gate and at claim, and this cut its database round trips from 52 to 30.
 
 ## Tests and evidence
@@ -46,6 +46,30 @@ Authentication supports SCRAM-SHA-256 (the PostgreSQL default), MD5 and cleartex
   - [`test/pg-tls.test.js`](../test/pg-tls.test.js) checks each TLS mode against a test server.
 - Two tests exercise SQLite file recovery, and they are skipped on PostgreSQL.
 - `CANARY_DATABASE_SCHEMA=auto` is for demos and tests only. Each process gets a fresh schema, dropped on close. A schema whose process exited without closing is removed by the next process that starts, once PostgreSQL has released the dead session's lock.
+
+## Outages and failover
+
+`npm run drill -- --disrupt "<command>"` rehearses a database outage. For example, the command can be `pg_ctlcluster 16 main restart -m fast`, `docker restart <container>`, or your managed service's failover command. The drill does the following:
+1. It runs admissions from several Canary processes for a set time, sending each attempt to two processes at once.
+2. It runs the disruptive command part-way through.
+3. It reports in JSON and exits non-zero if any guarantee broke:
+   - no attempt was claimed twice;
+   - every success the client saw is in the journal;
+   - every other answer was `409` or a fail-closed `5xx`;
+   - the journal chain still verifies.
+
+The report also gives the failure window in milliseconds and the slowest admission.
+
+The CI `postgres` job restarts its PostgreSQL container under load with this drill on every change and keeps the report as a build artifact. [`test/storage-outage.test.js`](../test/storage-outage.test.js) cuts a Canary process off from the database through a proxy. It checks for `503` with `Retry-After`, no claims during the cut, and recovery in the same process. It also checks that a refused attempt can then be retried and is claimed exactly once. [`test/pg-wire.test.js`](../test/pg-wire.test.js) shows that a server that hangs up or never answers fails the connection promptly.
+
+These local runs lasted 20 seconds each. They used 2 processes and 8 concurrent clients on PostgreSQL 16, with each attempt sent twice. The reports are in [`docs/benchmarks`](benchmarks/2026-12-22-outage-drill-restart.json):
+
+| Disruption | Attempts | Admitted | Refused during outage | Failure window | Guarantees |
+| --- | --- | --- | --- | --- | --- |
+| Fast restart (`pg_ctlcluster … restart -m fast`) | 3,190 | 3,128 | 129 answers `503` | 0.16 s | all held |
+| Stop, 3 s down, start | 5,469 | 2,504 | 5,934 answers `503` | 3.2 s | all held |
+
+SDK clients see a `503` as an error with `status` 503. Retrying the same attempt is safe: it is claimed at most once. A managed failover's window depends on your provider. Run the drill against a staging copy of your deployment before relying on it.
 
 ## Performance
 
