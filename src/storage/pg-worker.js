@@ -159,7 +159,7 @@ port.on('message', async request => {
     }
     reply = { error: { message: error.message, code: error.code, unavailable: unavailable(error) } };
   }
-  port.postMessage(reply);
-  Atomics.store(signal, 0, 1);
+  port.postMessage({ ...reply, id: request.id });
+  Atomics.add(signal, 0, 1);
   Atomics.notify(signal, 0);
 });

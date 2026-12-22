@@ -21,16 +21,31 @@ export function openPostgres({ url, schema = 'public', disposable = false, timeo
   let failure = null;
   worker.once('error', error => { failure = error; });
 
+  // The worker posts each reply, then increments the shared counter and wakes this thread. A wake-up
+  // is only a hint: the increment for one reply can land after this thread has already read that
+  // reply and sent the next request, so a wake-up never implies a reply. Poll the port, wait on the
+  // counter value last seen, and match replies to requests by id.
+  let nextId = 0;
   function call(request) {
     if (closed) throw new Error('The database is closed.');
     if (failure) throw failure;
-    Atomics.store(signal, 0, 0);
-    port1.postMessage(request);
-    if (Atomics.wait(signal, 0, 0, timeoutMs) === 'timed-out') {
-      throw Object.assign(new Error('PostgreSQL did not answer within ' + timeoutMs + ' ms.'), { unavailable: true });
+    const id = ++nextId;
+    let seen = Atomics.load(signal, 0);
+    port1.postMessage({ ...request, id });
+    const deadline = performance.now() + timeoutMs;
+    let reply;
+    for (;;) {
+      const received = receiveMessageOnPort(port1);
+      if (received) {
+        if (received.message.id === id) { reply = received.message; break; }
+        continue; // A reply to an earlier request that timed out.
+      }
+      if (failure) throw failure;
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) throw Object.assign(new Error('PostgreSQL did not answer within ' + timeoutMs + ' ms.'), { unavailable: true });
+      Atomics.wait(signal, 0, seen, remaining);
+      seen = Atomics.load(signal, 0);
     }
-    const reply = receiveMessageOnPort(port1)?.message;
-    if (!reply) throw failure ?? new Error('The PostgreSQL worker stopped.');
     if (reply.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code, unavailable: reply.error.unavailable });
     return reply.ok;
   }
