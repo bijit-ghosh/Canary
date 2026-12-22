@@ -184,6 +184,10 @@ const tools = openaiAgentsTools(governed, { tool });
 
 See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
 
+### Map it to the EU AI Act and the NIST AI RMF (unreleased)
+
+[Compliance packs](docs/compliance.md#framework-packs) map Articles 9, 12, 14, 15, 26, 72 and 73 of the EU AI Act, and nine NIST AI RMF subcategories, to the Canary evidence behind them. They also list what Canary does not cover. One command loads them into the compliance register for your deployment.
+
 ### Interpretability at decision time (unreleased)
 
 A probe over model internals, such as a linear probe for deception on activations, can now take part in admission. It must be backed by an independently validated research finding, and it can only escalate an action to a human, never allow it. The SDKs report readings for the exact action bytes before each call and fail closed ([runtime probes](docs/interpretability.md#runtime-probes)).

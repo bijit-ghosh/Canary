@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added compliance framework packs for the EU AI Act (Regulation (EU) 2024/1689) and the NIST AI RMF 1.0. Each requirement maps to the Canary evidence that supports it and lists the work that stays outside Canary. `npm run compliance:pack -- show|apply` prints the evidence map or publishes the mappings idempotently for chosen actions. The packs are indicative, not legal advice.
+
 - Added runtime interpretability probes. An operator registers a versioned probe (`observe`, `escalate` or `required`, with a threshold) backed by a validated interpretability finding with intact provenance. Probe services report readings for the exact action digest with the advisor credential before the claim. A new `interpretability_probe` admission check escalates to human approval made after the reading, or denies when a required reading is missing. It never allows. Calibration against outcomes is listed per probe version.
 - Added `probes` hooks to the JavaScript and Python SDKs. They read probes for the exact bytes before admission and block the call if reading fails. Added `recordProbeReading` and `record_probe_reading`.
 

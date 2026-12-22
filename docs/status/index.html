@@ -23,20 +23,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Interpretability probes at decision time</h1>
-  <p class="lead">A validated finding about a model's internals can now take part in admission. A deception probe on activations, for example, can stop an action until a person reviews it. Canary keeps the same rule as everywhere else: such signals can escalate or deny, never allow.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T01:08:02Z">2026-12-22T01:08:02Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>b2fcd721c78232be69ef2c0d18f1da809bc97ddd</code></p>
+  <h1>Compliance packs for the EU AI Act and NIST AI RMF</h1>
+  <p class="lead">Governance teams can now see, requirement by requirement, which Canary evidence supports the EU AI Act and the NIST AI RMF, and what Canary leaves to them. One command loads those mappings into the compliance register for a deployment.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>1315892dde0cf47ce58669d5df513108890a2409</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/probes.js</code> registers versioned probes backed by a validated, provenance-intact finding, takes readings bound to the exact action digest, and reports calibration against outcomes.</li>
-    <li><code>src/safety.js</code> adds the <code>interpretability_probe</code> check after semantic review, at gate and claim. It escalates to human approval made after the reading, or denies a missing required reading.</li>
-    <li><code>src/server.js</code> adds <code>POST /api/probes</code>, <code>/api/probes/retire</code>, <code>/api/probe-readings</code> (advisor role) and <code>GET /api/probes</code>.</li>
-    <li><code>packages/sdk/src/runtime.js</code> and <code>python/src/canary_assurance/runtime.py</code> add probe hooks that report readings before admission and fail closed.</li>
-    <li><code>docs/interpretability.md</code> documents runtime probes. <code>docs/threat-model.md</code> adds the probe threat.</li>
+    <li><code>compliance/packs/eu-ai-act.json</code> maps Articles 9, 12, 14(4)(d), 14(4)(e), 15, 26(5), 26(6), 72 and 73 to Canary evidence and to work outside Canary.</li>
+    <li><code>compliance/packs/nist-ai-rmf.json</code> maps nine AI RMF 1.0 subcategories across GOVERN, MAP, MEASURE and MANAGE.</li>
+    <li><code>scripts/compliance-pack.js</code> (<code>npm run compliance:pack</code>) validates packs, prints evidence maps, and publishes register mappings idempotently.</li>
+    <li><code>docs/compliance.md</code> documents framework packs, and <code>package.json</code> now ships them.</li>
   </ul>
 </section>
 
@@ -58,19 +57,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Only a finding a verifier validated, with intact provenance, can back a probe. Research records alone still never affect admission.</li><li>Probe readings use the advisor credential, separate from ingest, so the agent integration cannot suppress them unnoticed.</li><li>The SDK hooks fail closed: if a probe cannot be read, the action does not run.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Start every probe in observe mode and review its missed failures before escalating.</li><li>Add probe calibration to the dashboard and monitoring signals.</li><li>Pilot a probe with a lab partner on a sandbox deployment.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Packs are indicative mappings with paraphrased titles and a not-legal-advice disclaimer, and they name the work outside Canary.</li><li>ISO/IEC 42001 is not included yet; its clause numbers could not be checked against the source here.</li><li>SCIM provisioning and human single sign-on are not built yet. Credentials remain file-based or OIDC workload identities.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Have counsel review both packs before customers rely on them.</li><li>Add an ISO/IEC 42001 pack from the licensed standard text.</li><li>Decide whether SCIM and SSO, or PostgreSQL storage, come next.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The service suite passed 76 of 76 tests locally. The probe test covered refusal of unreviewed, failed and cross-deployment findings, role separation and versions. It also covered low-score allows, escalation, the requirement that approval come after the reading, missing required readings, observe mode, reading binding and timing, calibration and retirement. The JavaScript SDK passed 12 tests and its type check. The Python SDK passed 15 tests, and also passed with the frameworks installed.</p>
+    <p><span class="status verified">Verified.</span> The service suite passed 78 of 78 tests locally. Pack tests validated both packs, checked that every linked document exists, and printed evidence maps. They also published 18 mappings for two actions, showed that reapplying keeps versions, and showed that an unregistered action and an ingest key are refused. <code>npm pack</code> includes the packs.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> No real activation probe has been connected; the tests use fixed scores. Canary does not check how good a probe is, so a weak probe could escalate often or miss failures. GitHub CI has not run on this change yet.</p>
+    <p><span class="status unverified">Unverified.</span> No legal or compliance professional has reviewed the mappings. The references come from the maintainers' reading of the sources. GitHub CI has not run on this change yet.</p>
   </section>
 </div>
 
@@ -78,9 +77,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Proceed to priority 6: enterprise readiness (SCIM provisioning, multi-workspace administration, compliance mappings).</li>
-    <li>Pilot a probe in observe mode with a lab partner.</li>
-    <li>Configure npm and PyPI trusted publishing, then tag a release candidate.</li>
+    <li>Configure npm and PyPI trusted publishing and the <code>release</code> environment, then tag a release candidate.</li>
+    <li>Choose the next platform investment: PostgreSQL storage for multi-host availability, or SCIM and SSO for enterprise identity.</li>
+    <li>Run a pilot that exercises receipts, probes and compliance packs together.</li>
   </ol>
 </section>
 
@@ -88,11 +87,11 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/probes.test.js</code> covers registration rules, decisions, binding, calibration and retirement.</li>
-    <li><code>packages/sdk/test/sdk.test.js</code> and <code>python/tests/test_tools.py</code> cover the probe hooks, including failing closed.</li>
+    <li><code>test/compliance-packs.test.js</code> covers pack validation, document links, evidence maps and idempotent publishing.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Added EU AI Act and NIST AI RMF compliance packs at <code>1315892</code>.</li>
     <li><time datetime="2026-12-22T01:08:02Z">2026-12-22T01:08:02Z (UTC)</time> · Added runtime interpretability probes at <code>b2fcd72</code>.</li>
     <li><time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Added release attestations, SBOMs and a threat model at <code>7e851c8</code>.</li>
     <li><time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Added metrics, traces, a readiness drain and a measured benchmark at <code>fff525e</code>.</li>
@@ -102,7 +101,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T23:52:26Z">2026-12-19T23:52:26Z (UTC)</time> · Added the animated decision lab, capability explorer, and adoption options at website commit <code>35fef43</code>.</li>
     <li><time datetime="2026-12-19T23:45:14Z">2026-12-19T23:45:14Z (UTC)</time> · Added the public Canary landing page and deployment sign-in routing at website commit <code>3cfa651</code>.</li>
     <li><time datetime="2026-12-19T23:41:43Z">2026-12-19T23:41:43Z (UTC)</time> · Validated clean client installation, restart, and recovery on RC 2.</li>
-    <li><time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>

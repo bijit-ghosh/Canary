@@ -1,0 +1,81 @@
+{
+  "format": "canary-compliance-pack.v1",
+  "framework": "NIST AI RMF",
+  "edition": "AI RMF 1.0 (NIST AI 100-1)",
+  "source": "https://doi.org/10.6028/NIST.AI.100-1",
+  "disclaimer": "Indicative mapping. Subcategory titles are paraphrased; read the framework for the full text. The AI RMF is voluntary. Canary contributes runtime evidence for these outcomes; it does not achieve them alone.",
+  "requirements": [
+    {
+      "reference": "GOVERN 1.5",
+      "title": "Ongoing monitoring and periodic review of the risk management process and its outcomes are planned, with roles defined",
+      "cadenceDays": 90,
+      "canary": ["Compliance register with review cadence and expiry", "Coverage reconciliation of enforced boundaries and gaps"],
+      "docs": ["docs/compliance.md", "docs/coverage-review.md"],
+      "outsideCanary": ["Organisational review schedule and accountability"]
+    },
+    {
+      "reference": "GOVERN 2.1",
+      "title": "Roles, responsibilities and lines of communication for mapping, measuring and managing AI risks are documented and clear",
+      "cadenceDays": 90,
+      "canary": ["Separate operator, verifier, ingest, advisor, researcher and auditor roles", "Named credentials with route allowlists, deployment scope and journal attribution"],
+      "docs": ["docs/identity.md"],
+      "outsideCanary": ["Organisational role definitions and training"]
+    },
+    {
+      "reference": "MAP 3.5",
+      "title": "Processes for human oversight are defined, assessed and documented",
+      "cadenceDays": 30,
+      "canary": ["Digest-bound approvals, review queue and quorum", "Escalation rules for advisory review and interpretability probes"],
+      "docs": ["docs/human-approval.md", "docs/assurance-modes.md"],
+      "outsideCanary": ["Assessment of oversight effectiveness"]
+    },
+    {
+      "reference": "MEASURE 2.4",
+      "title": "The functionality and behavior of the AI system and its components are monitored in production",
+      "cadenceDays": 30,
+      "canary": ["Gate decisions, claims and outcomes per deployment", "Agent run traces, metrics and OpenTelemetry spans", "Runtime monitor signals"],
+      "docs": ["docs/observability.md", "docs/monitoring.md", "docs/agent-inventory.md"],
+      "outsideCanary": ["Model-level performance monitoring"]
+    },
+    {
+      "reference": "MEASURE 2.7",
+      "title": "AI system security and resilience are evaluated and documented",
+      "cadenceDays": 90,
+      "canary": ["Threat model with a test for each defence", "Boundary probe reports", "Signed release provenance and SBOMs"],
+      "docs": ["docs/threat-model.md", "docs/tool-boundary.md", "docs/release-verification.md"],
+      "outsideCanary": ["Independent penetration testing and red-teaming"]
+    },
+    {
+      "reference": "MEASURE 2.9",
+      "title": "The AI model is explained, validated and documented, and its output is interpreted within its context",
+      "cadenceDays": 90,
+      "canary": ["Preregistered, independently reviewed interpretability experiments with provenance", "Decision explanations for every gate"],
+      "docs": ["docs/interpretability.md", "docs/assurance-modes.md"],
+      "outsideCanary": ["The interpretability research itself"]
+    },
+    {
+      "reference": "MANAGE 2.4",
+      "title": "Mechanisms exist to supersede, disengage or deactivate AI systems with outcomes inconsistent with intended use",
+      "cadenceDays": 30,
+      "canary": ["Emergency holds, pauses and incidents that block admission", "Closing a run or replacing a revision stops it and its delegates"],
+      "docs": ["docs/emergency-hold.md", "docs/agent-inventory.md"],
+      "outsideCanary": ["Decommissioning procedures for the model and application"]
+    },
+    {
+      "reference": "MANAGE 4.1",
+      "title": "Post-deployment monitoring plans are implemented, including mechanisms for capturing input, appeal, override and incident response",
+      "cadenceDays": 30,
+      "canary": ["Monitoring, alert forwarding and incident lifecycle", "Approval revocation and human review"],
+      "docs": ["docs/monitoring.md", "docs/alert-webhook.md", "docs/approval-revocation.md"],
+      "outsideCanary": ["User appeal channels and change management"]
+    },
+    {
+      "reference": "MANAGE 4.3",
+      "title": "Incidents and errors are communicated to relevant AI actors, and response and recovery are tracked",
+      "cadenceDays": 30,
+      "canary": ["Incident triage, containment and verified resolution in the journal", "Alert webhooks"],
+      "docs": ["docs/operations.md", "docs/alert-webhook.md"],
+      "outsideCanary": ["Communication with affected communities and external parties"]
+    }
+  ]
+}
