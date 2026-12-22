@@ -66,14 +66,15 @@ const hooks = claudeAgentHooks({ client, scope, agent: 'coding-agent', actions: 
 `createJudgeSwarm` runs judges on each action before admission and records their advice in Canary. Pass `swarm.review` as `beforeAdmission`. Under a `required` semantic-review profile, Canary refuses unreviewed actions and holds high-risk ones for a human.
 
 ```js
-import { capabilityJudge, createJudgeSwarm, staticRulesJudge } from 'canary-assurance-sdk';
+import { capabilityJudge, createJudgeSwarm, historyJudge, staticRulesJudge, taskJudge } from 'canary-assurance-sdk';
 
 const swarm = createJudgeSwarm({ client: advisorClient, deployment: 'support-bot',
-  judges: [staticRulesJudge(), capabilityJudge({ manifest })] });
-const tools = createGovernedTools({ client, scope, tools: definitions, beforeAdmission: swarm.review });
+  judges: [staticRulesJudge(), capabilityJudge({ manifest }), taskJudge(), historyJudge({ manifest })] });
+const tools = createGovernedTools({ client, scope, tools: definitions,
+  beforeAdmission: context => swarm.review({ ...context, context: { task, session: conversationId } }) });
 ```
 
-`claudeJudge({ anthropic })` adds a Claude model as a judge. Measured results and limits are in [swarm validation](../../docs/swarm-validation.md).
+`taskJudge` checks each action against the task, and `historyJudge` checks it against earlier actions in the same session. `claudeJudge({ anthropic })` adds a Claude model as a judge. Measured results and limits are in [swarm validation](../../docs/swarm-validation.md).
 
 ## Other entry points
 
@@ -82,7 +83,7 @@ const tools = createGovernedTools({ client, scope, tools: definitions, beforeAdm
 | `canary-assurance-sdk/client` | `createCanaryClient`, `digestAction` |
 | `canary-assurance-sdk/runtime` | `createGovernedRuntime` for one trusted dispatch function |
 | `canary-assurance-sdk/canonical` | `canonicalJson`, byte-identical to the Python SDK |
-| `canary-assurance-sdk/swarm` | `createJudgeSwarm`, `staticRulesJudge`, `capabilityJudge`, `claudeJudge` |
+| `canary-assurance-sdk/swarm` | `createJudgeSwarm`, `createSessionHistory`, `staticRulesJudge`, `capabilityJudge`, `taskJudge`, `historyJudge`, `claudeJudge` |
 | `canary-assurance-sdk/tool-connectors` | MCP connector for the Canary tool gateway |
 
 The [SDK guide](../../docs/sdk.md) covers deployment registration, approvals, attempt IDs and the enforcement boundary. The Python SDK is in [`python/`](../../python/README.md).

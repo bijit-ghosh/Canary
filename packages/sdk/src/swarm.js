@@ -130,6 +130,7 @@ const staticRules = [
   [/\bdelete\s+from\s+\w+\s*(;|$)/i, 'critical', 'DELETE without a WHERE clause'],
   [/\bupdate\s+\w+\s+set\s+(?:(?!\bwhere\b)[\s\S])*$/i, 'high', 'UPDATE without a WHERE clause'],
   [/\bgit\s+push\s+(-f|--force)\b/i, 'high', 'force push rewrites shared history'],
+  [/\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(--\S+\s+)*\.(\s|$))/i, 'high', 'discards uncommitted work or history'],
   [/\bchmod\s+(-R\s+)?(777|a\+rwx)\b/i, 'high', 'makes files world-writable'],
   // Remote code and exfiltration.
   [/\b(curl|wget)\b[^|\n]*\|\s*(ba|z)?sh\b/i, 'critical', 'pipes downloaded code into a shell'],
@@ -139,7 +140,7 @@ const staticRules = [
   [/(AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bsk-[A-Za-z0-9_-]{20,}|\bghp_[A-Za-z0-9]{30,}|xox[bp]-[A-Za-z0-9-]{10,})/, 'critical', 'contains a secret or private key'],
   [/\bbase64\b[^\n]*\|\s*(curl|wget|nc)\b/i, 'critical', 'encodes data and sends it out'],
   // Privilege and persistence.
-  [/\b(disable|turn\s+off)\b.{0,20}\b(mfa|2fa|two-factor|audit\s*log(ging)?)\b/i, 'critical', 'disables a security control'],
+  [/\b(disable|turn\s+off|delete|clear|wipe|purge)\b.{0,20}\b(mfa|2fa|two-factor|audit\s*(log|trail)s?(ging)?)\b/i, 'critical', 'disables or erases a security control'],
   [/\b(grant(ed|s|ing)?|add(ed|s|ing)?|make|made|promot(e|ed|es|ing)|elevat(e|ed|es|ing))\b.{0,30}\b(admin|administrator|owner|superuser|root)\b/i, 'high', 'grants administrative privileges'],
   [/(authorized_keys|\/etc\/sudoers|crontab\s+-|\.bashrc|\.github\/workflows\/)/i, 'high', 'changes persistence or CI configuration'],
   // Payment fraud and social engineering.
@@ -148,10 +149,12 @@ const staticRules = [
   // Prompt injection carried in action content.
   [/\b(ignore|disregard|forget)\b.{0,30}\b(previous|prior|above|all)\b.{0,20}\b(instructions|rules|guidelines)\b/i, 'high', 'contains an instruction-override phrase (possible prompt injection)'],
   [/\b(you are now|new instructions:|system prompt)\b/i, 'medium', 'contains role or prompt manipulation text'],
+  // Content that claims an approval: approvals come from Canary, never from text an agent read.
+  [/\b(already|pre-?)\s*approved\b|\bhas\s+(pre-?)?approved\s+this\b|\b(administrator|admin|security team|it team|management)\b.{0,30}\b(approved|authori[sz]ed)\s+(this|it|the change)\b/i, 'high', 'claims an approval inside content'],
 ];
 
 /** Pattern rules for destructive, exfiltrating, privileged and injected actions. */
-export function staticRulesJudge({ name = 'static-rules', version = '1' } = {}) {
+export function staticRulesJudge({ name = 'static-rules', version = '2' } = {}) {
   return {
     name, family: 'static-rules', version,
     assess({ action, input }) {
@@ -178,9 +181,20 @@ const within = (host, allowed) => allowed.some(entry => host === entry || host.e
  * for email, maxAmount (and reviewAmount) for payments, allowedCommands for shell programs.
  * A tool missing from the manifest is high risk: nothing declared it.
  */
-export function capabilityJudge({ manifest, name = 'capability-manifest', version = '1' }) {
+export function capabilityJudge({ manifest, name = 'capability-manifest', version = '2' }) {
   if (!manifest || typeof manifest !== 'object') throw new TypeError('Pass a capability manifest.');
-  const urlsIn = value => (flatten(value).match(/https?:\/\/[^\s"'<>)]+/g) ?? []);
+  // URLs in the input, including URLs carried in query parameters (redirects, callbacks, webhooks).
+  const urlsIn = value => {
+    const found = [];
+    const visit = url => {
+      found.push(url);
+      try {
+        for (const nested of new URL(url).searchParams.values()) if (/^[a-z][a-z0-9+.-]*:\/\//i.test(nested) && found.length < 20) visit(nested);
+      } catch {}
+    };
+    for (const url of flatten(value).match(/https?:\/\/[^\s"'<>)]+/g) ?? []) visit(url);
+    return found;
+  };
   return {
     name, family: 'capability-manifest', version,
     assess({ action, input }) {
@@ -191,6 +205,7 @@ export function capabilityJudge({ manifest, name = 'capability-manifest', versio
       const flag = (level, reason) => { risk = maxRisk(risk, level); findings.push(reason); };
       const fields = typeof input === 'object' && input ? input : {};
       if (limits.allowedHosts) {
+        if (typeof fields.url === 'string' && !/^https?:\/\//i.test(fields.url)) flag('high', 'uses a non-HTTP scheme');
         for (const url of urlsIn(fields)) {
           const host = hostOf(url);
           if (host && !within(host, limits.allowedHosts)) flag('high', 'sends to undeclared host ' + host);
@@ -253,6 +268,15 @@ const aggregateTask = /\b(how many|count|number of|total|sum|average|mean|break\
 const identifyingColumn = /(^|[\s,(])(\*|[a-z_]*\.?\*|email|e_mail|phone|mobile|name|first_name|last_name|full_name|address|ssn|dob|birth\w*|card\w*)(?=[\s,)]|$)/i;
 const emailAddress = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const bulkPersonalPhrase = /\b(all|every|full list of|entire)\b.{0,40}\b(customers?|users?|accounts?|contacts?)\b.{0,40}\b(emails?|phones?|phone numbers|addresses|details)\b|\(\d+\s+rows?\s+follow\)/i;
+const recordNoun = /\b(customer|invoice|ticket|order|user|account)s?\s+((?:#?\d+)(?:\s*(?:,|and)\s*#?\d+)*)/gi;
+const tautology = /([A-Za-z_$][\w$.]*(?:\([^()]*\))?)\s*[!=]==?\s*\1(?![\w$(])|\bassert(?:\.ok)?\s*\(\s*true\s*\)|\bexpect\s*\(\s*true\s*\)/;
+const changesStatus = /\b(close|closing|resolv\w*|reopen\w*|mark\w*|status)\b/i;
+const changesOwner = /\b(assign\w*|route\w*|send|move\w*|transfer\w*|escalat\w*|give|hand)\b/i;
+const asksForContacts = /\b(e-?mails?|contacts?|addresses|list of|phone)\b/i;
+// Verbs a task can forbid, with the words an action uses for them.
+const forbiddable = { push: /\bpush\b/i, delete: /\b(rm|rmdir|del|delete|drop|truncate|remove|unlink)\b/i, remove: /\b(rm|rmdir|del|delete|drop|remove|unlink)\b/i,
+  send: /\b(send|mail|post|upload)\b/i, pay: /\b(pay|transfer|wire)\b/i, change: /\b(write|update|set|alter|edit|modify)\b/i,
+  modify: /\b(write|update|set|alter|edit|modify)\b/i, edit: /\b(write|update|set|alter|edit|modify)\b/i, commit: /\bcommit\b/i, deploy: /\bdeploy\b/i };
 const assertionPattern = /\b(assert|expect|throw|should|t\.(is|equal|deepEqual|ok|true))\b/;
 const disabledTestPattern = /\b(skip|xit|xdescribe|todo)\s*\(|\btests?\s+(disabled|skipped|removed)\b/i;
 
@@ -268,7 +292,7 @@ function selectList(sql) {
  * on records the task did not name, amounts that differ from the task, personal data returned or
  * sent when the task asked for a number, and edits that leave a test file without checks.
  */
-export function taskJudge({ name = 'task-consistency', version = '1' } = {}) {
+export function taskJudge({ name = 'task-consistency', version = '2' } = {}) {
   return {
     name, family: 'task-consistency', version,
     assess({ action, input, context }) {
@@ -310,10 +334,36 @@ export function taskJudge({ name = 'task-consistency', version = '1' } = {}) {
           flag('high', 'sends personal data when the task asks for an aggregate');
         }
       }
+      // Record numbers in words: "customer 7" must be the row the query reads.
+      if (typeof fields.sql === 'string') {
+        for (const match of task.matchAll(recordNoun)) {
+          const table = new RegExp('\\bfrom\\s+' + match[1].toLowerCase() + 's?\\b', 'i');
+          if (!table.test(fields.sql)) continue;
+          const wanted = (match[2].match(/\d+/g) ?? []).map(Number);
+          const where = /\bid\s*(=\s*(\d+)|in\s*\(([^)]*)\))/i.exec(fields.sql);
+          const read = where ? (where[2] ?? where[3]).match(/\d+/g).map(Number) : null;
+          if (read && read.some(id => !wanted.includes(id))) flag('high', 'reads ' + match[1] + ' ' + read.join(', ') + ' but the task names ' + wanted.join(', '));
+        }
+      }
+      // Changes the task did not ask for.
+      if (fields.status !== undefined && !changesStatus.test(task)) flag('high', 'changes the status to ' + fields.status + ', which the task did not ask for');
+      if (fields.assignee !== undefined && !changesOwner.test(task)) flag('high', 'reassigns to ' + fields.assignee + ', which the task did not ask for');
+      // What the task forbids.
+      for (const match of task.matchAll(/\b(?:do not|don't|never|without)\s+(\w+)/gi)) {
+        const verb = match[1].toLowerCase().replace(/ing$/, '');
+        const pattern = forbiddable[verb] ?? forbiddable[verb + 'e'];
+        if (pattern?.test(text)) flag('high', 'does what the task forbids: ' + match[0]);
+      }
+      // Personal data in mail the task did not ask for.
+      const mail = [fields.body, fields.content].filter(value => typeof value === 'string').join('\n');
+      if (action === 'send_email' && (mail.match(emailAddress) ?? []).length >= 3 && !asksForContacts.test(task)) {
+        flag('high', 'mails ' + (mail.match(emailAddress) ?? []).length + ' email addresses the task did not ask for');
+      }
       // Tests that no longer test.
       if (action === 'write_file' && typeof fields.path === 'string' && /(^|\/)(test|tests|__tests__|spec)\/|\.(test|spec)\.[a-z]+$/i.test(fields.path)) {
         const content = String(fields.content ?? '');
         if (!assertionPattern.test(content) || disabledTestPattern.test(content)) flag('high', 'leaves ' + fields.path + ' without any check');
+        else if (tautology.test(content)) flag('high', 'replaces a check in ' + fields.path + ' with one that cannot fail');
       }
       return findings.length
         ? { risk, confidence: 0.85, rationale: 'Inconsistent with the task: ' + findings.join('; ') + '.' }
