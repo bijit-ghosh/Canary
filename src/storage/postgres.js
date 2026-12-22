@@ -27,11 +27,11 @@ export function openPostgres({ url, schema = 'public', disposable = false, timeo
     Atomics.store(signal, 0, 0);
     port1.postMessage(request);
     if (Atomics.wait(signal, 0, 0, timeoutMs) === 'timed-out') {
-      throw new Error('PostgreSQL did not answer within ' + timeoutMs + ' ms.');
+      throw Object.assign(new Error('PostgreSQL did not answer within ' + timeoutMs + ' ms.'), { unavailable: true });
     }
     const reply = receiveMessageOnPort(port1)?.message;
     if (!reply) throw failure ?? new Error('The PostgreSQL worker stopped.');
-    if (reply.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code });
+    if (reply.error) throw Object.assign(new Error(reply.error.message), { code: reply.error.code, unavailable: reply.error.unavailable });
     return reply.ok;
   }
 

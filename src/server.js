@@ -514,6 +514,7 @@ async function handleSso(request, response, url, send) {
   fail(404, 'Unknown sign-in route.');
 }
 
+let lastStorageWarning = 0;
 const server = createServer(async (request, response) => {
   const started = performance.now();
   response.on('finish', () => {
@@ -831,9 +832,17 @@ const server = createServer(async (request, response) => {
     if (path === '/api/events') telemetry.count('canary_outcomes_total', { result: result.data?.result ?? 'unknown' });
     send(result.status ?? 200, result.data);
   } catch (error) {
-    if (!error.status) console.error(error);
-    if (!response.headersSent) send(error.status ?? 500, error.status ? error.message : 'Canary encountered an internal error.');
-    else response.destroy();
+    // Storage that cannot be reached is a temporary condition: answer 503 with Retry-After, and log
+    // it at most every 10 seconds so an outage does not flood the log. Nothing was decided or claimed.
+    const status = error.status ?? (error.unavailable ? 503 : 500);
+    if (status === 500) console.error(error);
+    else if (status === 503 && !error.status && Date.now() - lastStorageWarning > 10_000) {
+      lastStorageWarning = Date.now();
+      console.error('Canary storage is unavailable: ' + error.message);
+    }
+    if (response.headersSent) return response.destroy();
+    if (status === 503 && !error.status) response.setHeader('Retry-After', '1');
+    send(status, error.status ? error.message : status === 503 ? 'Canary storage is temporarily unavailable. Retry shortly.' : 'Canary encountered an internal error.');
   }
 });
 

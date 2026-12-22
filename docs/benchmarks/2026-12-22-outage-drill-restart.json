@@ -1,0 +1,35 @@
+{
+  "format": "canary-outage-drill.v1",
+  "at": "2026-12-22T14:10:42.776Z",
+  "node": "v22.23.5",
+  "processes": 2,
+  "seconds": 20,
+  "concurrency": 8,
+  "disruption": {
+    "startedMs": 6666,
+    "finishedMs": 8961
+  },
+  "attempts": 3190,
+  "succeeded": 3128,
+  "notSucceeded": 62,
+  "statusCounts": {
+    "201": 3128,
+    "409": 3123,
+    "503": 129
+  },
+  "failureWindowMs": {
+    "from": 6670,
+    "to": 6834
+  },
+  "guarantees": {
+    "noAttemptClaimedTwice": true,
+    "everyReportedSuccessJournaled": true,
+    "noUnexpectedStatuses": true,
+    "journalChainVerifies": true
+  },
+  "claimsWithoutReportedSuccess": 0,
+  "slowestAdmissionMs": 268,
+  "chain": {
+    "verified": true
+  }
+}

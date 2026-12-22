@@ -42,7 +42,7 @@ test('expressions, positional inserts and transactions translate', async () => {
 test('connection strings are parsed without exposing defaults that weaken TLS', () => {
   const parsed = parseConnectionString('postgresql://user:p%40ss@db.example:6432/canary?sslmode=verify-full');
   assert.deepEqual({ ...parsed, sslrootcert: undefined }, { host: 'db.example', port: 6432, user: 'user', password: 'p@ss',
-    database: 'canary', sslmode: 'verify-full', sslrootcert: undefined });
+    database: 'canary', sslmode: 'verify-full', sslrootcert: undefined, connectTimeoutMs: 10_000 });
   assert.equal(parseConnectionString('postgres://u@h/d').sslmode, 'prefer');
   assert.throws(() => parseConnectionString('postgres://u@h/d?sslmode=allow'), /Unsupported sslmode/);
   assert.throws(() => parseConnectionString('mysql://u@h/d'), /postgres:\/\//);

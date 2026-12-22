@@ -18,6 +18,7 @@
     "evidence:gates": "node scripts/evidence-gates.js",
     "load:local": "node scripts/local-load.js",
     "bench": "node scripts/benchmark.js",
+    "drill": "node scripts/outage-drill.js",
     "compliance:pack": "node scripts/compliance-pack.js",
     "trace:replay": "node scripts/trace-replay.js",
     "boundary:probe": "node scripts/boundary-probe.js",

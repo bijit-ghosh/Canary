@@ -26,7 +26,7 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `HOST` | Bind address, default `127.0.0.1` |
 | `PORT` | Service port, default `3000` |
 
-Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. With [PostgreSQL storage](postgres.md), processes on separate hosts can serve one workspace behind a load balancer that checks `/readyz`. Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Use a proxy or private network for rate limits and ingress restrictions.
+Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. With [PostgreSQL storage](postgres.md), processes on separate hosts can serve one workspace behind a load balancer that checks `/readyz`. During a database outage requests fail closed with `503` and `Retry-After`, and each process recovers by itself; rehearse it with `npm run drill`, as described in [outages and failover](postgres.md#outages-and-failover). Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Use a proxy or private network for rate limits and ingress restrictions.
 
 ## Launch and operate
 

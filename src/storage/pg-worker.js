@@ -58,11 +58,31 @@ async function setup(first) {
   await db.exec(compatibilitySql);
 }
 let ready = setup(true);
+let started = false;
+ready.then(() => { started = true; }, () => {});
+
+// Wait for the connection. After the first successful start, a failed reconnect (the database was
+// still restarting) is retried at the next request rather than failing every request from then on.
+async function connected() {
+  try {
+    await ready;
+  } catch (error) {
+    if (!started) throw error;
+    ready = setup(false);
+    await ready;
+  }
+}
+
+// Errors that mean the database cannot be reached right now, rather than that a statement failed:
+// network failures, server shutdown or startup (SQLSTATE 57P01-57P03) and connection exceptions (08).
+const networkCodes = new Set(['ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENOTFOUND', 'EAI_AGAIN']);
+const unavailable = error => Boolean(db?.broken) || networkCodes.has(error.code) || /^(08|57P0[1-3])/.test(error.code ?? '') ||
+  /PostgreSQL connection (closed|was lost)/.test(error.message);
 
 const isRollback = request => request.op === 'exec' && /^\s*ROLLBACK\s*$/i.test(request.sql);
 
 async function handle(request) {
-  await ready;
+  await connected();
   if (aborted && request.op !== 'close') {
     if (!isRollback(request)) throw new Error('The transaction was aborted by an earlier error; roll it back first.');
     aborted = false;
@@ -77,7 +97,7 @@ async function handle(request) {
     inTransaction = false;
     if (isRollback(request)) return null;
     ready = setup(false);
-    await ready;
+    await connected();
   }
   if (request.op === 'exec') {
     const parts = [];
@@ -106,7 +126,7 @@ async function handle(request) {
       // it committed before the connection dropped is unknown, so the caller sees the error.
       if (translated.kind !== 'read') throw error;
       ready = setup(false);
-      await ready;
+      await connected();
       rows = await db.query(translated.sql, request.params);
     }
     if (request.mode === 'get') return rows[0];
@@ -137,7 +157,7 @@ port.on('message', async request => {
       // A failed BEGIN leaves nothing for the caller to roll back.
       aborted = !isRollback(request) && !(request.op === 'exec' && /^\s*BEGIN\b/i.test(request.sql));
     }
-    reply = { error: { message: error.message, code: error.code } };
+    reply = { error: { message: error.message, code: error.code, unavailable: unavailable(error) } };
   }
   port.postMessage(reply);
   Atomics.store(signal, 0, 1);
