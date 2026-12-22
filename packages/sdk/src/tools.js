@@ -24,7 +24,7 @@ const optionValue = (value, name, input) => typeof value === 'function' ? value(
  * what runs is exactly what was admitted.
  */
 export function createGovernedTools({ client, scope, agent, tools, approvalRef, runId, intent,
-  attemptId = () => randomUUID(), deliverOutcome, beforeDispatch, maxActionBytes }) {
+  attemptId = () => randomUUID(), deliverOutcome, beforeDispatch, probes, maxActionBytes }) {
   if (!tools || typeof tools !== 'object' || Array.isArray(tools) || !Object.keys(tools).length) {
     throw new TypeError('Provide at least one tool.');
   }
@@ -39,7 +39,7 @@ export function createGovernedTools({ client, scope, agent, tools, approvalRef, 
 
   const pending = new Map();
   const runtime = createGovernedRuntime({
-    client, scope, agent, deliverOutcome, beforeDispatch, maxActionBytes,
+    client, scope, agent, deliverOutcome, beforeDispatch, probes, maxActionBytes,
     allowedActions: [...definitions.keys()],
     dispatch: ({ action, actionBytes, idempotencyKey, receipt }) => {
       pending.get(idempotencyKey)?.();

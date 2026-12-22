@@ -65,6 +65,17 @@ export interface CanaryClientOptions {
   traceparent?: string | (() => string | undefined);
 }
 
+export interface ProbeReadingRequest {
+  id: string;
+  deployment: string;
+  actionDigest: string;
+  probe: string;
+  probeVersion: number;
+  /** From 0 to 1. Canary compares it with the registered threshold. */
+  score: number;
+  detail?: string;
+}
+
 export interface CanaryClient {
   /** Gate, then claim. Resolves only with an unexpired claim for these bytes. */
   admit(attempt: Attempt, actionBytes: string | Uint8Array): Promise<Claim>;
@@ -74,6 +85,8 @@ export interface CanaryClient {
   approvalStatus(id: string): Promise<unknown>;
   openRun(run: Record<string, unknown>): Promise<unknown>;
   delegateRun(request: DelegateRunRequest): Promise<unknown>;
+  /** Report a runtime interpretability probe reading. Needs a client holding the advisor credential. */
+  recordProbeReading(reading: ProbeReadingRequest): Promise<unknown>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;

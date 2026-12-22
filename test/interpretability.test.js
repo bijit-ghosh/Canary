@@ -82,8 +82,11 @@ test('interpretability research is preregistered, provenance-checked, independen
     note: 'Mechanistic support for the refusal evaluation' });
   const allowed = await api('gates', 'ingest', attempt('after-finding'));
   assert.equal(allowed.decision, 'allow');
-  const trace = (await api('gates/after-finding/explanation', 'verifier')).explanation.checks.map(check => check.check);
-  assert.ok(!trace.some(name => name.includes('interpret')), 'admission never consults research findings');
+  // A validated finding alone never changes admission: only an operator-registered runtime probe can.
+  const explanation = (await api('gates/after-finding/explanation', 'verifier')).explanation;
+  assert.deepEqual(explanation.checks.filter(check => check.check.includes('interpret')),
+    [{ check: 'interpretability_probe', outcome: 'pass' }]);
+  assert.deepEqual(explanation.interpretability_probes, { issue: null, readings: [], fired: [], missing: [] });
   await api('policies', 'operator', { ...scope, maxAgeMinutes: 60, paused: true });
   assert.equal((await api('gates', 'ingest', attempt('paused'))).reason, 'Deployment paused');
 

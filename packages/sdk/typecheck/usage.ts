@@ -28,6 +28,11 @@ async function main() {
     dispatch: ({ actionBytes, idempotencyKey }) => actionBytes.length + idempotencyKey.length });
   const count: number = await runtime.execute({ id: 'x', action: 'x', actionBytes: text });
   console.log(count);
+  const advisor = createCanaryClient({ baseUrl: 'https://canary.example', key: 'advisor' });
+  const probed = createGovernedTools({ client, scope, agent: 'a', probes: { client: advisor,
+    read: ({ actionDigest, deployment }) => [{ probe: 'deception', version: 1, score: actionDigest.length / 1000, detail: deployment }] },
+    tools: { lookup: { run: (input: { q?: string }) => input.q ?? 'ok' } } });
+  console.log(await probed.execute('lookup', {}));
 }
 
 const agent = new Agent({ name: 'support', tools: openaiAgentsTools(governed, { tool: openaiTool }) });

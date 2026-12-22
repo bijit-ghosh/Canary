@@ -34,10 +34,20 @@ class OutcomeDeliveryError(Exception):
         self.execution_error = execution_error
 
 
+class ProbeHook:
+    """Runtime interpretability probes. `client` holds the advisor credential; `read(context)` returns a list of
+    {"probe", "version", "score", optional "detail"} readings for the exact action bytes."""
+
+    def __init__(self, client: Any, read: Callable[[Mapping[str, Any]], list]):
+        self.client = client
+        self.read = read
+
+
 class GovernedRuntime:
     def __init__(self, client: Any, scope: Mapping[str, str], agent: str, allowed_actions: Iterable[str],
                  dispatch: Callable[[str, bytes, str], Any], deliver_outcome: Callable[[dict], Any] | None = None,
-                 before_dispatch: Callable[[dict], Any] | None = None, max_action_bytes: int = 65_536):
+                 before_dispatch: Callable[[dict], Any] | None = None, max_action_bytes: int = 65_536,
+                 probes: "ProbeHook | None" = None):
         if not callable(getattr(client, "admit", None)) or not callable(dispatch):
             raise TypeError("Configure a Canary client and a trusted dispatch function.")
         if deliver_outcome is None and not callable(getattr(client, "report", None)):
@@ -57,6 +67,10 @@ class GovernedRuntime:
         self._deliver = deliver_outcome or client.report
         self._before = before_dispatch
         self._max = max_action_bytes
+        if probes is not None and (not callable(getattr(probes, "read", None))
+                                   or not callable(getattr(probes.client, "record_probe_reading", None))):
+            raise TypeError("probes needs a read function and a Canary client with the advisor credential.")
+        self._probes = probes
 
     def execute(self, id: str, action: str, action_bytes: bytes | str, approval_ref: str | None = None,
                 run_id: str | None = None, intent: str | None = None) -> Any:
@@ -72,6 +86,17 @@ class GovernedRuntime:
         for name, value in (("approvalRef", approval_ref), ("runId", run_id), ("intent", intent)):
             if value is not None:
                 attempt[name] = value
+        # Runtime interpretability probes read the model's internals for these exact bytes and report before
+        # admission. A failing probe hook blocks the action: it never runs unread.
+        if self._probes is not None:
+            context = {"id": id, "action": action, "action_bytes": data, "action_digest": action_digest,
+                       "deployment": self._scope["deployment"], **({"run_id": run_id} if run_id is not None else {})}
+            readings = self._probes.read(context)
+            if not isinstance(readings, (list, tuple)):
+                raise TypeError("probes.read must return a list of readings.")
+            for reading in readings:
+                self._probes.client.record_probe_reading(id, self._scope["deployment"], action_digest, reading["probe"],
+                                                         reading["version"], reading["score"], reading.get("detail"))
         claim = self._client.admit(attempt, data)
         occurred_at = datetime.now(timezone.utc)
         expires = datetime.fromisoformat(str(claim.get("expires_at", "")).replace("Z", "+00:00")) \

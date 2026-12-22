@@ -1,4 +1,5 @@
 import type { CanaryClient, DeploymentScope, OutcomeEvent } from './client.js';
+import type { ProbeHook } from './runtime.js';
 
 /** Canary refused the action, or could not be reached, before anything ran. */
 export declare class CanaryBlockedError extends Error {
@@ -42,6 +43,8 @@ export interface GovernedToolsOptions<Tools extends Record<string, GovernedToolD
   attemptId?(tool: string, input: unknown): string;
   deliverOutcome?(event: OutcomeEvent): unknown;
   beforeDispatch?(event: Omit<OutcomeEvent, 'outcome'>): unknown;
+  /** Runtime interpretability probes, read and reported before admission. */
+  probes?: ProbeHook;
   maxActionBytes?: number;
 }
 

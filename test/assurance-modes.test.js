@@ -57,9 +57,10 @@ test('selectable assurance modes, advisory escalation, runtime holds and decisio
   await api('gates/no-advice/explanation', 'ingest', undefined, 403);
   const explained = await api('gates/no-advice/explanation', 'verifier');
   assert.equal(explained.explanation.profile_version, 1);
-  assert.deepEqual(explained.explanation.checks.at(-1), { check: 'semantic_review', outcome: 'fail',
+  assert.deepEqual(explained.explanation.checks.at(-2), { check: 'semantic_review', outcome: 'fail',
     reason: 'Required semantic risk assessment is incomplete' });
-  assert.ok(explained.explanation.checks.slice(0, -1).every(check => check.outcome === 'pass'));
+  assert.deepEqual(explained.explanation.checks.at(-1), { check: 'interpretability_probe', outcome: 'not_evaluated' });
+  assert.ok(explained.explanation.checks.slice(0, -2).every(check => check.outcome === 'pass'));
   assert.deepEqual(explained.explanation.semantic_review.incomplete,
     ['only 0 of 2 required assessments', 'only 0 of 2 independent assessor families']);
 

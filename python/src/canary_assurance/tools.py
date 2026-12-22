@@ -55,7 +55,8 @@ class GovernedTools:
     def __init__(self, client: Any, scope: Mapping[str, str], agent: str, tools: Mapping[str, GovernedTool],
                  approval_ref: PerCall = None, run_id: PerCall = None, intent: PerCall = None,
                  attempt_id: Callable[[str, Any], str] | None = None, deliver_outcome: Callable[[dict], Any] | None = None,
-                 before_dispatch: Callable[[dict], Any] | None = None, max_action_bytes: int = 65_536):
+                 before_dispatch: Callable[[dict], Any] | None = None, max_action_bytes: int = 65_536,
+                 probes: Any = None):
         if not tools:
             raise TypeError("Provide at least one tool.")
         for name, definition in tools.items():
@@ -67,7 +68,7 @@ class GovernedTools:
         self._pending: dict[str, list[bool]] = {}
         self._lock = threading.Lock()
         self._runtime = GovernedRuntime(client, scope, agent, list(self._tools), self._dispatch,
-                                        deliver_outcome, before_dispatch, max_action_bytes)
+                                        deliver_outcome, before_dispatch, max_action_bytes, probes=probes)
 
     def _dispatch(self, action: str, action_bytes: bytes, idempotency_key: str, receipt: str | None = None) -> Any:
         marker = self._pending.get(idempotency_key)

@@ -78,6 +78,11 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
       return (await request('agent-runs', { id, parentRunId, deployment, agent, version, delegatedActions,
         ...(maxClaims == null ? {} : { maxClaims }) })).result;
     },
+    /** Report a runtime interpretability probe reading for an attempt (advisor credential). */
+    async recordProbeReading({ id, deployment, actionDigest, probe, probeVersion, score, detail }) {
+      return (await request('probe-readings', { id, deployment, actionDigest, probe, probeVersion, score,
+        ...(detail == null ? {} : { detail }) })).result;
+    },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;
     },

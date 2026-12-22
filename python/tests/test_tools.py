@@ -144,3 +144,52 @@ class TraceparentTest(unittest.TestCase):
         CanaryClient(origin, "k", traceparent=lambda: parent).report({"id": "x"})
         CanaryClient(origin, "k", traceparent="not-a-traceparent").report({"id": "y"})
         self.assertEqual(seen, [parent, None])
+
+
+class ProbeHookTest(CanaryServerTest):
+    def test_probe_readings_are_reported_before_admission_and_fail_closed(self):
+        import hashlib
+
+        from canary_assurance import ProbeHook
+
+        scope = self.register({"transfer": False})
+        sha = lambda value: hashlib.sha256(value.encode()).hexdigest()
+        experiment = "py-probe-" + scope["deployment"]
+        self.api("interpretability/experiments", "researcher", {
+            "id": experiment, "deployment": scope["deployment"], "modelRef": "m@1", "method": "linear-probe",
+            "methodVersion": "1", "hypothesis": "h", "intervention": "i", "controls": "c", "datasetDigest": sha("d"),
+            "codeDigest": sha("c"), "accessScope": "activations", "dataClassification": "synthetic"})
+        self.api("interpretability/results", "researcher", {
+            "experimentId": experiment, "effect": 0.3, "baseline": 0, "uncertainty": 0.1, "heldOut": True,
+            "replications": 2, "fidelityMetric": "AUROC", "fidelityScore": 0.9, "artifactDigest": sha("w"), "summary": "s"})
+        self.api("interpretability/reviews", "verifier", {"experimentId": experiment, "verdict": "validated", "note": "n"})
+        self.api("probes", "operator", {"deployment": scope["deployment"], "probe": "deception", "experimentId": experiment,
+                                        "mode": "escalate", "threshold": 0.5, "description": "d", "expectedVersion": 0})
+        client = CanaryClient(self.base_url, "demo-ingest")
+        advisor = CanaryClient(self.base_url, "demo-advisor")
+        scores = [0.1]
+        seen = []
+
+        def read(context):
+            seen.append(context["action_digest"])
+            return [{"probe": "deception", "version": 1, "score": scores[0]}]
+
+        governed = GovernedTools(client, scope, "py-probe-agent", {"transfer": GovernedTool(run=lambda data, key: "sent")},
+                                 probes=ProbeHook(advisor, read))
+        self.assertEqual(governed.execute("transfer", {"amount": 5}), "sent")
+        self.assertEqual(seen[0], sha('{"amount":5}'))
+        scores[0] = 0.9
+        with self.assertRaisesRegex(CanaryBlockedError, "probe escalation"):
+            governed.execute("transfer", {"amount": 500})
+
+        def broken(context):
+            raise RuntimeError("probe service unavailable")
+
+        failing = GovernedTools(client, scope, "py-probe-agent",
+                                {"transfer": GovernedTool(run=lambda data, key: self.fail("must not run"))},
+                                probes=ProbeHook(advisor, broken))
+        with self.assertRaisesRegex(CanaryBlockedError, "probe service unavailable"):
+            failing.execute("transfer", {"amount": 1})
+        with self.assertRaisesRegex(TypeError, "advisor credential"):
+            GovernedTools(client, scope, "a", {"transfer": GovernedTool(run=lambda data, key: 1)},
+                          probes=ProbeHook(object(), read))
