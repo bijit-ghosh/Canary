@@ -17,6 +17,7 @@
     "tool:gateway": "node scripts/tool-gateway.js",
     "evidence:gates": "node scripts/evidence-gates.js",
     "load:local": "node scripts/local-load.js",
+    "bench": "node scripts/benchmark.js",
     "trace:replay": "node scripts/trace-replay.js",
     "boundary:probe": "node scripts/boundary-probe.js",
     "audit:exchange": "node scripts/audit-exchange.js",

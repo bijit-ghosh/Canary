@@ -23,21 +23,21 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Tool boundary receipts and delegated runs</h1>
-  <p class="lead">A tool can now refuse any call that did not come through Canary, and teams can test that from where the agent runs. When one agent hands work to another, the second agent can never receive more authority or budget than the first had.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>0f9857e1489b2c215a7d26cf0df0c62115572dc6</code></p>
+  <h1>Metrics, traces and measured admission latency</h1>
+  <p class="lead">Operators can now watch Canary with standard tools, follow an admission inside an agent's own trace, restart without dropping requests, and see measured latency and throughput rather than estimates. The measurements also showed a real limit: SQLite's single writer caps throughput, and extra processes only help availability.</p>
+  <p class="meta">Updated <time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>fff525e8d2d19376d3aef4513ea2bfbd54704edc</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/receipts.js</code> signs an Ed25519 receipt for every claim, bound to the attempt, deployment, action, exact action digest and expiry. <code>GET /api/receipts/keys</code> publishes the public keys.</li>
-    <li><code>packages/sdk/src/receipts.js</code> verifies receipts at the tool: signature, body digest, scope, expiry and single use. <code>examples/receipt-verified-tool.js</code> is a reference endpoint.</li>
-    <li><code>src/gateway.js</code> forwards the receipt as <code>Canary-Receipt</code>, and the JavaScript and Python SDKs pass it to governed tools.</li>
-    <li><code>scripts/boundary-probe.js</code> (<code>npm run boundary:probe</code>) sends bypass attempts from the agent's environment and fails if any is accepted.</li>
-    <li><code>src/agents.js</code> adds delegated runs: a subset of the parent's actions, a budget shared with every ancestor, blocking when a delegating run closes or changes, and at most four levels. <code>src/monitoring.js</code> counts budgets across the chain.</li>
-    <li><code>docs/tool-boundary.md</code> and <code>docs/agent-inventory.md</code> document receipts, the probe and delegation.</li>
+    <li><code>src/telemetry.js</code> adds Prometheus metrics at <code>GET /metrics</code> with bounded labels, and optional OTLP/HTTP span export for gates, claims and admissions. Canary continues a W3C <code>traceparent</code>.</li>
+    <li><code>packages/sdk/src/client.js</code> and <code>python/src/canary_assurance/client.py</code> accept a <code>traceparent</code> value or function.</li>
+    <li><code>src/server.js</code> caches prepared statements, adds <code>GET /readyz</code>, and drains gracefully on SIGTERM.</li>
+    <li><code>scripts/benchmark.js</code> (<code>npm run bench</code>) and <code>scripts/cluster.js</code> measure file-backed latency for one or several processes. The reference report is in <code>docs/benchmarks/</code>.</li>
+    <li><code>test/multi-process.test.js</code> races three processes on one database, and drains one process while another keeps serving.</li>
+    <li><code>docs/observability.md</code> and <code>docs/performance.md</code> document metrics, traces, measured numbers and limits.</li>
   </ul>
 </section>
 
@@ -59,29 +59,29 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Prove exclusivity at the tool, not the network. Canary cannot see network paths, but a tool that verifies receipts refuses unadmitted calls whatever path they take.</li><li>Receipts expire with the claim, within five seconds, and are single-use per verifier.</li><li>Without a key file, Canary keeps the signing key in its database; production should supply one from a file.</li><li>Delegation stays within one deployment and only narrows authority. Claims by delegates count against every ancestor.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Put a receipt check in front of one pilot tool and run the probe from the agent's environment.</li><li>Use a shared replay store when a tool runs as several instances.</li><li>Decide whether cross-deployment delegation is needed before building it.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Implement OTLP/HTTP JSON and Prometheus text directly, keeping the service dependency-free.</li><li>Never put action bytes, approval references or credentials in telemetry.</li><li>Recommend one process per database. Measurements show extra processes raise p99 without adding throughput.</li><li>PostgreSQL is deferred rather than half-built. Until then, scale by running a separate instance per workspace.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Run <code>npm run bench</code> on pilot hardware behind the real proxy, and set latency objectives from that run.</li><li>Design the PostgreSQL store with a per-workspace journal chain.</li><li>Add Grafana dashboards and alert rules on top of the documented metrics.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The service suite passed 68 of 68 tests locally. Receipt tests covered signing on both claim paths, tampered fields, forged keys, changed bytes, wrong scope, expiry, replay, and key files with a rotated key. A gateway call reached a receipt-verifying tool. A direct call with the tool credential was refused. The probe recorded five refused bypasses, failed against a tool that trusts its credential alone, and passed against an unreachable tool. Delegation tests covered grant subsets, shared budgets, closing and revision changes, the depth limit and monitoring. The JavaScript SDK passed 11 tests and its type check. The Python SDK passed 13 tests with and without the frameworks installed.</p>
+    <p><span class="status verified">Verified.</span> The service suite passed 73 of 73 tests twice locally. A collector test received spans that continued the caller's trace, with the expected attributes and headers, and no action bytes or keys. Metrics showed decision counts by deployment and refused an ingest key. Three processes claimed each of 40 raced attempts exactly once, and the journal chain verified. SIGTERM exited 0 while another process kept serving. The JavaScript SDK passed 11 tests and its type check. The Python SDK passed with and without the frameworks installed. The reference benchmark recorded about 930 admissions per second and a 1.31 ms sequential p50 on one process.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> No production tool verifies receipts yet, and the probe has not run in a pilot network. The in-memory replay store protects one process only. A key kept in the database is copied into its backups. GitHub CI has not run on this change yet. A passing probe covers only the paths it tested.</p>
+    <p><span class="status unverified">Unverified.</span> The benchmark ran on one 4 vCPU container with Node.js 22, not on pilot hardware or behind a proxy. Spans were not sent to a real collector product. Multi-host high availability is not available, because SQLite stays on one host. Metrics counters are per process. GitHub CI has not run on this change yet.</p>
   </section>
 </div>
 
 <section class="priority" aria-labelledby="decision">
   <h2 id="decision">Next steps</h2>
   <ol>
-    <li>Merge once CI passes, then put a receipt check in front of one pilot tool.</li>
-    <li>Run <code>npm run boundary:probe</code> from the pilot agent's environment and attach the report hash to an operational validation.</li>
-    <li>Configure npm and PyPI trusted publishing and publish the SDKs, which now include receipt verification.</li>
-    <li>Proceed to priority 3: Postgres storage, horizontal scaling and published admission latency.</li>
+    <li>Merge once CI passes, then scrape <code>/metrics</code> and export traces in the pilot environment.</li>
+    <li>Proceed to priority 4: signed releases, an SBOM, and a written threat model.</li>
+    <li>Design and build the PostgreSQL store for multi-host availability.</li>
+    <li>Configure npm and PyPI trusted publishing and publish the SDKs.</li>
   </ol>
 </section>
 
@@ -89,12 +89,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/receipts.test.js</code> covers receipt signing and verification, key files and the gateway boundary probe.</li>
-    <li><code>test/delegation.test.js</code> covers delegated authority, shared budgets, lifetime, depth and monitoring.</li>
-    <li><code>python/tests/test_tools.py</code> covers receipt forwarding and <code>delegate_run</code> in Python.</li>
+    <li><code>test/telemetry.test.js</code> covers metrics, OTLP export, trace continuation and redaction.</li>
+    <li><code>test/multi-process.test.js</code> covers racing processes, journal integrity and the SIGTERM drain.</li>
+    <li><code>docs/benchmarks/2026-12-22-container-4vcpu.json</code> is the recorded benchmark report.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Added metrics, traces, a readiness drain and a measured benchmark at <code>fff525e</code>.</li>
     <li><time datetime="2026-12-22T00:46:12Z">2026-12-22T00:46:12Z (UTC)</time> · Added signed claim receipts, the boundary probe and delegated runs at <code>0f9857e</code>.</li>
     <li><time datetime="2026-12-21T17:58:55Z">2026-12-21T17:58:55Z (UTC)</time> · Added JavaScript and Python agent SDKs with framework adapters at <code>404388c</code>.</li>
     <li><time datetime="2026-12-19T23:55:17Z">2026-12-19T23:55:17Z (UTC)</time> · Refined the public page and removed the workspace form at website commit <code>8453c9c</code>.</li>
@@ -104,7 +105,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-19T23:37:02Z">2026-12-19T23:37:02Z (UTC)</time> · A clean-room client test rated Canary 7 of 10 as a pilot. Fixed the README integration example and checkpoint verification at <code>c1fc8e5</code>.</li>
     <li><time datetime="2026-12-19T23:31:18Z">2026-12-19T23:31:18Z (UTC)</time> · Packaged and verified the combined model assurance release candidate.</li>
     <li><time datetime="2026-12-19T16:18:41Z">2026-12-19T16:18:41Z (UTC)</time> · Merged pull request #1 into main at <code>e60e7ae</code>: per-workflow assurance settings, AI review, runtime pauses, decision records, the research area, and the new logo and README.</li>
-    <li><time datetime="2026-12-19T15:34:20Z">2026-12-19T15:34:20Z (UTC)</time> · Rewrote the board briefing in plain language and prepared a one-slide presentation.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>

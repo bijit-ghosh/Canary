@@ -61,6 +61,8 @@ export interface CanaryClientOptions {
   /** Ingest credential, sent as a bearer token. */
   key: string;
   timeoutMs?: number;
+  /** W3C traceparent to send, or a function returning the current one, so Canary spans join your trace. */
+  traceparent?: string | (() => string | undefined);
 }
 
 export interface CanaryClient {

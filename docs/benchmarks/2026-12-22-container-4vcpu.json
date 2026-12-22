@@ -1,0 +1,94 @@
+{
+  "format": "canary-benchmark.v1",
+  "scope": "One host, file-backed SQLite in WAL mode, loopback HTTP, demo credentials. Measures this machine only; not a capacity guarantee.",
+  "node": "v22.23.5",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cpus": 4,
+  "at": "2026-12-22T00:55:29.682Z",
+  "runs": [
+    {
+      "processes": 1,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 1.31,
+        "p95_ms": 1.81,
+        "p99_ms": 2.45,
+        "max_ms": 3.08
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 2.07,
+        "p95_ms": 2.68,
+        "p99_ms": 4,
+        "max_ms": 4.95
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 32.2,
+        "p95_ms": 37.17,
+        "p99_ms": 70.39,
+        "max_ms": 555.63,
+        "per_second": 931.13
+      },
+      "failures": 0
+    },
+    {
+      "processes": 2,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 1.5,
+        "p95_ms": 1.84,
+        "p99_ms": 3.2,
+        "max_ms": 6.89
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 2.03,
+        "p95_ms": 2.86,
+        "p99_ms": 4.75,
+        "max_ms": 8.83
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 16.16,
+        "p95_ms": 43.01,
+        "p99_ms": 643.84,
+        "max_ms": 2240.92,
+        "per_second": 892.13
+      },
+      "failures": 0
+    },
+    {
+      "processes": 4,
+      "sequential_admission": {
+        "count": 300,
+        "p50_ms": 1.52,
+        "p95_ms": 1.96,
+        "p99_ms": 2.75,
+        "max_ms": 3.69
+      },
+      "sequential_gate_then_claim": {
+        "count": 300,
+        "p50_ms": 1.99,
+        "p95_ms": 2.84,
+        "p99_ms": 3.86,
+        "max_ms": 4.41
+      },
+      "concurrent_admission": {
+        "count": 2000,
+        "concurrency": 32,
+        "ok": 2000,
+        "p50_ms": 10.55,
+        "p95_ms": 160.66,
+        "p99_ms": 649.1,
+        "max_ms": 1003.34,
+        "per_second": 811.67
+      },
+      "failures": 0
+    }
+  ]
+}

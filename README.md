@@ -184,6 +184,10 @@ const tools = openaiAgentsTools(governed, { tool });
 
 See the [SDK guide](docs/sdk.md) for approvals, attempt IDs and the enforcement boundary.
 
+### Operate it: metrics, traces and measured latency (unreleased)
+
+`GET /metrics` serves Prometheus metrics. Admissions can be exported as OpenTelemetry spans that join your agent's trace through `traceparent` ([observability](docs/observability.md)). `npm run bench` measures admission latency on your hardware. The reference 4 vCPU run recorded 1.3 ms p50 for a sequential admission and about 930 admissions per second. [Performance and scaling](docs/performance.md) states the single-writer limits honestly. `/readyz` and a SIGTERM drain support rolling restarts.
+
 ### Prove the tool boundary and govern handoffs (unreleased)
 
 Every claim now carries a signed receipt for the exact action bytes. A tool that verifies receipts refuses calls that bypass Canary, even when the caller holds the tool's credential. `npm run boundary:probe` tests that from where the agent runs ([exclusive tool boundary](docs/tool-boundary.md)). [Delegated runs](docs/agent-inventory.md#delegated-runs) let one agent hand work to another with a subset of its actions and a share of its budget, never more.

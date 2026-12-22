@@ -4,18 +4,27 @@ export function digestAction(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export function createCanaryClient({ baseUrl, key, timeoutMs = 5000 }) {
+export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent }) {
   const origin = new URL(baseUrl);
   if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password ||
       origin.pathname !== '/' || origin.search || origin.hash) {
     throw new TypeError('baseUrl must be an HTTP or HTTPS origin.');
   }
   if (typeof key !== 'string' || !key.trim()) throw new TypeError('A Canary key is required.');
+  if (traceparent !== undefined && typeof traceparent !== 'string' && typeof traceparent !== 'function') {
+    throw new TypeError('traceparent must be a W3C traceparent string or a function that returns one.');
+  }
+  // Join Canary's admission spans to the caller's trace (W3C Trace Context).
+  const currentTraceparent = () => {
+    const value = typeof traceparent === 'function' ? traceparent() : traceparent;
+    return typeof value === 'string' && /^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$/.test(value) ? value : undefined;
+  };
 
   async function request(path, body) {
     const response = await fetch(new URL('/api/' + path, origin), {
       method: body === undefined ? 'GET' : 'POST',
-      headers: { Authorization: 'Bearer ' + key, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Authorization: 'Bearer ' + key, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(currentTraceparent() ? { traceparent: currentTraceparent() } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
