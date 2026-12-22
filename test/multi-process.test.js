@@ -33,7 +33,7 @@ test('several processes on one database issue one claim per attempt and keep one
   for (const id of attempts) {
     const mine = results.filter((result, index) => attempts[Math.floor(index / cluster.urls.length)] === id);
     assert.equal(mine.filter(result => result.status === 201).length, 1, id + ' was claimed more than once');
-    assert.ok(mine.every(result => result.status === 201 || result.status === 409), JSON.stringify(mine));
+    assert.ok(mine.every(result => result.status === 201 || result.status === 409), JSON.stringify(mine) + '\n' + cluster.logs());
   }
   // All processes publish the same receipt key, created once.
   const kids = await Promise.all(cluster.urls.map(async url => (await (await fetch(url + '/api/receipts/keys')).json()).keys[0].kid));

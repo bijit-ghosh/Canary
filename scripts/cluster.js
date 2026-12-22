@@ -21,11 +21,11 @@ function startOne(env) {
     let output = '';
     let errors = '';
     const timer = setTimeout(() => { child.kill(); reject(new Error('Canary process did not start: ' + errors)); }, 15_000);
-    child.stderr.on('data', chunk => { errors += chunk; });
+    child.stderr.on('data', chunk => { errors += chunk; if (process.env.CANARY_TEST_STDERR === '1') process.stderr.write(chunk); });
     child.stdout.on('data', chunk => {
       output += chunk;
       const port = output.match(/PORT (\d+)/)?.[1];
-      if (port) { clearTimeout(timer); resolve({ child, url: 'http://127.0.0.1:' + port }); }
+      if (port) { clearTimeout(timer); resolve({ child, url: 'http://127.0.0.1:' + port, logs: () => errors }); }
     });
     child.on('exit', code => { clearTimeout(timer); reject(new Error('Canary process exited with ' + code + ': ' + errors)); });
   });
@@ -43,6 +43,8 @@ export async function startCluster({ processes, databasePath, env = {} }) {
     storage: url ? 'postgres' : 'sqlite',
     schema,
     urls: members.map(member => member.url),
+    /** Each process's standard error so far, for diagnosing a failed run. */
+    logs: () => members.map((member, index) => '--- process ' + index + ' ---\n' + member.logs()).join('\n'),
     children: members.map(member => member.child),
     async stop() {
       await Promise.all(members.map(({ child }) => new Promise(resolve => {
