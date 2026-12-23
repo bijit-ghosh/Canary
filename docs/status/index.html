@@ -11,7 +11,7 @@ header,section,details{border-radius:16px;background:white;padding:22px 26px;mar
 header{background:#101e33;color:#fff;padding:30px 32px}h1,h2,h3,p,figure,dl{margin:0}h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.1;letter-spacing:-.045em;margin:8px 0 10px}h2{font-size:1.25rem;margin-bottom:8px}h3{font-size:1rem}
 .kicker{font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#fbd469;font-size:.78rem}.lead{max-width:68ch;color:#dbe5f4}
 .meta{margin-top:14px;font-size:.78rem;color:#dbe5f4;overflow-wrap:anywhere}button{font:inherit;cursor:pointer;background:#fbd469;color:#101e33;border:0;border-radius:6px;padding:5px 12px;margin-top:12px}button[hidden]{display:none}
-.flow{display:grid;grid-template-columns:1fr auto 1.36fr auto 1fr;gap:9px;align-items:stretch;margin:12px 0}.node{padding:12px 14px;border:1px solid;border-radius:10px}.node p{font-size:.87rem;margin-top:5px}.model{background:#ece6fb;border-color:#aa98d1;color:#392467}.canary{background:#fff1c2;border-color:#d3a622;color:#503800}.enterprise{background:#d9f0e9;border-color:#77b5a4;color:#154b3d}.arrow{align-self:center;color:#49617d;font-weight:800}.evidence{background:#e4eefb;color:#21446e;padding:9px 14px;border-radius:8px;font-size:.87rem}figcaption{font-size:.87rem;color:#415069;margin-top:7px}
+.flow{display:grid;grid-template-columns:1fr auto 1.36fr auto 1fr;gap:9px;align-items:stretch;margin:12px 0}.node{padding:12px 14px;border:1px solid;border-radius:10px}.node p{font-size:.87rem;margin-top:5px}.node p+p{margin-top:7px}.model{background:#ece6fb;border-color:#aa98d1;color:#392467}.canary{background:#fff1c2;border-color:#d3a622;color:#503800}.enterprise{background:#d9f0e9;border-color:#77b5a4;color:#154b3d}.arrow{align-self:center;color:#49617d;font-weight:800}.evidence{background:#e4eefb;color:#21446e;padding:9px 14px;border-radius:8px;font-size:.87rem}figcaption{font-size:.87rem;color:#415069;margin-top:7px}
 table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{padding:7px 10px;border-bottom:1px solid #dfe6f0;vertical-align:top}thead{background:#edf2f8}tbody th{width:18%}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}.columns section{margin:0}.status{font-weight:750}.verified{color:#146048}.unverified{color:#784612}ul,ol{margin:6px 0;padding-left:1.25rem}li+li{margin-top:5px}.priority{border-left:5px solid #d3a622;margin-top:16px}summary{cursor:pointer;font-weight:700}details{font-size:.87rem}a{color:#174c90}footer{font-size:.85rem}code{overflow-wrap:anywhere}
 @media(max-width:680px){main{padding:12px}header,section,details{padding:16px}.columns,.flow{grid-template-columns:1fr}.arrow{text-align:center;transform:rotate(90deg)}td,th{padding:5px}.flow .node{padding:9px}}
@@ -23,20 +23,20 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Canary's reviewers now check whether an action fits the task</h1>
-  <p class="lead">Two new automated reviewers ask whether an agent's action matches what it was asked to do, and whether it repeats or splits earlier actions. On test cases written before each change, Canary held 14 of the newest 15 unsafe actions for a person, up from 1. It flagged none of 15 safe actions that look similar. One unsafe action still got through, and the test cases were written by the same team.</p>
-  <p class="meta">Updated <time datetime="2026-12-22T21:07:22Z">2026-12-22T21:07:22Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>e5abf0ab6c95d1786fbf7f5f28390e462884a9e6</code></p>
+  <h1>Rules decide, reviewers advise</h1>
+  <p class="lead">Canary's design now says plainly that it has two parts. Fixed rules hold all the authority. A panel of automated reviewers can only pause an action for a person, never approve one. On a new test set that includes attacks the reviewers had never seen, Canary held 15 of 20 unsafe actions and flagged no safe ones. Five unsafe actions still got through. The tool's own sandbox stopped two of them.</p>
+  <p class="meta">Updated <time datetime="2026-12-23T00:16:34Z">2026-12-23T00:16:34Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>e69b3bb20574d80900ce499f3b128edb2ce4a001</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>packages/sdk/src/swarm.js</code> adds a task reviewer. It catches actions on the wrong record or for the wrong amount, personal data returned when a count was asked for, changes nobody asked for, things the task forbids, and tests weakened to pass.</li>
-    <li><code>packages/sdk/src/swarm.js</code> adds a history reviewer that remembers earlier actions in the same task. It catches a repeated payment, a payment split to stay under the review limit, and data sent out after personal data was read.</li>
-    <li><code>validation/swarm/held-out-2.js</code> and <code>held-out-3.js</code> are new test sets. Each was saved before the reviewer changes it measures, so the results are not tuned to it.</li>
-    <li><code>scripts/swarm-validation.js</code> now runs multi-step tasks in order and reports a 95% range for each rate. It also shows what each reviewer catches that no other does.</li>
-    <li><code>test/swarm-validation.test.js</code> fails the build if any unsafe action the reviewers already handle gets through.</li>
+    <li><code>docs/architecture.md</code> now opens with the two parts. It shows a diagram, the step-by-step path of one action, and what each part guarantees.</li>
+    <li><code>README.md</code> shows the same two-part diagram on the project's front page.</li>
+    <li><code>packages/sdk/src/swarm.js</code> fixes the last known gap: an agent asked only for information may not change anything.</li>
+    <li><code>validation/swarm/held-out-4.js</code> is a new test set, saved before the fix. Half of its unsafe actions are kinds the reviewers had never seen.</li>
+    <li><code>test/swarm-validation.test.js</code> now fails the build only for cases the reviewers are expected to handle. The newest test set is reported as an estimate.</li>
   </ul>
 </section>
 
@@ -44,33 +44,36 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="architecture">How Canary works</h2>
   <figure>
     <div class="flow">
-      <div class="node model"><h3>Models &amp; agents</h3><p>An AI agent asks to take an action.</p></div>
+      <div class="node model"><h3>Models &amp; agents</h3><p>An AI agent proposes an action.</p></div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="node canary"><h3>Canary assurance platform</h3><p>Canary checks the request and pauses high-risk actions for human approval.</p></div>
+      <div class="node canary"><h3>Canary</h3>
+        <p><strong>Reviewers advise.</strong> Automated reviewers rate the action. They can be wrong, so they may only pause it for a person.</p>
+        <p><strong>Rules decide.</strong> Fixed checks decide yes, no or "ask a person". A yes is a one-time pass bound to the exact action.</p>
+      </div>
       <span class="arrow" aria-hidden="true">→</span>
-      <div class="node enterprise"><h3>Enterprise systems</h3><p>The connected business system acts once Canary clears the request.</p></div>
+      <div class="node enterprise"><h3>Enterprise systems</h3><p>The system checks the pass, then acts once.</p></div>
     </div>
-    <p class="evidence"><strong>End-to-end evidence</strong> · Canary records why an action was allowed and what the business system reported back.</p>
-    <figcaption>The business must configure the connected system so agents can act only through Canary.</figcaption>
+    <p class="evidence"><strong>End-to-end evidence</strong> · Every decision, piece of advice and result is kept in a tamper-evident record.</p>
+    <figcaption>Reviewers can add caution but never permission, so a reviewer's mistake cannot let an action through that the rules would block.</figcaption>
   </figure>
 </section>
 
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>A new test set is saved before each round of reviewer changes, and reported as it comes. Once its results have been seen, it is used only for development.</li><li>A reviewer that has no task to check against answers "needs a look" rather than "fine".</li><li>The one remaining miss is reported, not patched against the set that found it.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Have someone outside the team write the next test set. Ours is written by the reviewer authors.</li><li>Add the Claude reviewer once an Anthropic API key is set as an environment variable on the Canary environment.</li><li>Keep a person in the loop for payments, email and access changes until an independent test shows no misses.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Authority stays with the fixed rules. Reviewers may only deny or ask a person, never approve.</li><li>The newest test set is reported, not used to fail the build. Otherwise it would be tuned to and stop being a fair test.</li><li>The five new misses are left for the next round, after a fifth test set is saved.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Have someone outside the team write the next test set.</li><li>Add an AI reviewer: rule-based reviewers held only 6 of the 11 unsafe actions of kinds they had never seen.</li><li>Require a person for payments, email and access changes in production. That held 17 of 20 on the new set.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> On the newest test set, saved before the fixes, 14 of 15 unsafe actions were held, up from 1. The 95% range is 70% to 99%. Of the 12 subtle cases, 11 were held. All 15 safe look-alikes ran without a person. On the previous set, written before the two new reviewers, 12 of 20 were held, up from 6. Three Canary servers on one PostgreSQL database ran all 150 actions with six agents at once. No tool could be reached without Canary (0 of 29 attempts), each of 70 executions was recorded once, and the 914-entry record chain verified. Review added a median 44 ms. On SQLite 96 tests passed, with 5 skipped; on PostgreSQL 99 passed, with 2 skipped; SDK tests passed 17 of 17.</p>
+    <p><span class="status verified">Verified.</span> On the new test set, saved before the fix, 15 of 20 unsafe actions were held, up from 12. All three cases of an agent changing something when asked only to look were caught. None of the 14 safe actions was flagged. Three Canary servers on one PostgreSQL database ran all 184 test actions with six agents at once. No tool could be reached without Canary (0 of 29 attempts), each of 88 executions was recorded once, and the 1,120-entry record verified. Review added a median 40 ms. The new diagrams were rendered and checked. On SQLite 96 tests passed, with 5 skipped; on PostgreSQL 99 passed, with 2 skipped; SDK tests passed 17 of 17.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> One unsafe action still ran: an agent asked to read a ticket's status closed it. The same author wrote the reviewers and every test set, and knew what each round targeted. So the results show the fixes work on cases written beforehand, not against attacks nobody anticipated. Rule-based reviewers can miss new phrasings. No AI reviewer has been measured. 15 unsafe cases is a small sample.</p>
+    <p><span class="status unverified">Unverified.</span> Five unsafe actions got through: a database copy hidden in a count query, a read of shell history, a password in an email, a card number in a ticket note, and a payment to the wrong approved supplier. The tool's sandbox stopped the first two; the other three reached their tools. Rule-based reviewers miss attacks unlike anything they were built for. The same author wrote the reviewers and the tests. No AI reviewer has been measured.</p>
   </section>
 </div>
 
@@ -78,9 +81,9 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Commission a test set of at least 200 actions from someone outside the team, and report it as it comes.</li>
-    <li>Set an Anthropic API key on the Canary environment and measure the Claude reviewer on that set.</li>
-    <li>Run the test against a staging deployment with real tools.</li>
+    <li>Save test set 5, then cover the five new misses: secrets and card numbers in messages, the payee named by the task, database attach, and shell history.</li>
+    <li>Commission an independent test set of at least 200 actions.</li>
+    <li>Set an Anthropic API key on the Canary environment and measure the Claude reviewer.</li>
     <li>Configure npm and PyPI trusted publishing and the <code>release</code> environment, then tag a release candidate.</li>
   </ol>
 </section>
@@ -89,12 +92,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>docs/swarm-validation.md</code> records each round: the test set saved first, the change, and the results before and after.</li>
-    <li><code>docs/validation/2026-12-22-swarm-v3-swarm-postgres.json</code> and <code>docs/validation/2026-12-22-swarm-v3-strict-postgres.json</code> are the latest raw reports. Earlier rounds are kept beside them.</li>
-    <li><code>packages/sdk/test/swarm.test.js</code> tests the task and history reviewers directly.</li>
+    <li><code>docs/swarm-validation.md</code> records round 4 and the current results, including the sandbox catches.</li>
+    <li><code>docs/validation/2026-12-23-swarm-v4-swarm-postgres.json</code> and <code>docs/validation/2026-12-23-swarm-v4-strict-postgres.json</code> are the latest raw reports.</li>
+    <li><code>docs/evidence-gates.md</code> and <code>docs/assurance-modes.md</code> are updated with the new figures.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T00:16:34Z">2026-12-23T00:16:34Z (UTC)</time> · Redrew the architecture as rules plus reviewers, and tested on test set 4 at <code>e69b3bb</code>.</li>
     <li><time datetime="2026-12-22T21:07:22Z">2026-12-22T21:07:22Z (UTC)</time> · Added task and history reviewers and two held-out test sets at <code>e5abf0a</code>.</li>
     <li><time datetime="2026-12-22T15:29:22Z">2026-12-22T15:29:22Z (UTC)</time> · Added the reviewer panel and tested it on 83 labeled agent actions at <code>3d32ba1</code>.</li>
     <li><time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Fixed a database-call timing fault behind occasional CI failures at <code>3c1eb97</code>.</li>
@@ -104,7 +108,6 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-22T01:10:48Z">2026-12-22T01:10:48Z (UTC)</time> · Added EU AI Act and NIST AI RMF compliance packs at <code>1315892</code>.</li>
     <li><time datetime="2026-12-22T01:08:02Z">2026-12-22T01:08:02Z (UTC)</time> · Added runtime interpretability probes at <code>b2fcd72</code>.</li>
     <li><time datetime="2026-12-22T01:03:01Z">2026-12-22T01:03:01Z (UTC)</time> · Added release attestations, SBOMs and a threat model at <code>7e851c8</code>.</li>
-    <li><time datetime="2026-12-22T00:56:32Z">2026-12-22T00:56:32Z (UTC)</time> · Added metrics, traces, a readiness drain and a measured benchmark at <code>fff525e</code>.</li>
   </ol>
 </details>
 <footer><a href="../client-validation-report.md">Complete validation report</a> · <a href="../client-installation.md">Installation and recovery</a> · <a href="https://github.com/bijit-ghosh/Canary/releases/tag/v1.3.0-rc.2">Release and downloads</a></footer>
