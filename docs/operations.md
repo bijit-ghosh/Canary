@@ -46,6 +46,22 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 4. Scrape [`GET /metrics`](observability.md) for request latency, decisions and active incidents, and optionally export admission traces. Track API availability and latency at the proxy too. Track gate denials and outcome delivery lag at the workflow integration. Use the deployment dashboard or poll its API for missing and expiring checks, simultaneous blockers, and active incident ownership. Refresh the dashboard to update its readiness snapshot. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
 5. Make consistent SQLite backups with the [recovery CLI](recovery.md). Test restoration and evidence verification periodically. Keep journal checkpoints under separate audit ownership. Use the [offline evidence verifier](evidence-verification.md) to compare exports against them and protect backups and exports as audit evidence.
 
+### After each deploy
+
+Run the smoke check against the deployed server:
+
+```bash
+CANARY_URL=https://canary.example.com CANARY_OPERATOR_KEY=... npm run smoke -- --expect-release
+```
+
+It checks four things. Any failure makes it exit 1.
+- Liveness and readiness answer.
+- The API description is served.
+- Monitoring answers, with no critical platform signal.
+- With `--expect-release`, the server runs from a release package or image whose files match its manifest.
+
+CI runs the same check against the container image.
+
 ## Upgrade from gate-only integrations
 
 Pause new actions upstream, drain and reconcile already authorized actions and pending outcomes, and back up SQLite before updating Canary and its adapters together. The app adds the approval digest column and the execution claims table on startup. Completed historical events and their identical retries remain readable. Outstanding gate-only admissions cannot be claimed. Prepare new attempt IDs and digest-bound approvals after reconciliation and before resuming execution.

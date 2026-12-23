@@ -156,5 +156,7 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
   }
   signals.sort((a, b) => priorities.indexOf(a.severity) - priorities.indexOf(b.severity) || a.id.localeCompare(b.id));
   return { as_of: asOf, outcome_grace_minutes: outcomeGraceMinutes, total: signals.length,
+    install: install && { version: install.version, source: install.source, digest: install.digest,
+      intact: !install.modified.length && !install.missing.length && !install.added.length },
     truncated: signals.length > limit, signals: signals.slice(0, limit) };
 }

@@ -62,3 +62,23 @@ test('a running server journals its install, raises a critical signal when it ch
   assert.notEqual(refused.status, 0);
   assert.match(refused.stderr, /does not match release-manifest\.json \(src\/helper\.js\)/);
 });
+
+test('the post-deploy smoke check passes on an intact release and fails on a changed one', async t => {
+  const { execFile } = await import('node:child_process');
+  const smoke = (canary, ...args) => new Promise(resolve => execFile(process.execPath, [join(repo, 'scripts/smoke.js'), ...args],
+    { env: { ...process.env, CANARY_URL: canary.baseUrl, CANARY_OPERATOR_KEY: 'demo-operator' } },
+    (error, stdout) => resolve({ code: error?.code ?? 0, stdout })));
+  const root = install(t);
+  const release = await startCanary(t, {}, { server: join(root, 'src/server.js') });
+  const ok = await smoke(release, '--expect-release');
+  assert.equal(ok.code, 0, ok.stdout);
+  assert.match(ok.stdout, /ok {3}release install/);
+  const checkout = await startCanary(t);
+  assert.equal((await smoke(checkout)).code, 0);
+  assert.match((await smoke(checkout, '--expect-release')).stdout, /FAIL release install: no release manifest/);
+  writeFileSync(join(root, 'src/helper.js'), 'export {};\n');
+  const changed = await startCanary(t, {}, { server: join(root, 'src/server.js') });
+  const failed = await smoke(changed, '--expect-release');
+  assert.equal(failed.code, 1);
+  assert.match(failed.stdout, /FAIL no critical platform signal: install_modified/);
+});
