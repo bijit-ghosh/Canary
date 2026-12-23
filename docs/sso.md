@@ -83,3 +83,13 @@ The journal records these events: `scim.user_provisioned`, `scim.user_updated`, 
 - A role change ends the person's current session. They sign in again to use the new role.
 - Machine roles (`ingest`, `advisor`) cannot be granted through SCIM groups. Use [named credentials](identity.md) or [workload tokens](oidc.md) for machines.
 - Tested against a test identity provider in the automated suite and in a real browser. Not yet exercised against a live Okta or Entra ID tenant.
+
+## Access signals
+
+Monitoring watches provisioned people as well as keys:
+
+- **Access conflict (high):** a person in more than one Canary role group. Canary already refuses them; the signal makes sure someone fixes the groups.
+- **Dormant access (medium):** a person who holds a role but has not signed in for `CANARY_DORMANT_ACCESS_DAYS` (90 by default), or has never signed in since being provisioned. Unused access is often a leaver the directory missed.
+
+Refused sign-ins and wrong SCIM tokens count toward the same per-source throttle as wrong API keys; see [protecting Canary's API](identity.md#protect-canarys-own-api).
+

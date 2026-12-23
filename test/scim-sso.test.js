@@ -54,7 +54,8 @@ test('SCIM provisions people, SSO signs them in with one role, and deprovisionin
     authorizationEndpoint: idpBase + '/authorize', tokenEndpoint: idpBase + '/token',
     redirectUri: 'http://127.0.0.1:3000/sso/callback', jwks: { keys: [jwk] }, usernameClaim: 'email', sessionHours: 1 }));
   Object.assign(process.env, { CANARY_DEMO: '1', CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: '0',
-    CANARY_SCIM_TOKEN: scimToken, CANARY_SSO_CONFIG: configPath, CANARY_SSO_CLIENT_SECRET: clientSecret });
+    CANARY_SCIM_TOKEN: scimToken, CANARY_SSO_CONFIG: configPath, CANARY_SSO_CLIENT_SECRET: clientSecret,
+    CANARY_DORMANT_ACCESS_DAYS: '0.0000001' });
   const { server } = await import('../src/server.js');
   if (!server.listening) await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -163,12 +164,24 @@ test('SCIM provisions people, SSO signs them in with one role, and deprovisionin
   assert.deepEqual(review.body.users.map(user => [user.userName, user.role, user.conflict, user.groupRoles]),
     [['alice@example.com', null, true, ['operator', 'verifier']]]);
   assert.equal((await api('access/review', 'demo-ingest')).status, 403);
+  // Monitoring raises the conflict, so it is fixed rather than found at the next quarterly review.
+  const conflictSignals = (await api('monitoring', 'demo-verifier')).body.signals;
+  const conflict = conflictSignals.find(signal => signal.kind === 'access_conflict');
+  assert.equal(conflict.subject, 'alice@example.com');
+  assert.equal(conflict.severity, 'high');
+  assert.match(conflict.detail, /operator and verifier/);
+  assert.ok(!conflictSignals.some(signal => signal.kind === 'dormant_access'), 'a person with no role holds no dormant access');
   // Entra-style filtered removal restores a single role.
   assert.equal((await scim('PATCH', 'Groups/' + verifiers.body.id, { schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
     Operations: [{ op: 'Remove', path: 'members[value eq "' + aliceId + '"]' }] })).status, 200);
   const second = await signIn({ email: 'alice@example.com' });
   assert.equal(second.status, 302);
   assert.equal((await api('dashboard', second.session)).status, 200);
+  // Access unused for longer than CANARY_DORMANT_ACCESS_DAYS (here a fraction of a second) is flagged.
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const dormant = (await api('monitoring', 'demo-verifier')).body.signals.find(signal => signal.kind === 'dormant_access');
+  assert.equal(dormant.subject, 'alice@example.com');
+  assert.match(dormant.detail, /^Holds operator access with no sign-in for 0 days/);
 
   // Entra-style deactivation ends access at the next request and blocks sign-in.
   const deactivate = await scim('PATCH', 'Users/' + aliceId, { schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],

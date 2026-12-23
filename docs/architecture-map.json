@@ -378,10 +378,12 @@
       "Release integrity"
     ],
     "T14": [
-      "Identity"
+      "Identity",
+      "Monitoring and alerts"
     ],
     "T15": [
-      "Identity"
+      "Identity",
+      "API protection"
     ],
     "T16": [
       "Perimeter register",

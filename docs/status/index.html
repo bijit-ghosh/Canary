@@ -23,21 +23,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Canary now protects its own front door</h1>
+  <h1>Every server now enforces one shared limit, and people&#39;s access is watched</h1>
   <p class="lead">Canary's architecture is now drawn from the product itself. Every one of its 65 software parts sits in one place in the diagram, and an automated check fails if the two ever drift apart. Drawing it this way exposed two gaps, and both are fixed. Tools written in Python can now check a Canary pass. Uncovered systems now raise alerts on the dashboard.</p>
-  <p class="meta">Updated <time datetime="2026-12-23T13:22:05Z">2026-12-23T13:22:05Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>e37520f584b7637ab80691f3821a13dd089859f5</code></p>
+  <p class="meta">Updated <time datetime="2026-12-23T13:33:04Z">2026-12-23T13:33:04Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>38e1ec0a8732c586151efd351828eeed021df3a2</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/access-guard.js</code> refuses a source that keeps failing to sign in, with a "try later" answer, even if it then presents a valid key. Other sources are unaffected.</li>
-    <li>The same module can cap each credential's request rate and flags any key that keeps trying actions outside its permissions.</li>
-    <li><code>src/monitoring.js</code> raises alerts for repeated failed sign-ins, keys probing outside their scope, rate-limited keys, and a receipt signing key older than 90 days.</li>
-    <li><code>src/server.js</code> gives every response a request ID, and can write a one-line access log that never holds payloads or keys.</li>
-    <li><code>docs/threat-model.md</code>: stolen keys, request floods and a leaked signing key now each have a second line of defence.</li>
-    <li><code>README.md</code> shows the 15-second architecture loop at the top of "How it works".</li>
+    <li><code>src/access-guard.js</code> keeps its counts in the shared database, so failed sign-ins spread over several servers add up to one limit, and a key&#39;s request rate holds across all of them.</li>
+    <li><code>src/server.js</code> counts wrong provisioning tokens and refused single sign-ons toward the same throttle as wrong keys.</li>
+    <li><code>src/monitoring.js</code> raises an alert when a person is in two role groups, and when someone holds access they have not used for 90 days.</li>
+    <li><code>docs/threat-model.md</code>: people who keep access after leaving, and forged sign-ins, now each have a second line of defence. 12 of 18 threats are layered.</li>
   </ul>
 </section>
 
@@ -102,19 +100,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Repeated failed sign-ins are throttled by default. Per-key rate limits are opt-in, so existing integrations are not suddenly refused.</li><li>Protection counts are kept in memory and never written to the audit journal, so an attacker cannot grow the journal by failing requests.</li><li>The proxy's forwarded address is trusted only when an operator says exactly one trusted proxy sits in front.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Turn on per-key rate limits for pilot customers once normal traffic levels are known.</li><li>Send the new access alerts to the security team's on-call channel.</li><li>Rotate receipt signing keys on a fixed schedule; the new alert is the reminder.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Shared counting is the default, because customers run several servers behind a load balancer. A per-server mode remains for special cases.</li><li>Counts are close estimates over a rolling window rather than exact logs, which keeps each check to one small database read.</li><li>Unused access is flagged only where single sign-on records sign-ins; without it, Canary cannot tell who is active.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Send the access-conflict and unused-access alerts to whoever owns the company directory.</li><li>Agree the unused-access period with each customer&#39;s security team; 90 days is a common starting point.</li><li>Keep volumetric flood protection at the network edge; Canary&#39;s limits are for misuse, not floods.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> Against a running Canary: after 5 failed sign-ins from one address, a valid key from that address was refused while another address still worked. A key over its rate got "try later" with a wait time while other keys kept working. Keys probing outside their scope, failed sign-ins and an old signing key each raised the right alert, and the refusals appear in the metrics. Request IDs are echoed or created, and the access log held no query text, payload or key. On SQLite 105 tests passed, with 5 skipped; on PostgreSQL 108 passed, with 2 skipped; SDK tests passed 17 of 17. The architecture check places all 66 parts; 10 of 18 threats now have more than one line of defence.</p>
+    <p><span class="status verified">Verified.</span> Two servers sharing one database, on both SQLite and PostgreSQL: four failed sign-ins split across them blocked the next sign-in on either server. One key&#39;s four allowed requests were shared between the servers, and the fifth was refused. Either server reported what both saw. Wrong provisioning tokens and wrong keys added up toward one throttle. A person in two role groups and a person with unused access each raised the right alert. Benchmarks showed no measurable slowdown: about 2 ms per admission and 580 to 690 admissions per second, with and without shared counting. On SQLite 108 tests passed, with 5 skipped; on PostgreSQL 111 passed, with 2 skipped; SDK tests passed 17 of 17.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> Limits are per server process: with several servers, each enforces its own. An attacker sharing an address with real users, such as an office network, can trigger the throttle for all of them until it expires. Default limits have not been tuned on real customer traffic. No customer security team has reviewed the threat table. The five unsafe actions from the last test round still get past the reviewers.</p>
+    <p><span class="status unverified">Unverified.</span> Shared counting was benchmarked on SQLite on one machine, not on a busy PostgreSQL cluster. An attacker sharing an address with real users, such as an office network, can still trigger the throttle for all of them. Counts are estimates and can be slightly high just after a window rolls over. Six threats still rely on one layer. The five unsafe actions from the last test round still get past the reviewers.</p>
   </section>
 </div>
 
@@ -122,8 +120,8 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Share protection limits across servers through the database for multi-server workspaces.</li>
-    <li>Add a second line of defence to the remaining single-layer threats.</li>
+    <li>Benchmark shared counting on a multi-server PostgreSQL setup under load.</li>
+    <li>Add a second line of defence to the remaining six single-layer threats.</li>
     <li>Save test set 5, then cover the five remaining reviewer misses.</li>
     <li>Set an Anthropic API key and configure npm and PyPI trusted publishing.</li>
   </ol>
@@ -133,12 +131,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/access-guard.test.js</code> covers throttling, rate limits, alerts, metrics, request IDs and the access log.</li>
-    <li><code>docs/identity.md</code>, <code>docs/observability.md</code>, <code>docs/operations.md</code> and <code>docs/monitoring.md</code> document the settings and alerts.</li>
-    <li><code>docs/architecture-map.json</code> places the new module on the platform layer as API protection.</li>
+    <li><code>test/access-guard.test.js</code> proves shared limits across two servers, decay over the window, atomic database counting and token throttling.</li>
+    <li><code>test/scim-sso.test.js</code> checks the access-conflict and unused-access alerts.</li>
+    <li><code>docs/identity.md</code>, <code>docs/sso.md</code>, <code>docs/monitoring.md</code> and <code>docs/operations.md</code> document the behaviour and settings.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T13:33:04Z">2026-12-23T13:33:04Z (UTC)</time> · Shared access limits across servers and added people-access alerts at <code>38e1ec0</code>.</li>
     <li><time datetime="2026-12-23T13:22:05Z">2026-12-23T13:22:05Z (UTC)</time> · Protected Canary&#39;s own API, added signing-key age alerts and request IDs at <code>e37520f</code>.</li>
     <li><time datetime="2026-12-23T13:16:17Z">2026-12-23T13:16:17Z (UTC)</time> · Added a 15-second architecture loop to the README at <code>1292761</code>.</li>
     <li><time datetime="2026-12-23T01:37:08Z">2026-12-23T01:37:08Z (UTC)</time> · Mapped every threat to the layers that stop it, and shared pass records across tool copies at <code>1d19a7b</code>.</li>
@@ -148,7 +147,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-22T21:07:22Z">2026-12-22T21:07:22Z (UTC)</time> · Added task and history reviewers and two held-out test sets at <code>e5abf0a</code>.</li>
     <li><time datetime="2026-12-22T15:29:22Z">2026-12-22T15:29:22Z (UTC)</time> · Added the reviewer panel and tested it on 83 labeled agent actions at <code>3d32ba1</code>.</li>
     <li><time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Fixed a database-call timing fault behind occasional CI failures at <code>3c1eb97</code>.</li>
-    <li><time datetime="2026-12-22T14:12:31Z">2026-12-22T14:12:31Z (UTC)</time> · Made database outages fail closed and added the outage drill at <code>f0ccbed</code>.</li>
+    
     
     
     

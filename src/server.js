@@ -26,7 +26,7 @@ import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.j
 import { interpretabilityPlane } from './interpretability.js';
 import { runtimeProbes } from './probes.js';
 import { enterprisePerimeter } from './perimeter.js';
-import { accessGuard } from './access-guard.js';
+import { accessGuard, databaseCounterStore, memoryCounterStore } from './access-guard.js';
 import { claimReceipts } from './receipts.js';
 import { createTelemetry, routeLabel } from './telemetry.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -251,8 +251,14 @@ const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const receipts = transaction(() => claimReceipts({ db, sql, now }));
 const telemetry = createTelemetry({ sql });
-const guard = accessGuard();
+// Access-guard counters live in the database by default, so every process on the workspace shares one limit.
+const guard = accessGuard({ store: process.env.CANARY_ACCESS_STORE === 'memory' ? memoryCounterStore()
+  : transaction(() => databaseCounterStore({ db, sql })) });
 const receiptKeyMaxAgeDays = Number(process.env.CANARY_RECEIPT_KEY_MAX_AGE_DAYS ?? 90);
+const dormantAccessDays = Number(process.env.CANARY_DORMANT_ACCESS_DAYS ?? 90);
+// People provisioned through SCIM, for the access signals in monitoring.
+const peopleAccess = () => directory ? { ...accessReview({ sql, directory, now, sessions: Boolean(sso) }),
+  dormantDays: sso ? dormantAccessDays : 0 } : null;
 // People: SCIM provisioning from the identity provider, and single sign-on for provisioned users.
 const directory = (settings => settings && scimDirectory({ db, sql, record, now, config: settings }))(scimConfig(process.env));
 const sso = (settings => {
@@ -540,6 +546,12 @@ const server = createServer(async (request, response) => {
     }
     telemetry.count('canary_http_requests_total', { route, status: Math.floor(response.statusCode / 100) + 'xx' });
     telemetry.observe('canary_http_request_duration_seconds', { route }, (performance.now() - started) / 1000);
+    // Failed SCIM tokens and refused single sign-ons count toward the same source throttle as bad keys.
+    const failedSignIn = response.statusCode === 401 || (response.statusCode === 403 && request.url.startsWith('/sso/'));
+    if (failedSignIn && request.canarySource && !request.canaryAuthCounted && !request.canaryCredential) {
+      guard.authFailed(request.canarySource);
+      telemetry.count('canary_access_refusals_total', { reason: 'auth_failure' });
+    }
     if (response.statusCode === 403 && request.canaryCredential) {
       guard.denied(request.canaryCredential);
       telemetry.count('canary_access_refusals_total', { reason: 'forbidden' });
@@ -580,6 +592,14 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       return response.end(readFileSync(new URL('../public/' + file, import.meta.url)));
     }
+    // A source that keeps failing authentication is refused before any key, SCIM token or sign-in is checked.
+    const source = guard.source(request);
+    request.canarySource = source;
+    const throttled = guard.throttled(source);
+    if (throttled) {
+      telemetry.count('canary_access_refusals_total', { reason: 'auth_throttled' });
+      throw Object.assign(new Error('Too many failed sign-ins from this source. Retry later.'), { status: 429, retryAfter: throttled });
+    }
     if (path === '/scim/v2' || path.startsWith('/scim/v2/')) {
       if (!directory) fail(404, 'SCIM provisioning is not configured.');
       try {
@@ -594,16 +614,10 @@ const server = createServer(async (request, response) => {
     }
     if (path.startsWith('/sso/')) return await handleSso(request, response, url, send);
     // A single sign-on session token is checked against the directory; anything else is a key.
-    // A source that keeps failing authentication is refused before any key is checked.
-    const source = guard.source(request);
-    const throttled = guard.throttled(source);
-    if (throttled) {
-      telemetry.count('canary_access_refusals_total', { reason: 'auth_throttled' });
-      throw Object.assign(new Error('Too many failed sign-ins from this source. Retry later.'), { status: 429, retryAfter: throttled });
-    }
     const ssoPrincipal = sso ? sso.authenticate(request.headers.authorization) : undefined;
     const principal = ssoPrincipal !== undefined ? ssoPrincipal : identity.authenticate(request.headers.authorization);
     if (!principal) {
+      request.canaryAuthCounted = true;
       guard.authFailed(source);
       telemetry.count('canary_access_refusals_total', { reason: 'auth_failure' });
       fail(401, 'A valid Canary access key is required.');
@@ -733,7 +747,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }));
+        access: guard.signals(), people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -788,7 +802,7 @@ const server = createServer(async (request, response) => {
         role,
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
-          perimeter: perimeterView, access: guard.signals(),
+          perimeter: perimeterView, access: guard.signals(), people: peopleAccess(),
           signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }),
         perimeter: perimeterView,
         compliance: requirements,
