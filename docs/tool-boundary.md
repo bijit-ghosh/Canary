@@ -27,6 +27,17 @@ const check = checkRequestReceipt(verify, request.headers, body);
 if (!check.ok) return reply(check.status, { error: check.reason });
 ```
 
+Python tools use the same checks, with the `receipts` extra (`pip install "canary-assurance[receipts]"`):
+
+```python
+from canary_assurance.receipts import check_request_receipt, create_receipt_verifier, fetch_receipt_keys
+
+verify = create_receipt_verifier(fetch_receipt_keys(CANARY_URL), deployment="support-assistant", actions=["create-draft"])
+check = check_request_receipt(verify, request.headers, body)
+if not check["ok"]:
+    return reply(check["status"], {"error": check["reason"]})
+```
+
 The verifier refuses a receipt when any of these hold:
 
 - the signature is from an unpublished key, or is invalid;

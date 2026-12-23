@@ -697,7 +697,7 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && path === '/api/monitoring') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
-      return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard() }));
+      return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view() }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -747,10 +747,13 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const requirements = compliance.dashboard();
       const safetyStatus = safety.dashboard();
+      const perimeterView = perimeter.view();
       return send(200, {
         role,
         ...safetyStatus,
-        monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements }),
+        monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
+          perimeter: perimeterView }),
+        perimeter: perimeterView,
         compliance: requirements,
         risks: risk.dashboard(),
         assurance_metrics: assuranceMetrics({ sql, compliance: requirements }),

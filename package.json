@@ -19,6 +19,7 @@
     "load:local": "node scripts/local-load.js",
     "bench": "node scripts/benchmark.js",
     "drill": "node scripts/outage-drill.js",
+    "architecture": "node scripts/architecture.js",
     "validate:swarm": "node scripts/swarm-validation.js",
     "compliance:pack": "node scripts/compliance-pack.js",
     "trace:replay": "node scripts/trace-replay.js",

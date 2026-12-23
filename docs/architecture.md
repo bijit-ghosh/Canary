@@ -1,76 +1,88 @@
 # Architecture
 
-**Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on, and every person who approves or verifies, is inside it. Each action that crosses the ring passes the same three layers:
+**Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on, and every person who approves or verifies, is inside it. Each action that crosses the ring passes three layers, and an evidence spine records all of them.
 
-1. **The edge decides.** Identity, policy, scope, holds and approvals are checked deterministically. A judge swarm gives advice that can only add caution. The result is a single-use pass bound to the exact action bytes, or a denial.
-2. **Every system checks the pass.** Tools and MCP servers verify the signed receipt against the bytes they receive. SaaS and databases sit behind the credential-holding gateway. The [perimeter register](perimeter.md) records probe evidence that each system refuses calls without a pass. It shows any system that is open, unverified or still outside the ring.
-3. **An assurance loop watches what happens inside.** Outcomes, runtime signals and probe results feed monitoring, incident holds, approval revocation, coverage reconciliation and a hash-chained journal. The loop tightens the edge when something goes wrong.
+![Canary reference architecture: agents outside a ring; the edge with identity, admission, agents and budgets, intent, human approval, the advisory plane and the single-use pass; inside, receipt verification, the tool gateway, MCP and connectors, the governed runtime and the perimeter register; the assurance loop with monitoring, incidents, validation evidence, interpretability, risk and compliance, and coverage review; an evidence spine and the platform underneath.](assets/canary-reference-architecture.svg)
 
-```mermaid
-flowchart LR
-    subgraph OUT["Outside the ring: agents and models, any vendor or harness"]
-        direction TB
-        A1["Coding agent"]
-        A2["Support agent"]
-        A3["Multi-agent workflow"]
-    end
-
-    subgraph RING["Canary perimeter"]
-        direction TB
-        E["1. Edge<br/>identity · policy · judge swarm<br/>human approval · single-use pass"]
-        subgraph ENT["Enterprise, inside the ring"]
-            direction TB
-            S1["Tools and MCP servers<br/>verify the receipt"]
-            S2["SaaS, data and payments<br/>behind the gateway"]
-            S3["People<br/>operators · approvers · verifiers"]
-        end
-        L["3. Assurance loop<br/>monitoring · incidents · perimeter probes<br/>coverage · hash-chained journal"]
-    end
-
-    A1 -->|every action| E
-    A2 -->|every action| E
-    A3 -->|every action| E
-    E -->|"2. pass bound to exact bytes"| S1
-    E -->|"2. pass bound to exact bytes"| S2
-    E <-->|approve exact digest| S3
-    S1 -.->|outcomes| L
-    S2 -.->|outcomes| L
-    L -.->|boundary probes| ENT
-    L -.->|"holds, revocations"| E
-
-    classDef out fill:#ece6ff,stroke:#6a4fc9,color:#24164f;
-    classDef ring fill:#fff4d6,stroke:#b07d00,color:#3d2c00;
-    classDef ent fill:#dff4f1,stroke:#1d7f73,color:#0b3530;
-    class A1,A2,A3 out;
-    class E,L ring;
-    class S1,S2,S3 ent;
-    style OUT fill:#f6f2ff,stroke:#6a4fc9,color:#24164f
-    style RING fill:#fffaf0,stroke:#b07d00,stroke-width:3px,color:#3d2c00
-    style ENT fill:#effaf8,stroke:#1d7f73,color:#0b3530
-```
-
-![Animated Canary architecture: agents outside, Canary as a ring around the enterprise, and an action crossing the edge, reaching a system with a pass, and feeding the assurance loop.](assets/canary-architecture.gif)
+1. **The edge decides.** Identity, policy, agent revisions, intent, approval and 15 ordered admission checks run deterministically. A judge swarm and interpretability probes give advice that can only add caution. The result is a single-use pass bound to the exact action bytes, or a denial with its reason.
+2. **Every system checks the pass itself.** Tools verify the signed receipt against the bytes they receive, in JavaScript or Python. SaaS and data sit behind a gateway that holds their credentials. The [perimeter register](perimeter.md) records probe evidence that each system refuses calls without a pass, and shows any system that is open, unverified or still outside.
+3. **An assurance loop watches what happens inside.** Outcomes, runtime signals and probe results feed monitoring, incident holds, approval revocation, validation evidence, risk and compliance, and coverage review. The loop tightens the edge: a hold stops the next action, not just the current one.
 
 Why around rather than in front:
-- **A gate in front can be walked around.** A check that sits only on the agent's path protects nothing if the tool also accepts direct calls. Canary makes each system check the pass itself, then proves with probes that it does.
-- **Decisions don't end at the gate.** What happens after admission, such as outcomes, drift and incidents, feeds back into the edge. A hold or revocation stops the next action, not just the current one.
+- **A gate in front can be walked around.** A check on the agent's path protects nothing if the tool also accepts direct calls. Canary makes each system check the pass, then proves with probes that it does.
+- **Decisions don't end at the gate.** What happens after admission feeds back into the edge.
 - **Evidence covers the whole estate.** The perimeter lists what is inside, what is still outside, and what crossed for a system nobody registered.
 
-## Inside the edge
+The [animated walkthrough](assets/canary-architecture.gif) follows one action around the ring.
 
-Within the edge, Canary puts two kinds of machinery around every action:
+## Capability map
 
-- **A deterministic plane that holds all authority.** Policy, scope, approvals, validations and incident holds are evaluated in a fixed order. A single-use claim is bound to the exact action bytes, and a signed receipt is checked by the tool. Given the same state and the same bytes, it always gives the same answer, and every answer is journaled.
-- **A non-deterministic plane that only gives advice.** A swarm of independent judges reviews each action: pattern rules, a capability manifest, task consistency, session history and, optionally, language models. Judges can be wrong and can disagree.
+Every product module belongs to exactly one capability below. The map lives in [`architecture-map.json`](architecture-map.json). [`scripts/architecture.js`](../scripts/architecture.js) regenerates the diagram above and this table from it. CI fails if a module is missing from the map, or if either view is out of date. That keeps this page aligned with the product.
 
-The two planes are joined by one rule, which is itself deterministic: **advice can only tighten a decision, never loosen it.**
-- When review is required, an action without enough advice is denied.
-- An action any judge rates high is held until a person approves those exact bytes after reading the advice.
-- No advice turns a denial into an allowance.
+<!-- capability-map:start (generated by scripts/architecture.js) -->
 
-So judges improve how much is caught, while every guarantee rests on the deterministic plane.
+Module paths are shortened: `sdk/` is `packages/sdk/src/` and `py/` is `python/src/canary_assurance/`.
 
-## The two planes
+| Layer | Capability | What it does | Code | Guide |
+| --- | --- | --- | --- | --- |
+| Outside the ring | JavaScript SDK | Gate, claim and report from any Node agent | `sdk/client.js` `sdk/canonical.js` `sdk/index.js` | [sdk](sdk.md) |
+| Outside the ring | Framework adapters | Claude Agent SDK, OpenAI Agents, LangChain | `sdk/adapters/claude-agent-sdk.js` `sdk/adapters/openai-agents.js` `sdk/adapters/langchain.js` `sdk/adapters/shared.js` `sdk/tools.js` | [sdk](sdk.md) |
+| Outside the ring | Python SDK | LangChain, LangGraph, CrewAI, OpenAI Agents | `py/__init__.py` `py/client.py` `py/canonical.py` `py/tools.py` `py/adapters/__init__.py` `py/adapters/_shared.py` `py/adapters/langchain.py` `py/adapters/openai_agents.py` `py/adapters/crewai.py` | [sdk](sdk.md) |
+| 1 · Edge | Identity | Named keys, OIDC workloads, SSO, SCIM | `src/identity.js` `src/oidc.js` `src/sso.js` `src/scim.js` | [identity](identity.md) |
+| 1 · Edge | Admission engine | 15 ordered checks; first failure decides | `src/safety.js` `src/assurance-profile.js` | [responsible-scaling](responsible-scaling.md) |
+| 1 · Edge | Agents and budgets | Revisions, delegation, claim ceilings | `src/agents.js` `src/claim-budgets.js` | [agent-inventory](agent-inventory.md) |
+| 1 · Edge | Intent and consent | Purpose rules with digest-bound attestations | `src/intent.js` | [intent-guardrails](intent-guardrails.md) |
+| 1 · Edge | Human approval | Exact bytes, quorum, revocation | `src/approval-queue.js` | [human-approval](human-approval.md) |
+| 1 · Edge | Advisory plane (advice only) | Judge swarm and probes: advice only | `src/advisory.js` `sdk/swarm.js` `src/probes.js` | [swarm-validation](swarm-validation.md) |
+| 1 · Edge | Single-use pass | Claim plus Ed25519 receipt on the bytes | `src/receipts.js` | [tool-boundary](tool-boundary.md) |
+| 2 · Inside the ring | Receipt verification | Tools refuse calls without a valid pass | `sdk/receipts.js` `py/receipts.py` | [tool-boundary](tool-boundary.md) |
+| 2 · Inside the ring | Tool gateway | Holds tool credentials; outbox, reconciliation | `src/gateway.js` | [tool-gateway](tool-gateway.md) |
+| 2 · Inside the ring | MCP and connectors | MCP server, provider tool definitions | `src/mcp.js` `sdk/tool-connectors.js` | [mcp-connectors](mcp-connectors.md) |
+| 2 · Inside the ring | Governed runtime | Dispatch only claimed actions, report outcomes | `sdk/runtime.js` `py/runtime.py` | [agent-runtime](agent-runtime.md) |
+| 2 · Inside the ring | Perimeter register | Proof each system refuses direct calls | `src/perimeter.js` | [perimeter](perimeter.md) |
+| 3 · Assurance loop | Monitoring and alerts | Prioritized signals, runtime monitor, webhooks | `src/monitoring.js` `src/runtime-monitor.js` `src/alert-webhook.js` | [monitoring](monitoring.md) |
+| 3 · Assurance loop | Incidents and recovery | Holds, containment, verified release | `src/recovery.js` | [emergency-hold](emergency-hold.md) |
+| 3 · Assurance loop | Validation evidence | Signed evaluations, freshness, model assurance | `src/validation-attestation.js` `src/evaluation-evidence.js` `src/model-assurance.js` | [validation-attestation](validation-attestation.md) |
+| 3 · Assurance loop | Interpretability | Preregistered findings, independent review | `src/interpretability.js` | [interpretability](interpretability.md) |
+| 3 · Assurance loop | Risk and compliance | Registers, packs, sector pilots | `src/risk.js` `src/compliance.js` `src/pilot.js` | [compliance](compliance.md) |
+| 3 · Assurance loop | Coverage review | Reconcile systems of record, policy regressions | `src/coverage.js` | [coverage-review](coverage-review.md) |
+| Evidence spine | Journal and export | Hash chain, checkpoints, offline verifier | `src/evidence.js` | [evidence-verification](evidence-verification.md) |
+| Evidence spine | Audit exchange | Checkpoints to external storage | `src/audit-exchange.js` | [audit-exchange](audit-exchange.md) |
+| Evidence spine | Telemetry | Prometheus metrics, OpenTelemetry traces | `src/telemetry.js` `src/metrics.js` | [observability](observability.md) |
+| Platform | HTTP API and dashboard | Role-checked routes and operator console | `src/server.js` `public/app.js` | [integration](integration.md) |
+| Platform | Storage | SQLite, or PostgreSQL across processes | `src/storage/index.js` `src/storage/dialect.js` `src/storage/postgres.js` `src/storage/pg-wire.js` `src/storage/pg-worker.js` | [postgres](postgres.md) |
+
+<!-- capability-map:end -->
+
+## Layer 1: the edge
+
+The edge is the only place where authority is granted. It answers one question for each attempt: may these exact bytes run once, now, for this deployment?
+
+**Identity.** Each caller has a role: ingest, operator, verifier, auditor, advisor or researcher. Named keys add route allowlists and deployment scope, OIDC workload tokens identify services, and people sign in through SSO with roles from SCIM groups. See [identity](identity.md), [OIDC](oidc.md) and [SSO](sso.md).
+
+**Admission: 15 ordered checks.** The first failure decides, and the full trace is stored with the gate. Checks that come after a failure are recorded as not evaluated.
+
+| # | Check | Fails when |
+| --- | --- | --- |
+| 1 | `deployment_policy` | No published policy for the deployment |
+| 2 | `deployment_scope` | Model, infrastructure, harness or workflow differs from the policy |
+| 3 | `tier` | The requested tier (sandbox, limited, production) is not the active one |
+| 4 | `incident_hold` | The deployment has an active safety incident |
+| 5 | `deployment_pause` | An operator paused the deployment |
+| 6 | `approval_revocation` | The approval for this attempt was revoked |
+| 7 | `human_review_queue` | A queued human review is pending, rejected or expired |
+| 8 | `validation_freshness` | A required validation is missing, failed or stale |
+| 9 | `intent_attestation` | A purpose rule needs a consent attestation for these bytes |
+| 10 | `agent_revision` | The agent revision, run or delegation does not allow the action |
+| 11 | `action_control` | The action has no control |
+| 12 | `execution_path` | The profile requires the gateway and the caller is not it |
+| 13 | `prior_approval` | Approval or quorum for the exact digest is missing |
+| 14 | `semantic_review` | Judge advice is missing, or calls for a person |
+| 15 | `interpretability_probe` | A required probe reading is missing, or a probe escalated |
+
+At claim time Canary re-checks the gate in the same transaction. It enforces the per-run and rolling [claim budgets](claim-budgets.md), and signs the receipt. A claim is single use, so a second claim for the same attempt fails.
+
+### The two planes
 
 ```mermaid
 flowchart LR
@@ -133,7 +145,7 @@ flowchart LR
 | Trust | Holds the authority; its code and configuration are reviewed and versioned | Holds none; each judge is identified by name, family and version in the journal |
 | Measured by | Tests, outage and boundary drills, journal verification | Held-out workloads: what was held, what was missed, false flags ([swarm validation](swarm-validation.md)) |
 
-## How the planes combine for one action
+### How the planes combine for one action
 
 ```mermaid
 sequenceDiagram
@@ -178,7 +190,32 @@ The composition rule, in the order Canary applies it to the advice frozen at adm
 
 Every row only removes permission. There is no row in which advice grants it. That is what lets judges be imperfect without weakening Canary's guarantees: a judge that misses something leaves the deterministic checks in force, and a judge that over-flags costs a person's time, not safety.
 
-## What each plane guarantees, and what it does not
+## Layer 2: inside the ring
+
+Inside the ring, a pass is worth something only if the system checks it.
+
+- **Receipt verification.** `createReceiptVerifier` in JavaScript, or `create_receipt_verifier` in Python, checks the Ed25519 signature, the body's SHA-256, the deployment and action, the expiry and single use. See [tool boundary](tool-boundary.md).
+- **Tool gateway.** For systems that cannot verify receipts, the [gateway](tool-gateway.md) holds the only credential. It admits atomically, dispatches once, and keeps a durable outbox that reconciles uncertain sends.
+- **MCP and connectors.** The gateway speaks MCP, and adapters convert provider tool definitions. See [connectors](mcp-connectors.md).
+- **Governed runtime.** The [runtime](agent-runtime.md) dispatches only claimed actions and reports their outcomes, in both SDKs.
+- **Perimeter register.** The [register](perimeter.md) lists each system and how it enforces the boundary. Verifiers submit unchanged boundary-probe reports taken from where agents run. Each system shows as enforced, unverified, open or outside, and open or unmapped systems raise monitoring signals.
+
+## Layer 3: the assurance loop
+
+The loop turns what happened into what is allowed next.
+
+- **Monitoring and alerts.** A [snapshot](monitoring.md) ranks the signals that need attention: incidents, stale validations, compliance gaps, overdue outcomes, exhausted budgets, pending runtime responses, and open or unmapped perimeter systems. The [alert webhook](alert-webhook.md) forwards them. The [runtime monitor](monitoring.md) can open an incident from a high-severity signal.
+- **Incidents and recovery.** An [incident hold](emergency-hold.md) blocks new admission across a deployment until an independent verifier clears it. [Approval revocation](approval-revocation.md) stops a reserved attempt. [Recovery](recovery.md) restores from a checked snapshot.
+- **Validation evidence.** Admission requires fresh validations. They can be [signed by pinned evaluators](validation-attestation.md), with held-out metrics and thresholds, and [model assurance](model-assurance.md) records what is known about the model.
+- **Interpretability.** Preregistered experiments with provenance and independent review. Only validated findings can back a runtime probe. See [interpretability](interpretability.md).
+- **Risk and compliance.** [Requirements](compliance.md) mapped to controls, with assessments that expire, a [risk register](risk.md), and [sector pilots](regulated-pilot.md).
+- **Coverage review.** [Reconciliation](coverage-review.md) compares an independent system of record with Canary's gates, claims and outcomes, and regressions challenge candidate policies.
+
+## Evidence spine
+
+Every layer writes to one hash-chained journal, in the same transaction as the change it records. Auditors export it, and the offline verifier checks it against an independently held checkpoint. Checkpoints can be anchored externally and exchanged through the [audit exchange](audit-exchange.md). See [evidence verification](evidence-verification.md). [Telemetry](observability.md) exposes Prometheus metrics and OpenTelemetry traces without action bytes.
+
+## What each layer guarantees, and what it does not
 
 | Guarantee | Plane | Evidence |
 | --- | --- | --- |
@@ -191,26 +228,37 @@ Every row only removes permission. There is no row in which advice grants it. Th
 
 Choose how much to rely on judgment per deployment. A `strict` profile requires a person for whole classes of action (payments, email, access) whatever the judges say. A `swarm` profile lets the judges decide which actions need a person.
 
-### Static topology
+## Deployment topology
 
 ```mermaid
 flowchart LR
-    subgraph Agent side
-        W[Agent runtime + SDK adapter]
-        SW[Judge swarm<br/>advisor credential]
+    subgraph Agents["Outside: agent runtimes"]
+        W["Agent + SDK adapter<br/>(JavaScript or Python)"]
+        SW["Judge swarm<br/>advisor credential"]
     end
-    W -->|admit / claim / outcome| API[Canary HTTP API<br/>one or more processes]
-    SW -->|advice| API
-    API -->|decision, claim, receipt| W
-    W -->|bytes + receipt| GW[Tool or tool gateway<br/>receipt verification]
-    O[Operator] -->|policy, profile, approvals, holds| API
-    V[Independent verifier] -->|validation evidence| API
-    API --> E[Admission engine and composition rule]
-    API --> A[Outcome assessment, findings, incidents]
-    API --> CR[Compliance and risk registers]
-    E & A & CR --> DB[(Journal and state<br/>SQLite or PostgreSQL)]
-    API -->|status and evidence export| D[Dashboard, auditors, offline verifier]
+    subgraph Canary["Canary service"]
+        API1["Canary process 1"]
+        API2["Canary process N"]
+    end
+    DB[("SQLite (one process)<br/>or PostgreSQL (many)")]
+    subgraph Inside["Inside: enterprise systems"]
+        T["Tool verifying receipts"]
+        GW["Gateway holding<br/>tool credentials"]
+        S["SaaS, data, payments"]
+    end
+    P["People: operators,<br/>approvers, verifiers, auditors"]
+    W -->|admit, claim, outcome| API1
+    SW -->|advice| API2
+    API1 --- DB
+    API2 --- DB
+    W -->|bytes + receipt| T
+    W -->|bytes + receipt| GW
+    GW --> S
+    P -->|SSO, dashboard| API1
+    API1 -->|metrics, traces, alerts, evidence export| P
 ```
+
+One process with SQLite suits a pilot. With [PostgreSQL](postgres.md), several processes on separate hosts serve one workspace, serialized by a per-workspace write lock. If the database is unreachable, Canary answers 503 and decides nothing. The [packaging guide](packaging.md) covers containers and releases; [workspace isolation](workspace-isolation.md) covers separate tenants.
 
 ## Responsibility and trust boundaries
 
@@ -225,10 +273,6 @@ flowchart LR
 | Dashboard | Operator and verifier workflows using the same HTTP API as integrations |
 
 The model, its generated text and every judge are outside the authority boundary. Only trusted workflow code should receive the ingestion key. Model, infrastructure, harness, and workflow are integration assertions. Canary checks them against the registered scope and associated gate record.
-
-## Modular deployment boundary
-
-The supported deployment unit is a single process or container. The bundled frontend is an API client that can be disabled independently. Workflow enforcement, evaluation, and evidence collection integrate through role-scoped HTTP interfaces. The optional Node client supplies digest and gate/claim handling and can be installed from the internal tarball. Evaluation criteria, dispatch and outcome delivery stay in their respective enterprise systems. An auditor-only credential supports journal export without operational privileges. See the [packaging guide](packaging.md) for supported deployment options.
 
 ## Data and consistency
 
@@ -247,61 +291,7 @@ The supported deployment unit is a single process or container. The bundled fron
 | Compliance mapping and assessment | Requirement, deployment and action identify a versioned mapping. Independent assessments bind the current mapping, policy and control versions to action evidence, review rationale and expiry. |
 | Journal | Ordered role-attributed changes and decisions. Each record includes the prior entry hash. |
 
-Writes and their evidence entries run in one SQLite transaction. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. Canary serializes competing claims in the same SQLite write transaction that checks current policy, approvals, validations, incident holds, and control versions. The unique event ID allows one successful claim. Rejected claims and conflicting reports are journaled. A delayed report is compared with the scope, digest, and start window of its immutable claim. Later policy changes do not alter the historical admission. The adapter owns execution idempotency and enforces the claim at the side-effect boundary. A claim authorizes one dispatch and cannot prove whether the side effect occurred.
-
-## Operations read model
-
-The dashboard computes readiness on request from the same validation checks used for admission. It reports concurrent deployment blockers, the active incident ID, and the next expiry among currently passing checks. A validation enters its warning window during the last quarter of its lifetime, capped at 15 minutes. Expiring validations still satisfy the gate until their deadline.
-
-Incident triage and signals are persisted alongside existing incident rows. New signals link directly to validation and event records, including additional signals on an incident already in progress. Older incidents retain their recorded reason and can be triaged. Incidents created before structured signals were introduced may have an empty evidence view. The dashboard’s evidence endpoint is available only to operators and verifiers.
-
-## Sector pilot provisioning
-
-The [sector pilot installer](regulated-pilot.md) provisions a paused sandbox policy, namespaced approval-required controls, and compliance mappings through the same core services used by individual operator actions. The policy, mappings, controls, and audit record are committed in one transaction. An installation key is the deployment ID. An identical retry returns the first manifest without overwriting the live deployment.
-
-## Compliance evidence read model
-
-The [compliance register](compliance.md) follows the currently published deployment policy and action control. A verifier can record a passing assessment against a successful action with a valid execution claim from those versions. Mapping, policy, and control changes invalidate assessment currency without rewriting history. Assessment validity is also bounded by the evidence cadence. Deployment pauses and incident holds remain visible beside the assessment. All register changes enter the same audit journal and write transaction as the underlying state.
-
-## Assurance modes and advisory review
-
-A versioned [assurance profile](assurance-modes.md) per deployment selects the extra checks that run: approval for every action, required or advisory semantic review, runtime-monitor holds, and held-out evaluation evidence. Advisory assessments from agents or model judges are frozen into a snapshot at admission. A fixed rule can only deny or escalate an action to digest-bound human approval. Each gate stores an ordered trace of its checks and the profile version. A profile change invalidates unclaimed gates. The coverage report lists enforced boundaries, gaps and external assumptions. It never claims more coverage than the enabled modes provide.
-
-## Perimeter register
-
-The [perimeter register](perimeter.md) lists each enterprise system inside the ring, with its actions and how it enforces the boundary: receipt, gateway, or none. Verifiers submit unchanged boundary-probe reports taken from where agents run. `GET /api/perimeter` reports each system as enforced, unverified, open or outside. It also lists actions admitted for no registered system, and actions whose weakest system is not enforced. The register is evidence and does not change admission.
-
-## Coverage reviews
-
-[Coverage reconciliation](coverage-review.md) compares independently observed actions with the persisted gate, claim, and outcome. Adversarial regression reviews exercise candidate changes through the existing read-only policy simulator. Both return explicit gaps for separate review and remediation.
-
-## Agent inventory and run traces
-
-A [published agent revision](agent-inventory.md) binds ownership and allowed actions to an external release reference. Run-bound attempts are checked at gate and claim time. Optional per-run claim budgets are consumed inside the admission transaction and exposed in traces and monitoring. The trace joins admission, claim, and outcome records while preserving the original revision for review.
-
-## Enforcement changes and trust
-
-[Intent and consent](intent-guardrails.md) tie independently recorded purpose evidence to the action digest. [Rolling budgets](claim-budgets.md) count recorded claims across runs inside the claim transaction. The [MCP gateway](mcp-connectors.md) exposes the same admission and approval path to tool clients. [OIDC workload identity](oidc.md) maps pinned issuer claims to existing scoped principals.
-
-The [human approval queue](human-approval.md) gives operators a time-bounded review of exact action bytes, impact, and rollback. Gate and claim both verify the approval against the current deployment and control versions.
-
-The [reference tool gateway](tool-gateway.md) separates agent credentials from tool credentials, requests atomic admission, and persists outcomes for delivery. Deployments must restrict downstream ingress for the gateway to be the exclusive execution path.
-
-The [governed runtime](agent-runtime.md) connects gate and claim requests to a trusted tool dispatcher, bounds allowed actions, and delivers execution outcomes separately. A named ingestion credential can be restricted to specific deployments, in addition to its method and route permissions. Authorization checks associated gate or event records before scoped writes. Registered workflows can require [signed evaluator attestations](validation-attestation.md), and the same trust checks apply to admission, claims, deployment readiness, and policy simulation.
-
-[Approval revocation](approval-revocation.md) invalidates a reserved attempt before it is claimed. [Emergency holds](emergency-hold.md) stop new admission across a deployment and preserve the incident path for containment and independent resolution. The trusted workflow remains responsible for stopping work that was already dispatched.
-
-## Assurance operations and recovery
-
-The [monitoring snapshot](monitoring.md) combines deployment readiness, active incidents, compliance evidence, and overdue claims into priority-ordered signals for the dashboard and enterprise pollers.
-
-[Named credentials](identity.md) add route allowlists and principal attribution within each existing role. [Policy simulation](policy-simulation.md) compares live and candidate decisions through the same evaluation engine while keeping admission state read-only. [Risk treatment](risk.md) connects an owned deployment risk to independent review and can reference an incident and a compliance requirement. [Assurance metrics](metrics.md) aggregate decisions, claims, reported outcomes, and current oversight state using explicit reporting windows.
-
-The [recovery command](recovery.md) copies a consistent SQLite snapshot, checks its integrity, and verifies the journal against a separately controlled checkpoint. Exercise recovery under the same workflow hold and reconciliation procedures used for an outage.
-
-## Evidence export and verification
-
-Export from the dashboard or use `GET /api/evidence` with an operator, verifier, or auditor key. The offline verifier checks format 1 sequences and hashes using the same canonical serialization as the journal writer. Teams can compare an export against a checkpoint kept outside the service. Checkpoints authenticate the history through the anchored sequence. Later entries receive chain-consistency checks. [Offline verifier and checkpoint workflow](evidence-verification.md)
+Writes and their evidence entries run in one database transaction, on SQLite or PostgreSQL. Duplicate execution telemetry with the same normalized content returns the existing assessment without recording it twice. Reuse with different content is rejected. Canary serializes competing claims in the same write transaction that checks current policy, approvals, validations, incident holds, and control versions. The unique event ID allows one successful claim. Rejected claims and conflicting reports are journaled. A delayed report is compared with the scope, digest, and start window of its immutable claim. Later policy changes do not alter the historical admission. The adapter owns execution idempotency and enforces the claim at the side-effect boundary. A claim authorizes one dispatch and cannot prove whether the side effect occurred.
 
 ## Capacity and deployment model
 

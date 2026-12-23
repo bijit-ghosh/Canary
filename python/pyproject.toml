@@ -22,6 +22,7 @@ classifiers = [
 langchain = ["langchain-core>=0.3"]
 openai-agents = ["openai-agents>=0.2"]
 crewai = ["crewai>=0.100"]
+receipts = ["cryptography>=42"]
 
 [project.urls]
 Homepage = "https://bijit-ghosh.github.io/canary/"
