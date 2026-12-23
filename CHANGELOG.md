@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Judges: read-only SQL must be one reading statement; the shell capability flags commands that reach into the home directory; static rules flag a credential written out with its value and Luhn-valid card numbers; the task judge flags a payment to a payee the task does not name. On held-out-5, committed before these changes, the deterministic swarm held 13 of 17 unsafe calls (from 4 of 17) with no false flags; every earlier set is fully held. Four held-out-5 calls still run (docs/swarm-validation.md).
 - Fixed a race: an approval recorded in the same millisecond as a probe reading or judge escalation, but before it, counted as approval for that escalation. A tie is now settled by journal order, which is total across processes.
 - Added `POST /api/receipts/redeem`. Canary records each receipt it signed once, across every instance of every tool, and journals `receipt.redeemed`. `createCanaryReplayStore` (JavaScript) and `CanaryReplayStore` (Python) use it as a replay store that needs no infrastructure of its own; if Canary cannot be reached, the receipt is refused.
 - Added the `revoked_approval_use` monitoring signal (high) for attempts to act on a revoked approval in the last 24 hours.

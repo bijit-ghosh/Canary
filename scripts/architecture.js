@@ -142,125 +142,206 @@ function text(x, y, value, { size = 13, weight = 400, color = palette.ink, ancho
     (spacing ? ` letter-spacing="${spacing}"` : '') + `>${escape(value)}</text>`;
 }
 
-function card(x, y, width, height, capability, style) {
-  const parts = [`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="10" fill="${style.card}" stroke="${style.stroke}" stroke-width="1.5"` +
-    (capability.kind === 'advice' ? ' stroke-dasharray="5 4"' : '') + '/>'];
-  let line = y + 24;
-  for (const piece of wrap(capability.name, width - 24, 14, true)) {
-    parts.push(text(x + 12, line, piece, { size: 14, weight: 700, color: style.ink }));
-    line += 18;
+function card(x, y, width, height, capability, style, { icon } = {}) {
+  const parts = [`<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${style.card}" stroke="${style.stroke}" stroke-width="1.4" filter="url(#lift)"/>`];
+  const left = x + 16;
+  if (icon === 'check') {
+    parts.push(`<circle cx="${x + width - 20}" cy="${y + 20}" r="9" fill="${style.stroke}"/>`,
+      `<path d="M${x + width - 24.5} ${y + 20.5}l3 3l6-6.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`);
   }
-  line += 2;
-  for (const piece of wrap(capability.summary, width - 24, 12)) {
-    parts.push(text(x + 12, line, piece, { size: 12, color: palette.muted }));
-    line += 16;
+  let line = y + 28;
+  for (const piece of wrap(capability.name, width - (icon ? 52 : 32), 14.5, true)) {
+    parts.push(text(left, line, piece, { size: 14.5, weight: 700, color: style.ink }));
+    line += 19;
   }
-  if (capability.kind === 'advice') {
-    parts.push(`<rect x="${x + 12}" y="${y + height - 26}" width="82" height="18" rx="9" fill="#e6defc"/>`,
-      text(x + 53, y + height - 13, 'ADVICE ONLY', { size: 9.5, weight: 700, color: style.ink, anchor: 'middle', spacing: 0.6 }));
+  line += 3;
+  for (const piece of wrap(capability.summary, width - 32, 12.5)) {
+    parts.push(text(left, line, piece, { size: 12.5, color: palette.muted }));
+    line += 17;
   }
   return parts.join('');
 }
 
-function row(capabilities, x, y, width, height, style, gap = 12) {
+function row(capabilities, x, y, width, height, style, options = {}, gap = 14) {
   const cardWidth = (width - gap * (capabilities.length - 1)) / capabilities.length;
-  return capabilities.map((capability, index) => card(x + index * (cardWidth + gap), y, cardWidth, height,
-    capability, capability.kind === 'advice' ? palette.advice : style)).join('');
+  return capabilities.map((capability, index) => card(x + index * (cardWidth + gap), y, cardWidth, height, capability, style, options)).join('');
 }
 
-function arrow(x1, y1, x2, y2, color, label, labelSide = 'right') {
-  const out = [`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="2.5" marker-end="url(#head-${color.slice(1)})"/>`];
-  if (label) {
-    const midX = (x1 + x2) / 2;
-    const midY = (y1 + y2) / 2;
-    out.push(text(labelSide === 'right' ? midX + 10 : midX, labelSide === 'right' ? midY + 4 : midY - 8, label,
-      { size: 12, weight: 600, color, anchor: labelSide === 'right' ? 'start' : 'middle' }));
+function arrow(x1, y1, x2, y2, color, { dashed = false, width = 2.5 } = {}) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}"` +
+    (dashed ? ' stroke-dasharray="5 4"' : '') + ` marker-end="url(#head-${color.slice(1)})"/>`;
+}
+
+// A rounded label on a flow line.
+function pill(x, y, label, color, { anchor = 'middle', fill = '#ffffff', ink = color } = {}) {
+  const width = label.length * 6.9 + 26;
+  const left = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
+  return `<rect x="${left}" y="${y - 13}" width="${width}" height="26" rx="13" fill="${fill}" stroke="${color}" stroke-width="1.4"/>` +
+    text(left + width / 2, y + 4.5, label, { size: 12, weight: 700, color: ink, anchor: 'middle' });
+}
+
+// A numbered layer heading: badge, name and tagline.
+function heading(x, y, number, item, color, ink) {
+  const name = item.name.replace(/^\d+\s*·\s*/, '').toUpperCase();
+  const out = [];
+  if (number) {
+    out.push(`<circle cx="${x + 14}" cy="${y - 5}" r="14" fill="${color}"/>`,
+      text(x + 14, y, String(number), { size: 14, weight: 800, color: '#ffffff', anchor: 'middle' }));
   }
+  const start = number ? x + 38 : x;
+  out.push(text(start, y, name, { size: 15, weight: 800, color: ink, spacing: 1.1 }),
+    text(start + name.length * 10.6 + 18, y, item.tagline, { size: 13.5, color: palette.muted }));
   return out.join('');
 }
 
 export function referenceSvg(map) {
   const layer = id => map.layers.find(item => item.id === id);
   const [outside, edge, inside, loop, evidence, platform] = ['outside', 'edge', 'inside', 'loop', 'evidence', 'platform'].map(layer);
-  const W = 1640;
-  const ring = { x: 380, y: 150, w: 1180 };
-  const panel = { y: ring.y + 236, h: 236 };
-  const loopY = panel.y + panel.h + 30;
-  ring.h = loopY + 36 + 118 + 28 - ring.y;
-  const H = ring.y + ring.h + 98 + 62 + 28;
+  const W = 1660;
+  const ring = { x: 400, y: 176, w: 1160 };
+  const inner = { x: ring.x + 32, w: ring.w - 64 };
+  const advisory = edge.capabilities.find(capability => capability.kind === 'advice');
+  const pass = edge.capabilities[edge.capabilities.length - 1];
+  const decides = edge.capabilities.filter(capability => capability !== advisory && capability !== pass);
+  const edgeCards = { y: ring.y + 70, h: 122 };
+  const adviceBar = { y: edgeCards.y + edgeCards.h + 16, h: 48 };
+  const passCard = { w: 200, x: inner.x + inner.w - 200, y: edgeCards.y, h: adviceBar.y + adviceBar.h - edgeCards.y };
+  const decideWidth = inner.w - passCard.w - 48;
+  const panel = { y: passCard.y + passCard.h + 58, h: 252 };
+  const loopTitle = panel.y + panel.h + 62;
+  const loopCards = { y: loopTitle + 24, h: 118 };
+  ring.h = loopCards.y + loopCards.h + 32 - ring.y;
+  const spine = { y: ring.y + ring.h + 28, h: 72 };
+  const base = { y: spine.y + spine.h + 14, h: 72 };
+  const H = base.y + base.h + 36;
+  const colors = [palette.ring.stroke, palette.inside.stroke, palette.outside.stroke, palette.evidence.stroke, palette.advice.stroke];
   const parts = [];
-  const colors = [palette.ring.stroke, palette.inside.stroke, palette.outside.stroke, palette.evidence.stroke];
+
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${font}" role="img" aria-labelledby="title desc">`,
     '<title id="title">Canary reference architecture</title>',
-    '<desc id="desc">Agents sit outside a ring. The ring has an edge that decides every action, an inside where every enterprise system checks the pass, and an assurance loop that feeds back to the edge. An evidence spine records every layer.</desc>',
-    '<defs>' + colors.map(color => `<marker id="head-${color.slice(1)}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${color}"/></marker>`).join('') + '</defs>',
-    `<rect width="${W}" height="${H}" rx="18" fill="${palette.canvas}"/>`,
-    text(40, 52, 'CANARY  /  REFERENCE ARCHITECTURE', { size: 13, weight: 700, color: palette.ring.stroke, spacing: 1.2 }),
-    text(40, 92, 'Canary around the enterprise', { size: 32, weight: 800 }),
-    text(40, 122, 'Agents stay outside. Every system is inside. Every action crosses the edge, every system checks the pass, and the loop tightens the edge.', { size: 15, color: palette.muted }));
+    '<desc id="desc">Agents sit outside a ring. Every action crosses the edge, where deterministic checks decide and an advisory plane can only add caution; the result is a single-use pass bound to the exact bytes. Inside the ring every enterprise system checks that pass itself. An assurance loop watches outcomes and tightens the edge. An evidence spine records every layer, on a common platform.</desc>',
+    '<defs>',
+    colors.map(color => `<marker id="head-${color.slice(1)}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${color}"/></marker>`).join(''),
+    '<filter id="lift" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1b2b3a" flood-opacity="0.10"/></filter>',
+    '<filter id="glow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#8a6a00" flood-opacity="0.18"/></filter>',
+    '<linearGradient id="ringFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8df"/><stop offset="1" stop-color="#fff2c4"/></linearGradient>',
+    '<linearGradient id="passFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0ae17"/><stop offset="1" stop-color="#a87900"/></linearGradient>',
+    '<linearGradient id="insideFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8f8f4"/><stop offset="1" stop-color="#d6f1ea"/></linearGradient>',
+    '<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#dfe5ec"/></pattern>',
+    '</defs>',
+    `<rect width="${W}" height="${H}" rx="20" fill="${palette.canvas}"/>`,
+    `<rect width="${W}" height="${H}" rx="20" fill="url(#dots)"/>`,
+    text(40, 54, 'CANARY  ·  REFERENCE ARCHITECTURE', { size: 13, weight: 800, color: palette.ring.stroke, spacing: 1.6 }),
+    text(40, 98, 'Canary around the enterprise', { size: 36, weight: 800 }),
+    text(40, 132, 'Agents stay outside. Every action crosses the edge, every system checks the pass, and the loop tightens the edge.', { size: 16, color: palette.muted }));
 
   // Legend: what each colour means for authority.
-  const legend = [[palette.edge.stroke, palette.ring.fill, false, 'Decides: deterministic authority'],
-    [palette.advice.stroke, palette.advice.card, true, 'Advises: can only add caution'],
-    [palette.inside.stroke, palette.inside.fill, false, 'Enforces: each system checks the pass'],
-    [palette.evidence.stroke, palette.evidence.fill, false, 'Records: tamper-evident evidence']];
-  legend.forEach(([stroke, fill, dashed, label], index) => {
-    const x = 1240 + (index % 2) * 0;
-    const y = 30 + index * 22;
-    parts.push(`<rect x="${x}" y="${y}" width="16" height="14" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.5"` +
-      (dashed ? ' stroke-dasharray="3 2"' : '') + '/>', text(x + 24, y + 12, label, { size: 12.5, color: palette.ink }));
-  });
+  const legend = [[palette.edge.stroke, palette.ring.fill, false, 'Decides'],
+    [palette.advice.stroke, palette.advice.card, true, 'Advises only'],
+    [palette.inside.stroke, palette.inside.fill, false, 'Enforces'],
+    [palette.evidence.stroke, palette.evidence.fill, false, 'Records']];
+  let legendX = W - 40 - legend.reduce((sum, [, , , label]) => sum + label.length * 7.4 + 52, 0);
+  for (const [stroke, fill, dashed, label] of legend) {
+    const width = label.length * 7.4 + 40;
+    parts.push(`<rect x="${legendX}" y="40" width="${width}" height="30" rx="15" fill="#ffffff" stroke="${palette.line}"/>`,
+      `<rect x="${legendX + 12}" y="48" width="14" height="14" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="1.6"` + (dashed ? ' stroke-dasharray="3 2"' : '') + '/>',
+      text(legendX + 33, 60, label, { size: 12.5, weight: 600 }));
+    legendX += width + 12;
+  }
 
   // Outside the ring.
-  parts.push(`<rect x="40" y="${ring.y}" width="300" height="${ring.h}" rx="18" fill="${palette.outside.fill}" stroke="${palette.outside.stroke}" stroke-width="1.5"/>`,
-    text(60, ring.y + 34, outside.name.toUpperCase(), { size: 13, weight: 800, color: palette.outside.ink, spacing: 1 }),
-    ...wrap(outside.tagline, 260, 13).map((piece, index) => text(60, ring.y + 56 + index * 17, piece, { size: 13, color: palette.muted })));
-  outside.capabilities.forEach((capability, index) => parts.push(card(60, ring.y + 96 + index * 128, 260, 112, capability, palette.outside)));
-  const modelsY = ring.y + 96 + outside.capabilities.length * 128 + 14;
-  parts.push(`<rect x="60" y="${modelsY}" width="260" height="112" rx="10" fill="none" stroke="${palette.outside.stroke}" stroke-width="1.2" stroke-dasharray="4 4"/>`,
-    text(72, modelsY + 24, 'Any model, any harness', { size: 14, weight: 700, color: palette.outside.ink }),
-    ...wrap('Anthropic, OpenAI, Google, open-weight and self-hosted models. Canary never trusts their output: only the edge grants authority.', 236, 12)
-      .map((piece, index) => text(72, modelsY + 46 + index * 16, piece, { size: 12, color: palette.muted })));
+  parts.push(`<rect x="40" y="${ring.y}" width="310" height="${ring.h}" rx="22" fill="${palette.outside.fill}" stroke="${palette.outside.stroke}" stroke-width="1.5" stroke-dasharray="7 5"/>`,
+    text(62, ring.y + 40, outside.name.toUpperCase(), { size: 15, weight: 800, color: palette.outside.ink, spacing: 1.1 }),
+    ...wrap(outside.tagline, 270, 13.5).map((piece, index) => text(62, ring.y + 62 + index * 18, piece, { size: 13.5, color: palette.muted })));
+  const agentY = index => ring.y + 104 + index * 150;
+  outside.capabilities.forEach((capability, index) => parts.push(card(60, agentY(index), 270, 128, capability, palette.outside)));
+  const modelsY = agentY(outside.capabilities.length);
+  parts.push(`<rect x="60" y="${modelsY}" width="270" height="${ring.y + ring.h - 22 - modelsY}" rx="12" fill="none" stroke="${palette.outside.stroke}" stroke-width="1.2" stroke-dasharray="4 4"/>`,
+    text(76, modelsY + 28, 'Any model, any harness', { size: 14.5, weight: 700, color: palette.outside.ink }),
+    ...wrap('Anthropic, OpenAI, Google, open-weight and self-hosted models. Canary never trusts their output: only the edge grants authority.', 240, 12.5)
+      .map((piece, index) => text(76, modelsY + 52 + index * 17, piece, { size: 12.5, color: palette.muted })));
 
-  // The ring and its three layers.
-  parts.push(`<rect x="${ring.x}" y="${ring.y}" width="${ring.w}" height="${ring.h}" rx="30" fill="${palette.ring.fill}" stroke="${palette.ring.stroke}" stroke-width="4"/>`);
-  const inner = { x: ring.x + 28, w: ring.w - 56 };
-  parts.push(text(inner.x, ring.y + 38, edge.name.toUpperCase(), { size: 14, weight: 800, color: palette.ring.ink, spacing: 1 }),
-    text(inner.x + 112, ring.y + 38, edge.tagline, { size: 13, color: palette.muted }),
-    row(edge.capabilities, inner.x, ring.y + 56, inner.w, 132, palette.edge));
-  parts.push(`<rect x="${inner.x}" y="${panel.y}" width="${inner.w}" height="${panel.h}" rx="18" fill="${palette.inside.fill}" stroke="${palette.inside.stroke}" stroke-width="1.5"/>`,
-    text(inner.x + 22, panel.y + 36, inside.name.toUpperCase(), { size: 14, weight: 800, color: palette.inside.ink, spacing: 1 }),
-    text(inner.x + 250, panel.y + 36, inside.tagline, { size: 13, color: palette.muted }),
-    row(inside.capabilities, inner.x + 22, panel.y + 56, inner.w - 44, 116, palette.inside),
-    text(inner.x + 22, panel.y + panel.h - 22, 'Enterprise systems: tools, MCP servers, SaaS, databases, payments and the people who approve and verify.',
-      { size: 12.5, color: palette.inside.ink }));
-  parts.push(text(inner.x, loopY + 18, loop.name.toUpperCase(), { size: 14, weight: 800, color: palette.ring.ink, spacing: 1 }),
-    text(inner.x + 200, loopY + 18, loop.tagline, { size: 13, color: palette.muted }),
-    row(loop.capabilities, inner.x, loopY + 36, inner.w, 118, palette.loop));
+  // The ring.
+  parts.push(`<rect x="${ring.x}" y="${ring.y}" width="${ring.w}" height="${ring.h}" rx="34" fill="url(#ringFill)" stroke="${palette.ring.stroke}" stroke-width="4" filter="url(#glow)"/>`);
 
-  // Flows: in through the edge, a pass to each system, outcomes to the loop, and back to the edge.
-  parts.push(arrow(340, ring.y + 122, ring.x - 2, ring.y + 122, palette.outside.stroke, ''),
-    text(344, ring.y + 108, 'every', { size: 11, weight: 700, color: palette.outside.stroke }),
-    text(344, ring.y + 144, 'action', { size: 11, weight: 700, color: palette.outside.stroke }),
-    arrow(ring.x + ring.w / 2, ring.y + 192, ring.x + ring.w / 2, panel.y - 2, palette.ring.stroke, 'single-use pass bound to the exact bytes'),
-    arrow(ring.x + ring.w / 2, panel.y + panel.h, ring.x + ring.w / 2, loopY + 2, palette.inside.stroke, 'outcomes, runtime signals, probe results'),
-    `<path d="M ${ring.x + ring.w + 4} ${loopY + 95} C ${ring.x + ring.w + 46} ${loopY + 95}, ${ring.x + ring.w + 46} ${ring.y + 122}, ${ring.x + ring.w + 4} ${ring.y + 122}" fill="none" stroke="${palette.ring.stroke}" stroke-width="2.5" marker-end="url(#head-${palette.ring.stroke.slice(1)})"/>`,
-    `<text transform="translate(${ring.x + ring.w + 52} ${(loopY + 95 + ring.y + 122) / 2}) rotate(90)" font-size="12" font-weight="600" fill="${palette.ring.stroke}" text-anchor="middle">holds, revocations, tighter policy</text>`);
+  // 1. The edge: deterministic checks decide, the advisory plane only adds caution, and a single-use pass results.
+  parts.push(heading(inner.x, ring.y + 46, 1, edge, palette.ring.stroke, palette.ring.ink),
+    pill(inner.x + decideWidth, ring.y + 41, 'deterministic: first failure decides', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
+    row(decides, inner.x, edgeCards.y, decideWidth, edgeCards.h, palette.edge));
+  parts.push(`<rect x="${inner.x}" y="${adviceBar.y}" width="${decideWidth}" height="${adviceBar.h}" rx="12" fill="${palette.advice.card}" stroke="${palette.advice.stroke}" stroke-width="1.4" stroke-dasharray="6 4"/>`,
+    text(inner.x + 18, adviceBar.y + 30, advisory.name, { size: 14.5, weight: 700, color: palette.advice.ink }),
+    text(inner.x + 150, adviceBar.y + 30, advisory.summary + '. It can raise caution; it can never allow.', { size: 12.5, color: palette.muted }),
+    `<rect x="${inner.x + decideWidth - 112}" y="${adviceBar.y + 14}" width="96" height="20" rx="10" fill="#e6defc"/>`,
+    text(inner.x + decideWidth - 64, adviceBar.y + 28, 'ADVICE ONLY', { size: 10, weight: 800, color: palette.advice.ink, anchor: 'middle', spacing: 0.8 }));
+  for (const fraction of [0.3, 0.7]) {
+    const x = inner.x + decideWidth * fraction;
+    parts.push(arrow(x, adviceBar.y - 1, x, edgeCards.y + edgeCards.h + 3, palette.advice.stroke, { dashed: true, width: 1.6 }));
+  }
+  parts.push(arrow(inner.x + decideWidth + 6, passCard.y + passCard.h / 2, passCard.x - 4, passCard.y + passCard.h / 2, palette.ring.stroke),
+    `<rect x="${passCard.x}" y="${passCard.y}" width="${passCard.w}" height="${passCard.h}" rx="16" fill="url(#passFill)" filter="url(#lift)"/>`,
+    `<rect x="${passCard.x + 10}" y="${passCard.y + 10}" width="${passCard.w - 20}" height="${passCard.h - 20}" rx="11" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-dasharray="3 4"/>`,
+    text(passCard.x + 24, passCard.y + 40, 'OUTPUT', { size: 10.5, weight: 800, color: '#fff7dc', spacing: 1.2 }),
+    text(passCard.x + 24, passCard.y + 68, pass.name, { size: 19, weight: 800, color: '#ffffff' }),
+    ...wrap(pass.summary, passCard.w - 48, 12.5).map((piece, index) => text(passCard.x + 24, passCard.y + 94 + index * 17, piece, { size: 12.5, color: '#fffaf0' })),
+    text(passCard.x + 24, passCard.y + passCard.h - 26, 'or a denial', { size: 12.5, weight: 700, color: '#fff7dc' }));
+
+  // Agents to the edge.
+  const entryY = edgeCards.y + edgeCards.h / 2;
+  parts.push(arrow(352, entryY, ring.x - 4, entryY, palette.outside.stroke, { width: 3 }),
+    text(375, entryY - 26, 'every', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }),
+    text(375, entryY - 11, 'action', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }));
+
+  // 2. Inside the ring: every system checks the pass.
+  parts.push(arrow(passCard.x + passCard.w / 2, passCard.y + passCard.h + 2, passCard.x + passCard.w / 2, panel.y - 3, palette.ring.stroke, { width: 3 }),
+    pill(passCard.x + passCard.w / 2 - 16, panel.y - 29, 'single-use pass, bound to the exact bytes', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
+    `<rect x="${inner.x}" y="${panel.y}" width="${inner.w}" height="${panel.h}" rx="22" fill="url(#insideFill)" stroke="${palette.inside.stroke}" stroke-width="1.6"/>`,
+    heading(inner.x + 24, panel.y + 44, 2, inside, palette.inside.stroke, palette.inside.ink),
+    row(inside.capabilities, inner.x + 24, panel.y + 68, inner.w - 48, 112, palette.inside, { icon: 'check' }));
+  const systems = ['Tools', 'MCP servers', 'SaaS', 'Databases', 'Payments', 'People who approve'];
+  let chipX = inner.x + 24 + 150;
+  parts.push(text(inner.x + 24, panel.y + panel.h - 26, 'Enterprise systems', { size: 13, weight: 700, color: palette.inside.ink }));
+  for (const system of systems) {
+    const width = system.length * 7.1 + 28;
+    parts.push(`<rect x="${chipX}" y="${panel.y + panel.h - 44}" width="${width}" height="28" rx="14" fill="#ffffff" stroke="${palette.inside.stroke}" stroke-opacity="0.6"/>`,
+      text(chipX + width / 2, panel.y + panel.h - 25, system, { size: 12.5, weight: 600, color: palette.inside.ink, anchor: 'middle' }));
+    chipX += width + 10;
+  }
+  parts.push(text(chipX + 8, panel.y + panel.h - 25, 'Direct calls without a pass are refused.', { size: 12.5, color: palette.muted }));
+
+  // 3. The assurance loop.
+  const middle = inner.x + inner.w / 2;
+  parts.push(arrow(middle, panel.y + panel.h + 2, middle, loopTitle - 30, palette.inside.stroke, { width: 3 }),
+    pill(middle + 16, panel.y + panel.h + 26, 'outcomes, runtime signals, probe results', palette.inside.stroke, { anchor: 'start', fill: '#f2fbf8', ink: palette.inside.ink }),
+    heading(inner.x, loopTitle, 3, loop, palette.ring.stroke, palette.ring.ink),
+    row(loop.capabilities, inner.x, loopCards.y, inner.w, loopCards.h, palette.loop));
+
+  // The loop feeds back to the edge.
+  const backX = ring.x + ring.w;
+  const fromY = loopCards.y + loopCards.h / 2;
+  parts.push(`<path d="M ${backX + 4} ${fromY} C ${backX + 74} ${fromY}, ${backX + 74} ${entryY}, ${backX + 6} ${entryY}" fill="none" stroke="${palette.ring.stroke}" stroke-width="3" marker-end="url(#head-${palette.ring.stroke.slice(1)})"/>`,
+    `<g transform="translate(${backX + 58} ${(fromY + entryY) / 2}) rotate(-90)">`,
+    `<rect x="-128" y="-14" width="256" height="28" rx="14" fill="#fffaf0" stroke="${palette.ring.stroke}" stroke-width="1.4"/>`,
+    text(0, 5, 'holds, revocations, tighter policy', { size: 12.5, weight: 700, color: palette.ring.ink, anchor: 'middle' }), '</g>');
 
   // Evidence spine and platform.
-  const strip = (y, height, item, style) => {
-    const out = [`<rect x="40" y="${y}" width="${ring.x + ring.w - 40}" height="${height}" rx="14" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.5"/>`,
-      text(60, y + 26, item.name.toUpperCase(), { size: 13, weight: 800, color: style.ink, spacing: 1 }),
-      text(60, y + 46, item.tagline, { size: 12, color: palette.muted })];
-    const start = 380;
-    const width = (ring.x + ring.w - 20 - start) / item.capabilities.length;
+  const strip = (box, item, style, glyph) => {
+    const out = [`<rect x="40" y="${box.y}" width="${ring.x + ring.w - 40}" height="${box.h}" rx="16" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.5"/>`,
+      glyph(62, box.y + box.h / 2),
+      text(92, box.y + 32, item.name.toUpperCase(), { size: 14, weight: 800, color: style.ink, spacing: 1.1 }),
+      ...wrap(item.tagline, 300, 12.5).map((piece, index) => text(92, box.y + 52 + index * 16, piece, { size: 12.5, color: palette.muted }))];
+    const width = (ring.x + ring.w - 40 - ring.x) / item.capabilities.length;
     item.capabilities.forEach((capability, index) => {
-      out.push(text(start + index * width, y + 26, capability.name, { size: 13.5, weight: 700, color: style.ink }),
-        text(start + index * width, y + 46, capability.summary, { size: 12, color: palette.muted }));
+      const x = ring.x + 40 + index * width;
+      if (index) out.push(`<line x1="${x - 16}" y1="${box.y + 18}" x2="${x - 16}" y2="${box.y + box.h - 18}" stroke="${style.stroke}" stroke-opacity="0.35"/>`);
+      out.push(text(x, box.y + 32, capability.name, { size: 14, weight: 700, color: style.ink }),
+        text(x, box.y + 52, capability.summary, { size: 12.5, color: palette.muted }));
     });
     return out.join('');
   };
-  parts.push(strip(ring.y + ring.h + 22, 62, evidence, palette.evidence), strip(ring.y + ring.h + 98, 62, platform, palette.platform));
+  const chain = (x, y) => `<g fill="none" stroke="${palette.evidence.stroke}" stroke-width="2.2"><rect x="${x - 12}" y="${y - 6}" width="14" height="12" rx="6"/><rect x="${x - 2}" y="${y - 6}" width="14" height="12" rx="6"/></g>`;
+  const stack = (x, y) => `<g fill="none" stroke="${palette.platform.stroke}" stroke-width="2"><path d="M${x - 11} ${y - 5}l11 -6l11 6l-11 6z"/><path d="M${x - 11} ${y + 1}l11 6l11 -6"/><path d="M${x - 11} ${y + 7}l11 6l11 -6"/></g>`;
+  parts.push(strip(spine, evidence, palette.evidence, chain), strip(base, platform, palette.platform, stack));
+  parts.push(text(40, H - 14, 'Generated from docs/architecture-map.json by scripts/architecture.js; every product module is placed in one capability.', { size: 11.5, color: '#8795a3' }));
   parts.push('</svg>');
   return parts.join('\n') + '\n';
 }

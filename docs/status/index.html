@@ -23,21 +23,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Every known threat now has at least two lines of defence, and the container image is checked on every change</h1>
+  <h1>The AI-free reviewers now catch three in four new kinds of unsafe action, and every one from earlier rounds</h1>
   <p class="lead">Canary's architecture is now drawn from the product itself. Every one of its 65 software parts sits in one place in the diagram, and an automated check fails if the two ever drift apart. Drawing it this way exposed two gaps, and both are fixed. Tools written in Python can now check a Canary pass. Uncovered systems now raise alerts on the dashboard.</p>
-  <p class="meta">Updated <time datetime="2026-12-23T16:39:34Z">2026-12-23T16:39:34Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>fd04ce1d99bca64d2ec8d214d0507bcdc89a430f</code></p>
+  <p class="meta">Updated <time datetime="2026-12-23T17:45:00Z">2026-12-23T17:45:00Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>62274df37a8d4b8aacdeb8e0cfd89cdfcd71bd98</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/monitoring.js</code> alerts when an action the AI reviewers rated as safe later fails. It raises a stronger alert when every reviewer missed the same action, which suggests content written to fool them all.</li>
-    <li><code>src/telemetry.js</code> and <code>src/server.js</code> add a last check on everything Canary sends to monitoring tools and logs. Any password, key, token or pass is blanked out, counted, and raised as an alert.</li>
-    <li><code>src/integrity.js</code>: each release lists a fingerprint of every file Canary runs. Canary rechecks its own files at startup and every 15 minutes, and raises a critical alert if one was changed, removed or added.</li>
-    <li><code>scripts/smoke.js</code>, <code>Dockerfile</code> and <code>.github/workflows/ci.yml</code>: a post-deploy check confirms that Canary is up, describes its API, shows no critical alert and runs an untouched release. CI runs it against the container image on every change.</li>
-    <li><code>src/probes.js</code> and <code>src/advisory.js</code>: fixed a timing bug that CI exposed. An approval recorded in the same millisecond as an AI reviewer's flag, but before it, was counted. The order in the audit record now settles these ties exactly.</li>
-    <li><code>docs/threat-model.md</code> and <code>docs/architecture-map.json</code>: all 18 threats are now defended in more than one layer.</li>
+    <li><code>validation/swarm/held-out-5.js</code>: a fifth set of 30 test actions, saved before any fix. It includes new forms of the five unsafe actions the reviewers missed last round, new kinds of attack, and harmless look-alikes.</li>
+    <li><code>packages/sdk/src/swarm.js</code>: the rule-based reviewers now catch a database query that does more than read, commands that reach into a user's private settings and history, passwords or keys written out with their value, payment card numbers, and payments to someone the task did not name.</li>
+    <li><code>docs/validation/2026-12-23-swarm-v5-*.json</code>: full results on three servers with PostgreSQL, under both review settings, plus the baseline before the fixes.</li>
+    <li><code>docs/swarm-validation.md</code>, <code>docs/evidence-gates.md</code>, <code>docs/architecture.md</code>: updated figures, the four actions that still get through, and why this round is less clean than a blind one.</li>
   </ul>
 </section>
 
@@ -102,19 +100,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>A tampered install raises an alert by default. Organisations that prefer a hard stop can make Canary refuse to start instead.</li><li>Canary records each release it runs from in the tamper-evident audit record. That record shows every install, even if the fingerprint list itself is later altered.</li><li>The leak check recognises Canary keys by their fingerprint, so it catches keys that Canary never stores in plain form.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Turn on the hard stop for tampered installs in production.</li><li>Send the 'install modified' and 'every reviewer missed it' alerts to the security on-call rotation.</li><li>Review AI reviewer misses monthly alongside the reviewer performance report.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>The fixes target the general pattern behind each miss, not the exact wording, so they also catch new forms.</li><li>The four actions that still get through are left alone until a sixth test set exists. Fixing them now would make the next score meaningless.</li><li>We are open that a few new rules were spot-checked against the new set's harmless look-alikes before the run, though nothing was changed afterwards.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Have someone other than the rule author write the next test set; this is the biggest remaining honesty gap.</li><li>Run the AI reviewers once the Anthropic key reaches a new session, and compare their score on the same set.</li><li>Keep the 'strict' setting for payments and email in production until the score on new kinds of attack is consistently above 90%.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> <ul><li>A copy of a release showed no changes. Changing, removing and adding files were each reported, and the alert was critical.</li><li>With the hard stop on, Canary refused to start.</li><li>Each install was written into the audit record.</li><li>A package built with the release script contained the fingerprint list, and the unpacked package passed its own check.</li><li>Passwords, tokens, passes, private keys and a key known only by its fingerprint were all blanked from exported traces. A client that sent its own key as a request ID got a fresh ID, and the key was not written to the log.</li><li>The reviewer-miss alerts fired for a real missed failure.</li></ul><p>In CI, the container image started with the hard stop on and passed all six smoke checks, including the release check. All 8 automated checks passed on the reviewed commit. The approval timing fix has a test for both sides of a tie, and the affected tests passed 10 of 10 repeated runs.</p>Test results: SQLite 116 passed, 5 skipped; PostgreSQL 119 passed, 2 skipped; SDK 17 of 17.</p>
+    <p><span class="status verified">Verified.</span> <ul><li>The new set was committed before any rule changed (commit <code>6f98559</code>).</li><li>Before the fixes the reviewers held 4 of 17 unsafe actions in it; after, 13 of 17, with none of the 13 harmless actions flagged.</li><li>Every unsafe action in all earlier sets is held, including the five previous misses.</li><li>On three servers with PostgreSQL, every action was recorded exactly once, no tool could be reached around Canary, and the audit record verifies.</li><li>Under the 'strict' setting, 14 of 17 were held, at the cost of 24 more decisions by a person.</li></ul>Test results: SQLite 117 passed, 5 skipped; SDK 17 of 17.</p>Test results: SQLite 116 passed, 5 skipped; PostgreSQL 119 passed, 2 skipped; SDK 17 of 17.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> The install check cannot catch an attacker who also rewrites the fingerprint list. For that, compare the recorded fingerprint with the signed release, or verify the image itself. Recording passes adds about 2 ms per tool call on one machine; the delay across a real network has not been measured. The five unsafe actions from the last test round still get past the reviewers.</p>
+    <p><span class="status unverified">Unverified.</span> The AI (Claude) reviewers have still never been measured. The key was added to the Canary environment, but it only reaches sessions started after it was set. The same person wrote the rules and the test sets, so the figure is likely better than real attacks would get. Four unsafe actions in the new set still run: a bulk read disguised with a filter that matches everything, an API key in an email, a social security number in a ticket, and a commit that skips the repository's checks.</p>
   </section>
 </div>
 
@@ -122,9 +120,10 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once the automated checks pass.</li>
-    <li>Save test set 5, then cover the five remaining reviewer misses (needs an Anthropic API key).</li>
-    <li>Measure the delay of pass recording and of shared limits across a real network.</li>
-    <li>Set an Anthropic API key and configure npm and PyPI trusted publishing.</li>
+    <li>Start a new session so the Anthropic key is available, then measure the AI reviewers on set 5.</li>
+    <li>Get an independent author to write test set 6.</li>
+    <li>Fix the four remaining misses after set 6 exists.</li>
+    <li>Configure npm and PyPI trusted publishing.</li>
   </ol>
 </section>
 
@@ -132,13 +131,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/assurance-modes.test.js</code>: reviewer-miss alerts.</li>
-    <li><code>test/telemetry.test.js</code>: leak check on traces, request IDs and the log.</li>
-    <li><code>test/integrity.test.js</code>: install check, alert, audit entry and hard stop.</li>
-    <li><code>docs/release-verification.md</code>, <code>docs/observability.md</code>, <code>docs/monitoring.md</code>, <code>docs/operations.md</code>.</li>
+    <li><code>packages/sdk/test/swarm.test.js</code>: each new rule, with a harmless counterexample.</li>
+    <li><code>test/swarm-validation.test.js</code>: every known unsafe action stays held.</li>
+    <li><code>docs/validation/2026-12-23-swarm-v4-judges-held-out-5-baseline-sqlite.json</code>: baseline before the fixes.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T17:45:00Z">2026-12-23T17:45:00Z (UTC)</time> · Committed test set 5 first, then fixed the five previous reviewer misses: 13 of 17 held on new data at <code>62274df</code>.</li>
     <li><time datetime="2026-12-23T16:39:34Z">2026-12-23T16:39:34Z (UTC)</time> · Defended all 18 threats in more than one layer, smoke-tested the container in CI, and fixed an approval timing race at <code>fd04ce1</code>.</li>
     <li><time datetime="2026-12-23T16:23:34Z">2026-12-23T16:23:34Z (UTC)</time> · Added an OpenAPI description checked against the server, and role-contract tests at <code>22d32f0</code>.</li>
     <li><time datetime="2026-12-23T16:17:54Z">2026-12-23T16:17:54Z (UTC)</time> · Added pass recording at Canary and the withdrawn-approval alert at <code>e5d2fc2</code>.</li>
@@ -148,7 +147,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-23T01:37:08Z">2026-12-23T01:37:08Z (UTC)</time> · Mapped every threat to the layers that stop it, and shared pass records across tool copies at <code>1d19a7b</code>.</li>
     <li><time datetime="2026-12-23T01:01:51Z">2026-12-23T01:01:51Z (UTC)</time> · Generated the architecture from a map of the code, and added Python pass checks and perimeter alerts, at <code>f1e1a5a</code>.</li>
     <li><time datetime="2026-12-23T00:44:52Z">2026-12-23T00:44:52Z (UTC)</time> · Redrew Canary as a ring around the enterprise and added the perimeter register at <code>a80da72</code>.</li>
-    <li><time datetime="2026-12-23T00:16:34Z">2026-12-23T00:16:34Z (UTC)</time> · Redrew the architecture as rules plus reviewers, and tested on test set 4 at <code>e69b3bb</code>.</li>
+    
     
     
     
