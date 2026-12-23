@@ -42,7 +42,8 @@
     "compliance/",
     "!releases/**/assets/**",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "release-manifest.json"
   ],
   "exports": {
     "./client": "./src/client.js",

@@ -30,6 +30,7 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_TRUST_PROXY` | `1` when exactly one trusted reverse proxy sets `X-Forwarded-For`; Canary then uses the address that proxy saw |
 | `CANARY_DORMANT_ACCESS_DAYS` | Days without a sign-in before a person's access raises a dormant-access signal, default 90; `0` turns it off. Needs [single sign-on](sso.md) |
 | `CANARY_RECEIPT_KEY_MAX_AGE_DAYS` | Age at which the receipt signing key raises a rotation signal, default 90; `0` turns it off |
+| `CANARY_REQUIRE_INTACT_INSTALL` | `1` refuses to start when the files Canary runs differ from `release-manifest.json`. Without it, a difference raises a critical signal |
 | `CANARY_ACCESS_LOG` | `1` writes one JSON line per request to standard output, with no payloads or keys; see [request IDs and the access log](observability.md#request-ids-and-the-access-log) |
 | `CANARY_SHUTDOWN_GRACE_MS` | How long SIGTERM waits for in-flight requests, default 10,000 |
 | `HOST` | Bind address, default `127.0.0.1` |

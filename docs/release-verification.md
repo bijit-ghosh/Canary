@@ -41,6 +41,12 @@ gh attestation verify canary-assurance-VERSION.tgz --repo bijit-ghosh/Canary --p
 
 The SBOM lists the runtime the artifact needs and the optional framework integrations you may install beside it. Canary and its SDKs have no runtime package dependencies. `scripts/sbom.js` refuses to write an SBOM if that changes, so the claim cannot silently become false.
 
+## 4. Keep checking after install
+
+The service package and container image include `release-manifest.json`: the SHA-256 of every file the service runs. Canary hashes its files at startup and every 15 minutes. Any file changed, missing or added raises a critical `install_modified` signal. Set `CANARY_REQUIRE_INTACT_INSTALL=1` to refuse to start instead.
+
+Each time Canary starts from a different manifest, it journals `service.install` with the version, source commit and manifest digest. The evidence chain therefore lists every install Canary ran from. The check cannot catch an attacker who rewrites the manifest as well. For that, compare the journaled digest with the manifest in the attested package, or verify the image digest.
+
 ## Registry packages
 
 - **npm.** `canary-assurance-sdk` is published with npm provenance through trusted publishing. Check it with `npm audit signatures` in a project that installs it.

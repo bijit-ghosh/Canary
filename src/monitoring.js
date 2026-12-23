@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], people = null, signingKey = null, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, asOf = new Date().toISOString() }) {
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
@@ -90,6 +90,36 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
       add('perimeter_unmapped_action', 'workspace', item.action, 'high', item.gates +
         ' admission(s) for an action no registered system serves. Register the system it reaches, or stop the action.');
     }
+  }
+  // A judge rated an action low or medium risk and it then failed. One judge doing so may be drifting or have been
+  // manipulated; every judge on the action doing so suggests content written to mislead them all.
+  const judgeWindow = new Date(Date.parse(asOf) - 30 * 86_400_000).toISOString();
+  for (const row of sql(`SELECT advisories.deployment, advisories.assessor, advisories.assessor_version AS version,
+      COUNT(*) AS count FROM advisories JOIN events ON events.id = advisories.event_id
+      WHERE events.result = 'failed' AND events.received_at >= ? AND advisories.risk IN ('low', 'medium')
+      GROUP BY advisories.deployment, advisories.assessor, advisories.assessor_version`).all(judgeWindow)) {
+    add('judge_missed_failure', row.deployment, row.assessor + '@' + row.version, 'medium', `${row.count} action(s) this ` +
+      'judge rated low or medium risk failed in the last 30 days. Review its recent assessments for drift or manipulation.');
+  }
+  for (const row of sql(`SELECT deployment, COUNT(*) AS count FROM (
+      SELECT advisories.deployment FROM advisories JOIN events ON events.id = advisories.event_id
+      WHERE events.result = 'failed' AND events.received_at >= ?
+      GROUP BY advisories.event_id, advisories.deployment
+      HAVING COUNT(*) > 1 AND SUM(CASE WHEN advisories.risk IN ('high', 'critical') THEN 1 ELSE 0 END) = 0) misses
+      GROUP BY deployment`).all(judgeWindow)) {
+    add('judge_shared_miss', row.deployment, 'judges', 'high', `${row.count} failed action(s) in the last 30 days that ` +
+      'every judge rated below high risk. Look for content written to mislead all judges, and add a rule for it.');
+  }
+  if (install && (install.modified.length || install.missing.length || install.added.length)) {
+    const parts = [['changed', install.modified], ['missing', install.missing], ['added', install.added]]
+      .filter(([, files]) => files.length).map(([label, files]) => `${label}: ${files.slice(0, 5).join(', ')}` +
+        (files.length > 5 ? ` and ${files.length - 5} more` : ''));
+    add('install_modified', 'workspace', 'install', 'critical', `Files Canary runs differ from release ` +
+      `${install.version ?? 'unknown'} (${parts.join('; ')}). Treat the server as compromised until it is reinstalled from a verified release.`);
+  }
+  if (withheld > 0) {
+    add('telemetry_withheld', 'workspace', 'telemetry', 'medium', `Canary withheld ${withheld} telemetry or log value(s) ` +
+      'that contained a credential or receipt since it started. Find the client or code path that put it there, and rotate the credential.');
   }
   // Someone tried to act on an approval that was revoked: the gate held, but the attempt itself needs a look.
   const revokedSince = new Date(Date.parse(asOf) - 86_400_000).toISOString();

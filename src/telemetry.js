@@ -20,7 +20,45 @@ export function routeLabel(method, path) {
   return method + ' ' + (/^\/(api\/[a-z/{}-]*|healthz|metrics)?$/.test(known) && known.length <= 60 ? known : 'other');
 }
 
-export function createTelemetry({ env = process.env, sql, now = () => Date.now(), fetchImpl = fetch } = {}) {
+/**
+ * A last check on what leaves Canary in telemetry and logs. Labels and attributes are already restricted to
+ * Canary-written values; this catches a mistake in that restriction. A value is withheld when it contains a
+ * configured secret, a receipt, a bearer token, a private key, or any token that is a Canary key (checked by
+ * digest, so named credentials are caught without Canary knowing them).
+ */
+export function createLeakGuard({ env = process.env, isKey = () => false } = {}) {
+  const secrets = new Set();
+  for (const [name, value] of Object.entries(env)) {
+    if (/(KEY|TOKEN|SECRET|PASSWORD)$/.test(name) && typeof value === 'string' && value.length >= 12) secrets.add(value);
+  }
+  for (const name of ['CANARY_DATABASE_URL', 'DATABASE_URL']) {
+    try { const password = decodeURIComponent(new URL(env[name]).password); if (password.length >= 8) secrets.add(password); } catch {}
+  }
+  for (const pair of (env.OTEL_EXPORTER_OTLP_HEADERS ?? '').split(',')) {
+    const value = pair.slice(pair.indexOf('=') + 1).trim();
+    if (pair.includes('=') && value.length >= 8) secrets.add(value);
+  }
+  const shapes = /canary-receipt\.v1\.|\bBearer\s+\S|-----BEGIN [A-Z ]*PRIVATE KEY-----/i;
+  let withheld = 0;
+  function leaks(value) {
+    const text = String(value);
+    if (shapes.test(text)) return true;
+    for (const secret of secrets) if (text.includes(secret)) return true;
+    return text.split(/[\s"',;=&?<>()[\]{}]+/).some(token => token.length >= 16 && token.length <= 512 && isKey(token));
+  }
+  return {
+    leaks,
+    /** The value, or a placeholder when it would leak a credential. */
+    clean(value) {
+      if (typeof value !== 'string' || !leaks(value)) return value;
+      withheld += 1;
+      return '[withheld]';
+    },
+    withheld: () => withheld,
+  };
+}
+
+export function createTelemetry({ env = process.env, sql, now = () => Date.now(), fetchImpl = fetch, guard = createLeakGuard({ env }) } = {}) {
   const counters = new Map();
   const histograms = new Map();
   const metricsKey = env.CANARY_METRICS_KEY ? createHash('sha256').update(env.CANARY_METRICS_KEY).digest() : null;
@@ -68,7 +106,7 @@ export function createTelemetry({ env = process.env, sql, now = () => Date.now()
   function attribute(key, value) {
     if (value === undefined || value === null) return null;
     return { key, value: typeof value === 'number' ? { intValue: String(value) }
-      : typeof value === 'boolean' ? { boolValue: value } : { stringValue: String(value).slice(0, 200) } };
+      : typeof value === 'boolean' ? { boolValue: value } : { stringValue: guard.clean(String(value)).slice(0, 200) } };
   }
 
   /** Start a span for one request. Returns the span context so the response can carry traceparent. */
@@ -84,7 +122,7 @@ export function createTelemetry({ env = process.env, sql, now = () => Date.now()
       traceId: span.traceId, spanId: span.spanId, ...(span.parentSpanId ? { parentSpanId: span.parentSpanId } : {}),
       name: span.name, kind: 2, startTimeUnixNano: span.startNs.toString(), endTimeUnixNano: (BigInt(now()) * 1_000_000n).toString(),
       attributes: Object.entries(attributes).map(([key, value]) => attribute(key, value)).filter(Boolean),
-      status: error ? { code: 2, message: String(error).slice(0, 200) } : { code: 1 },
+      status: error ? { code: 2, message: guard.clean(String(error)).slice(0, 200) } : { code: 1 },
     };
     pending.push(span_);
     if (pending.length > 2_000) pending.splice(0, pending.length - 2_000);
@@ -124,9 +162,11 @@ export function createTelemetry({ env = process.env, sql, now = () => Date.now()
   }
 
   function render() {
+    if (guard.withheld()) counters.set('canary_telemetry_withheld_total', { name: 'canary_telemetry_withheld_total', labels: {}, value: guard.withheld() });
     const lines = [];
     const help = new Map([
       ['canary_http_requests_total', ['counter', 'HTTP requests by route and status class.']],
+      ['canary_telemetry_withheld_total', ['counter', 'Telemetry and log values withheld because they contained a credential or receipt.']],
       ['canary_http_request_duration_seconds', ['histogram', 'HTTP request duration by route.']],
       ['canary_admission_decisions_total', ['counter', 'Gate, claim and admission decisions by route, deployment and decision.']],
       ['canary_outcomes_total', ['counter', 'Reported action outcomes by assessment result.']],

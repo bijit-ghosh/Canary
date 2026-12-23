@@ -78,6 +78,16 @@ client = CanaryClient(base_url, key, traceparent=current_traceparent)
 
 A value that is not a valid `traceparent` is not sent.
 
+## A last check on what leaves
+
+Labels and span attributes are limited to Canary-written values. As a second line, every exported span value and error message, every caller-supplied request ID and every access-log line pass a leak check. A value is withheld and replaced with `[withheld]` when it contains any of these:
+
+- a configured secret (keys, tokens, client secrets, the database password, OTLP header values);
+- a receipt, a bearer token or a private key;
+- any token that is a Canary key, checked by digest, so named credentials are caught too.
+
+Each withheld value counts in `canary_telemetry_withheld_total` and raises the `telemetry_withheld` signal.
+
 ## Request IDs and the access log
 
 Every response carries an `X-Request-Id` header. Canary echoes the caller's `X-Request-Id` when it is 1 to 64 letters, digits, `.`, `_`, `:` or `-`, and otherwise makes a new UUID, so callers cannot inject text into logs. Quote it in support requests.

@@ -29,6 +29,7 @@ git archive --format=tar.gz --prefix="$bundle/" -o "$output/$bundle.tar.gz" "$re
 tar -xzf "$output/$bundle.tar.gz" -C "$stage"
 (
   cd "$stage/$bundle"
+  node scripts/release-manifest.js . --source "$revision"
   npm pack --cache "$stage/cache" --pack-destination "$output" --quiet
 )
 (

@@ -113,6 +113,12 @@ export function createIdentity(env, demo) {
     return principal;
   }
 
+  /** Whether a string is a configured static key, current or expired. Used to keep keys out of telemetry. */
+  function isKey(value) {
+    const candidate = digest(value);
+    return current.keyed.some(entry => timingSafeEqual(candidate, entry.digest));
+  }
+
   function permits(principal, method, path) {
     if (!principal.allow) return true;
     const target = [method, ...path.split('/')];
@@ -120,5 +126,5 @@ export function createIdentity(env, demo) {
       route.every((part, index) => part === target[index] || part === '*' && Boolean(target[index])));
   }
 
-  return { authenticate, permits, reload, credentialsPath: path ?? null };
+  return { authenticate, isKey, permits, reload, credentialsPath: path ?? null };
 }

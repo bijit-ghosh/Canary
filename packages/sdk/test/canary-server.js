@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 const serverPath = fileURLToPath(new URL('../../../src/server.js', import.meta.url));
 
-export async function startCanary(t, env = {}) {
+export async function startCanary(t, env = {}, { server: entry = serverPath } = {}) {
   // Port 0 and a reported port: random ports could collide between parallel test files.
   const server = spawn(process.execPath, ['--input-type=module', '-e', `
-    const { server } = await import(${JSON.stringify(new URL('file://' + serverPath).href)});
+    const { server } = await import(${JSON.stringify(new URL('file://' + entry).href)});
     const { once } = await import('node:events');
     if (!server.listening) await once(server, 'listening');
     process.stdout.write('PORT ' + server.address().port + '\\n');

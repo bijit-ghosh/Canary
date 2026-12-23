@@ -2,6 +2,8 @@ FROM node:24-bookworm-slim
 
 WORKDIR /app
 COPY --chown=node:node . ./
+# Record what this image runs, so Canary can report a file changed after the image was built.
+RUN node scripts/release-manifest.js . && chown node:node release-manifest.json
 RUN install -d -o node -g node /data
 
 ENV HOST=0.0.0.0 PORT=3000 CANARY_DB=/data/canary.sqlite
