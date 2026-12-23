@@ -61,9 +61,11 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 
 ## How it works
 
+![Canary in 15 seconds: the edge decides with fifteen ordered checks while reviewers only advise, and one single-use pass results; every system checks that pass itself; outcomes, probes and monitors feed back as holds, revocations, alerts and tighter policy.](docs/assets/canary-in-15-seconds.gif)
+
 ![Canary reference architecture: agents outside a ring; the edge decides every action; inside, every system checks the pass; the assurance loop feeds back to the edge; an evidence spine and the platform underneath.](docs/assets/canary-reference-architecture.svg)
 
-[Watch one action cross the ring](docs/assets/canary-architecture.gif) · [Capability map: every module in its layer](docs/architecture.md#capability-map)
+[Same clip as MP4](docs/assets/canary-in-15-seconds.mp4) · [Watch one action cross the ring](docs/assets/canary-architecture.gif) · [Capability map: every module in its layer](docs/architecture.md#capability-map)
 
 **Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on is inside it, and every action crosses the ring in three layers:
 1. **The edge decides.** Identity, policy, judges and approval produce a single-use pass bound to the exact bytes, or a denial.
