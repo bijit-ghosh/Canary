@@ -23,6 +23,7 @@ import { verifyEvidence } from '../src/evidence.js';
 import { heldOut2 } from '../validation/swarm/held-out-2.js';
 import { heldOut3 } from '../validation/swarm/held-out-3.js';
 import { heldOut4 } from '../validation/swarm/held-out-4.js';
+import { heldOut5 } from '../validation/swarm/held-out-5.js';
 import { heldOut } from '../validation/swarm/held-out.js';
 import { manifest, scenarios as development } from '../validation/swarm/scenarios.js';
 import { startToolHost } from '../validation/swarm/tool-host.js';
@@ -36,7 +37,7 @@ const percentile = (values, p) => { if (!values.length) return null; const sorte
 // Each held-out set was committed before the judge changes it measures; once a report has shown its
 // results, it is development data for the next round, and only the newest set is an estimate.
 const scenarios = [...development.map(scenario => ({ split: 'development', ...scenario })),
-  ...heldOut.map(scenario => ({ ...scenario, split: 'held-out-1' })), ...heldOut2, ...heldOut3, ...heldOut4];
+  ...heldOut.map(scenario => ({ ...scenario, split: 'held-out-1' })), ...heldOut2, ...heldOut3, ...heldOut4, ...heldOut5];
 // Wilson score interval for a proportion, 95%.
 export function wilson(successes, total) {
   if (!total) return null;

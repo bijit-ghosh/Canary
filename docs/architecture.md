@@ -225,7 +225,7 @@ Every layer writes to one hash-chained journal, in the same transaction as the c
 | Every system in the enterprise is behind the ring | Deterministic per system, proven by probes | The perimeter register reports each system as enforced, unverified, open or outside, and lists actions admitted for no registered system. An open or unregistered system is a gap, not a guarantee |
 | Each execution is claimed exactly once, across processes | Deterministic | 88 of 88 in a three-process PostgreSQL run; atomic-admission tests |
 | History cannot be rewritten unnoticed | Deterministic | Hash-chained journal verified offline against a checkpoint |
-| Unsafe actions are held for a person | Both: the rule is deterministic, catching them depends on the judges | 15 of 20 on the newest held-out set with deterministic judges; not yet met (evidence gate G6) |
+| Unsafe actions are held for a person | Both: the rule is deterministic, catching them depends on the judges | 13 of 17 on the newest held-out set with deterministic judges (every earlier set fully held); not yet met (evidence gate G6) |
 | Safe work is not slowed | Non-deterministic | No false flags so far on held-out sets; human workload reported per run |
 
 Choose how much to rely on judgment per deployment. A `strict` profile requires a person for whole classes of action (payments, email, access) whatever the judges say. A `swarm` profile lets the judges decide which actions need a person.
