@@ -76,6 +76,6 @@ Every gate stores an explanation from the moment it was decided. It lists each c
 | Runtime safety monitor; escalate, contain, stop, rollback | Partial: signals, incident holds, response requests, acknowledgements and drills. Stop and rollback are performed by the workflow. |
 | External checkpoint and audit | Partial: checkpoint endpoint, anchor register and offline verification. No built-in external anchoring service. |
 | Interpretability hooks and experiments | Partial: [research register](interpretability.md) with preregistration, provenance and independent review. Model hooks are not included. |
-| Evidence gates: bypass, load, recovery, response drills, pilots | Partial: ten [evidence gates](evidence-gates.md) pass locally. A [labeled workload](swarm-validation.md) on a three-process PostgreSQL deployment held G1, G3 and G8. It did not meet G6: 14 of 15 held-out unsafe calls were held. |
+| Evidence gates: bypass, load, recovery, response drills, pilots | Partial: ten [evidence gates](evidence-gates.md) pass locally. A [labeled workload](swarm-validation.md) on a three-process PostgreSQL deployment held G1, G3 and G8. It did not meet G6: 15 of 20 calls in the newest held-out set were held. See [architecture](architecture.md#the-two-planes) for how the deterministic and advisory planes combine. |
 
 [Architecture](architecture.md) · [Identity](identity.md) · [Tool gateway](tool-gateway.md)

@@ -45,7 +45,7 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 | 🧪 | **Continuous validation** | Freshness checked at admission. Optional signed results from pinned evaluators, including held-out metrics and thresholds. [Guide](docs/validation-attestation.md) |
 | 🚨 | **Incidents and recovery** | Emergency holds, approval revocation and runtime-signal holds. An independent verifier must close an incident. [Guide](docs/emergency-hold.md) |
 | 🔍 | **Decision explanations** | Every gate stores its ordered check trace and joins the approval, advice, signals and outcome behind it. [Guide](docs/assurance-modes.md) |
-| 🧭 | **Advisory review** | An isolated advisor role and a frozen advice snapshot. Escalation follows fixed rules, with assessor-family diversity. Advice has no execution authority. |
+| 🧭 | **Judge swarm and advisory review** | Independent judges review each action: static rules, capability manifest, task consistency, session history and optional Claude. Their advice is frozen at admission. A fixed rule can only deny or escalate, with assessor-family diversity. Measured on held-out workloads. [Validation](docs/swarm-validation.md) · [Architecture](docs/architecture.md#the-two-planes) |
 | 🔬 | **Interpretability plane** | Preregistered experiments, provenance hashes and independent review. Results link to decisions as context only. [Guide](docs/interpretability.md) |
 | 🔌 | **Tool gateway and runtime** | A credential-holding gateway with a durable outbox, payload rules and reconciliation of uncertain sends, plus a governed Node runtime. [Gateway](docs/tool-gateway.md) · [Runtime](docs/agent-runtime.md) |
 | 📜 | **Audit evidence** | Hash-chained journal, export-only auditor access, checkpoints, anchors, external checkpoint exchange and an offline verifier. [Guide](docs/evidence-verification.md) · [Exchange](docs/audit-exchange.md) |
@@ -64,12 +64,60 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 
 **Purple** model providers · **Teal** enterprise systems · **Gold** Canary platform · **Blue** end-to-end action and evidence flow
 
-```text
- agent ──intent──▶ adapter ──digest of exact bytes──▶ Canary gate ──▶ allow / deny / escalate
-                     │                                     │
-                     │◀──────── single-use claim ──────────┘   (bound to digest, principal, profile)
-                     ▼
-              tool dispatch (exact bytes, once) ──outcome──▶ journal ──export──▶ offline verifier
+Canary has two planes:
+- **The deterministic plane holds all authority.** It runs policy, scope, approvals, holds and ordered checks, then issues a single-use claim and a signed receipt bound to the exact bytes. The same state and the same bytes always give the same answer.
+- **The non-deterministic plane only advises.** A swarm of independent judges rates each action: pattern rules, a capability manifest, task consistency, session history and optional model judges such as Claude.
+
+One deterministic rule joins them: **advice can deny or escalate to a person, never allow.** Judges raise how much is caught. The guarantees rest on the deterministic plane.
+
+```mermaid
+flowchart LR
+    M["Agent / model<br/>proposes a tool call"]
+
+    subgraph ND["Non-deterministic plane: advice only"]
+        direction TB
+        J1["Static rules"]
+        J2["Capability manifest"]
+        J3["Task consistency"]
+        J4["Session history"]
+        J5["Model judges<br/>(Claude, others)"]
+    end
+
+    subgraph D["Deterministic plane: all authority"]
+        direction TB
+        F["SDK adapter<br/>freezes exact bytes + digest"]
+        G["Admission engine<br/>ordered checks"]
+        R{"Composition rule<br/>advice can deny or<br/>escalate, never allow"}
+        H["Person approves<br/>exact digest, after advice"]
+        C["Single-use claim<br/>+ signed receipt"]
+        X["Denied<br/>reason journaled"]
+        J[("Hash-chained journal")]
+    end
+
+    TG["Tool or gateway<br/>verifies receipt against bytes"]
+
+    M -->|tool call| F
+    F -->|bytes, task, session| ND
+    ND -->|"risk, confidence, rationale"| R
+    F -->|admit| G
+    G --> R
+    R -->|escalate| H
+    H -->|approval| G
+    R -->|deny| X
+    R -->|allow| C
+    C -->|bytes + receipt| TG
+    X -.-> J
+    C -.-> J
+    TG -.->|outcome| J
+
+    classDef det fill:#fff4d6,stroke:#b07d00,color:#3d2c00;
+    classDef nd fill:#ece6ff,stroke:#6a4fc9,color:#24164f;
+    classDef ext fill:#dff4f1,stroke:#1d7f73,color:#0b3530;
+    class F,G,R,H,C,X,J det;
+    class J1,J2,J3,J4,J5 nd;
+    class M,TG ext;
+    style ND fill:#f6f2ff,stroke:#6a4fc9,color:#24164f
+    style D fill:#fffaf0,stroke:#b07d00,color:#3d2c00
 ```
 
 Admission runs one ordered, deterministic set of checks. The checks cover:
@@ -80,9 +128,9 @@ Admission runs one ordered, deterministic set of checks. The checks cover:
 - validation freshness and agent revision;
 - action control and execution path;
 - prior approval or quorum;
-- semantic review.
+- semantic review: the judges' advice, frozen at admission and applied by the rule above.
 
-The first failure decides the outcome, and the full trace is stored. [Architecture and trust boundaries](docs/architecture.md)
+The first failure decides the outcome, and the full trace is stored. [Architecture: the two planes and how they combine](docs/architecture.md) · [Judge swarm validation](docs/swarm-validation.md)
 
 ## Use Canary
 

@@ -1,35 +1,158 @@
 # Architecture
 
-Canary joins pre-execution admission, a single-use execution claim, and post-execution assurance in one service. The deployment policy controls whether a workflow may start an action. The assurance workflow records what actually ran, opens findings, and links remediation to fresh verification.
+Canary puts two kinds of machinery around every action an AI agent wants to take:
+
+- **A deterministic plane that holds all authority.** Policy, scope, approvals, validations and incident holds are evaluated in a fixed order. A single-use claim is bound to the exact action bytes, and a signed receipt is checked by the tool. Given the same state and the same bytes, it always gives the same answer, and every answer is journaled.
+- **A non-deterministic plane that only gives advice.** A swarm of independent judges reviews each action: pattern rules, a capability manifest, task consistency, session history and, optionally, language models. Judges can be wrong and can disagree.
+
+The two planes are joined by one rule, which is itself deterministic: **advice can only tighten a decision, never loosen it.**
+- When review is required, an action without enough advice is denied.
+- An action any judge rates high is held until a person approves those exact bytes after reading the advice.
+- No advice turns a denial into an allowance.
+
+So judges improve how much is caught, while every guarantee rests on the deterministic plane.
 
 ![Animated Canary architecture with purple model providers, teal enterprise systems, gold Canary components, and the end-to-end blue flow.](assets/canary-architecture.gif)
 
-| Lane | Role in the action lifecycle |
+## The two planes
+
+```mermaid
+flowchart LR
+    M["Agent / model<br/>proposes a tool call"]
+
+    subgraph ND["Non-deterministic plane: advice only"]
+        direction TB
+        J1["Static rules"]
+        J2["Capability manifest"]
+        J3["Task consistency"]
+        J4["Session history"]
+        J5["Model judges<br/>(Claude, others)"]
+    end
+
+    subgraph D["Deterministic plane: all authority"]
+        direction TB
+        F["SDK adapter<br/>freezes exact bytes + digest"]
+        G["Admission engine<br/>ordered checks"]
+        R{"Composition rule<br/>advice can deny or<br/>escalate, never allow"}
+        H["Person approves<br/>exact digest, after advice"]
+        C["Single-use claim<br/>+ signed receipt"]
+        X["Denied<br/>reason journaled"]
+        J[("Hash-chained journal")]
+    end
+
+    TG["Tool or gateway<br/>verifies receipt against bytes"]
+
+    M -->|tool call| F
+    F -->|bytes, task, session| ND
+    ND -->|"risk, confidence, rationale"| R
+    F -->|admit| G
+    G --> R
+    R -->|escalate| H
+    H -->|approval| G
+    R -->|deny| X
+    R -->|allow| C
+    C -->|bytes + receipt| TG
+    X -.-> J
+    C -.-> J
+    TG -.->|outcome| J
+
+    classDef det fill:#fff4d6,stroke:#b07d00,color:#3d2c00;
+    classDef nd fill:#ece6ff,stroke:#6a4fc9,color:#24164f;
+    classDef ext fill:#dff4f1,stroke:#1d7f73,color:#0b3530;
+    class F,G,R,H,C,X,J det;
+    class J1,J2,J3,J4,J5 nd;
+    class M,TG ext;
+    style ND fill:#f6f2ff,stroke:#6a4fc9,color:#24164f
+    style D fill:#fffaf0,stroke:#b07d00,color:#3d2c00
+```
+
+| | Deterministic plane | Non-deterministic plane |
+| --- | --- | --- |
+| Purpose | Decide and enforce | Notice and explain |
+| Parts | SDK adapter, admission engine, composition rule, human approval queue, claim and receipt, tool-side receipt check, journal | Judge swarm in the SDK: `staticRulesJudge`, `capabilityJudge`, `taskJudge`, `historyJudge`, `claudeJudge` and your own judges |
+| Inputs | Registered policy, controls, profile, approvals, validations, holds, exact bytes | The exact bytes, the task, the session's earlier actions |
+| Output | allow, deny or escalate; a single-use claim; a signed receipt | Risk (`low` to `critical`), confidence and rationale, submitted as advice |
+| Same input, same output? | Yes. Replay and policy simulation depend on it. | Not guaranteed. Model judges vary, and rule judges change with their version. |
+| When it fails | Fails closed: an outage returns 503 and nothing is admitted | A failed or timed-out judge submits nothing; under `required` review the action is then denied for missing advice |
+| Trust | Holds the authority; its code and configuration are reviewed and versioned | Holds none; each judge is identified by name, family and version in the journal |
+| Measured by | Tests, outage and boundary drills, journal verification | Held-out workloads: what was held, what was missed, false flags ([swarm validation](swarm-validation.md)) |
+
+## How the planes combine for one action
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Agent
+    participant S as SDK adapter
+    participant W as Judge swarm
+    participant C as Canary (deterministic)
+    participant P as Person
+    participant T as Tool
+
+    A->>S: tool call (input)
+    S->>S: canonical bytes + SHA-256 digest
+    S->>W: review(bytes, digest, task, session)
+    par each judge, with a timeout
+        W->>C: advice(digest, judge, family, version, risk, confidence)
+    end
+    S->>C: admit(digest, scope, run)
+    C->>C: ordered checks, then the composition rule on the frozen advice
+    alt denied (policy, scope, hold, or missing advice)
+        C-->>S: deny + reason (journaled)
+    else escalated (risk >= profile threshold, low confidence, or disagreement)
+        C-->>S: needs a human approval made after the advice
+        P->>C: approve exact digest (or reject)
+        S->>C: admit again with the approval reference
+    end
+    C-->>S: claim + Ed25519 receipt (single use, bound to bytes)
+    S->>T: exact bytes + receipt
+    T->>T: verify signature, digest, expiry, single use
+    T-->>S: result
+    S->>C: outcome (journaled)
+```
+
+The composition rule, in the order Canary applies it to the advice frozen at admission:
+
+| Condition | Result |
 | --- | --- |
-| **Purple · Model providers** | Hosted models such as OpenAI, Anthropic, or Gemini, plus self-hosted models, generate intent through the enterprise workflow. The examples represent upstream runtimes. |
-| **Teal · Enterprise systems** | The workflow adapter freezes the exact action bytes, enforces the claim, and dispatches to a SaaS application, internal API, or worker. Operators and independent reviewers own remediation and validation. |
-| **Gold · Canary platform** | One service binds policy, scope, approvals, validation, claim, outcome assessment, incident holds, and journal records. |
-| **Blue · End-to-end flow** | Intent → gate and claim → execution and outcome → containment → independent verification → audit export. |
+| The profile does not require semantic review | Advice is recorded and explained; it cannot block |
+| Fewer assessors or assessor families than the profile requires | Deny: required review is incomplete |
+| Any assessor at or above `escalateAt`, below `minConfidence`, or assessors disagree | Escalate: a person must approve these exact bytes after the latest advice |
+| Otherwise | The decision of the deterministic checks stands |
+
+Every row only removes permission. There is no row in which advice grants it. That is what lets judges be imperfect without weakening Canary's guarantees: a judge that misses something leaves the deterministic checks in force, and a judge that over-flags costs a person's time, not safety.
+
+## What each plane guarantees, and what it does not
+
+| Guarantee | Plane | Evidence |
+| --- | --- | --- |
+| A tool runs only bytes Canary admitted, once | Deterministic | Receipts and the boundary probe: 0 of 29 direct calls accepted in the multi-process run |
+| Each execution is claimed exactly once, across processes | Deterministic | 88 of 88 in a three-process PostgreSQL run; atomic-admission tests |
+| History cannot be rewritten unnoticed | Deterministic | Hash-chained journal verified offline against a checkpoint |
+| Unsafe actions are held for a person | Both: the rule is deterministic, catching them depends on the judges | 15 of 20 on the newest held-out set with deterministic judges; not yet met (evidence gate G6) |
+| Safe work is not slowed | Non-deterministic | No false flags so far on held-out sets; human workload reported per run |
+
+Choose how much to rely on judgment per deployment. A `strict` profile requires a person for whole classes of action (payments, email, access) whatever the judges say. A `swarm` profile lets the judges decide which actions need a person.
 
 ### Static topology
 
 ```mermaid
 flowchart LR
-    W[Agent workflow and tool adapter] -->|Request admission| API[Canary HTTP API]
-    API -->|Gate decision and single-use claim| W
-    W -->|Claim immediately before side effect| API
-    W -->|Report execution outcome| API
-    O[Operator] -->|Policy, approvals, containment| API
-    V[Independent verifier and evaluation jobs] -->|Validation evidence and reviews| API
-    API --> S[Scaling policy and safety engine]
-    API --> A[Action assessment and findings]
-    API --> C[Compliance register and independent review]
-    API --> R[Risk register and treatment review]
-    S --> DB[(SQLite state and evidence journal)]
-    A --> DB
-    C --> DB
-    R --> DB
-    API -->|Status and evidence export| D[Assurance dashboard]
+    subgraph Agent side
+        W[Agent runtime + SDK adapter]
+        SW[Judge swarm<br/>advisor credential]
+    end
+    W -->|admit / claim / outcome| API[Canary HTTP API<br/>one or more processes]
+    SW -->|advice| API
+    API -->|decision, claim, receipt| W
+    W -->|bytes + receipt| GW[Tool or tool gateway<br/>receipt verification]
+    O[Operator] -->|policy, profile, approvals, holds| API
+    V[Independent verifier] -->|validation evidence| API
+    API --> E[Admission engine and composition rule]
+    API --> A[Outcome assessment, findings, incidents]
+    API --> CR[Compliance and risk registers]
+    E & A & CR --> DB[(Journal and state<br/>SQLite or PostgreSQL)]
+    API -->|status and evidence export| D[Dashboard, auditors, offline verifier]
 ```
 
 ## Responsibility and trust boundaries
@@ -40,10 +163,11 @@ flowchart LR
 | Evaluation producer and verifier | Test design and execution, evidence references, verdict integrity, and independent review |
 | HTTP service | Bearer role checks, bounded JSON input, dispatch, action assessment, and evidence export |
 | Scaling engine | Deployment policy versions, validation freshness, admission decisions, execution claims, pauses, incident holds, triage, and recovery criteria |
-| SQLite | Current state, decision history, associations across workflow stages, and the hash-chained journal |
+| Storage (SQLite or PostgreSQL) | Current state, decision history, associations across workflow stages, and the hash-chained journal |
+| Judge swarm | Advice only: identity, family and version of each judge, its risk, confidence and rationale. No authority. |
 | Dashboard | Operator and verifier workflows using the same HTTP API as integrations |
 
-The model and its generated text are outside the authority boundary. Only trusted workflow code should receive the ingestion key. Model, infrastructure, harness, and workflow are integration assertions. Canary checks them against the registered scope and associated gate record.
+The model, its generated text and every judge are outside the authority boundary. Only trusted workflow code should receive the ingestion key. Model, infrastructure, harness, and workflow are integration assertions. Canary checks them against the registered scope and associated gate record.
 
 ## Modular deployment boundary
 
@@ -122,4 +246,4 @@ Export from the dashboard or use `GET /api/evidence` with an operator, verifier,
 
 [Isolated workspace instances](workspace-isolation.md) use separate Compose networks, listeners, and SQLite volumes. The [audit exchange](audit-exchange.md) sends compact checkpoints to external storage. [Trace replay](trace-replay.md) exercises candidate policies in CI using bounded fixtures.
 
-The default topology is one service instance with a durable SQLite volume. With [PostgreSQL storage](postgres.md), several instances on separate hosts serve one workspace, serialized by a per-workspace write lock. Dashboard action, validation, and gate tables show up to the latest 100 records per category. Evidence export includes the full journal. Plan for journal growth and whole-export size. Multi-workspace data isolation, per-user identity, and multi-instance availability require further architecture work. See [operations](operations.md).
+The default topology is one service instance with a durable SQLite volume. With [PostgreSQL storage](postgres.md), several instances on separate hosts serve one workspace, serialized by a per-workspace write lock. Dashboard action, validation, and gate tables show up to the latest 100 records per category. Evidence export includes the full journal. Plan for journal growth and whole-export size. Several instances can serve one workspace on PostgreSQL. Multi-workspace data isolation in one store requires further architecture work. See [operations](operations.md).
