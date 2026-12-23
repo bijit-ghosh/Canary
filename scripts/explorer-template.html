@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canary architecture explorer</title>
+<meta name="claude:search" content="An interactive map of the Canary architecture: agents outside a ring, an edge that decides every action, systems inside that check a single-use pass, and an assurance loop that tightens the edge. Play an action through the ring step by step, pick a threat to see which layers defend it, or click any part to see what it does and which code implements it. Looks like a live system diagram with a step-by-step walkthrough beside it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f8fb,#0d1218);--paper:light-dark(#ffffff,#151c24);--ink:light-dark(#15202b,#e9eef3);--muted:light-dark(#55616e,#9aa7b4);--line:light-dark(#d8dfe7,#2a3541);
+--gold:light-dark(#b98a00,#e0b43a);--goldbg:light-dark(#fff5d6,#2a2410);--goldink:light-dark(#5a4200,#f4d98a);
+--teal:light-dark(#1f8a78,#4cc3ad);--tealbg:light-dark(#e2f5f0,#10261f);--tealink:light-dark(#0d4a40,#a8e6d8);
+--violet:light-dark(#6d52c9,#a893f0);--violetbg:light-dark(#f2eeff,#1d1830);--violetink:light-dark(#3b2486,#d4c9ff);
+--blue:light-dark(#3f6fb0,#7fa8e0);--bluebg:light-dark(#e8f0fb,#131d2b);--blueink:light-dark(#163a6b,#c4d8f4);
+--slate:light-dark(#7d8b99,#8796a5);--slatebg:light-dark(#eef1f4,#1a2028);--slateink:light-dark(#2c3a47,#cfd8e1);
+--red:light-dark(#c8371d,#f0775f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{padding:28px max(4vw,16px) 8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 10px;letter-spacing:-.01em}
+.lede{margin:0;max-width:70ch;color:var(--muted);font-size:17px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding:18px max(4vw,16px) 36px;align-items:start}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
+
+/* Diagram */
+.map{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px}
+@media(max-width:760px){.map{grid-template-columns:minmax(0,1fr)}}
+.zone{border-radius:20px;padding:16px}
+.outside{background:var(--violetbg);border:1.5px dashed var(--violet);display:flex;flex-direction:column;gap:10px}
+.ring{background:var(--goldbg);border:4px solid var(--gold);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:14px;position:relative}
+.inside{background:var(--tealbg);border:1.5px solid var(--teal)}
+.strip{grid-column:1/-1;display:grid;grid-template-columns:200px repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:stretch;padding:12px 16px}
+@media(max-width:760px){.strip{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.spine{background:var(--bluebg);border:1.5px solid var(--blue)}
+.platform{background:var(--slatebg);border:1.5px solid var(--slate)}
+.lh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.lh b{font-size:15px;font-weight:800;letter-spacing:.02em}
+.lh span{color:var(--muted);font-size:14px}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;font-size:14px;flex:none}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+.edgegrid{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:stretch}
+@media(max-width:620px){.edgegrid{grid-template-columns:minmax(0,1fr)}}
+.cap{display:block;width:100%;text-align:left;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-height:44px;transition:transform .15s,box-shadow .15s,opacity .2s,border-color .15s}
+.cap strong{display:block;font-size:14.5px;line-height:1.25}
+.cap small{display:block;color:var(--muted);font-size:13px;line-height:1.35;margin-top:4px}
+.cap:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgb(0 0 0/.08)}
+.k-outside{border-color:var(--violet)}.k-outside strong{color:var(--violetink)}
+.k-edge{border-color:var(--gold)}.k-edge strong{color:var(--goldink)}
+.k-advice{border:1.5px dashed var(--violet);background:var(--violetbg)}.k-advice strong{color:var(--violetink)}
+.k-inside{border-color:var(--teal)}.k-inside strong{color:var(--tealink)}
+.k-loop{border-color:var(--gold)}.k-loop strong{color:var(--goldink)}
+.k-evidence{border-color:var(--blue)}.k-evidence strong{color:var(--blueink)}
+.k-platform{border-color:var(--slate)}.k-platform strong{color:var(--slateink)}
+.pass{background:linear-gradient(135deg,#e0ae17,#a87900);border:0;color:#fff;display:flex;flex-direction:column;justify-content:center;padding:16px}
+.pass strong{color:#fff;font-size:19px}.pass small{color:#fff8e6}
+.pass .tag{font-size:12px;font-weight:800;letter-spacing:.06em;color:#fff3c8;margin-bottom:6px}
+.advice{margin-top:10px}
+.flow{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13.5px;font-weight:600;padding-left:4px}
+.flow i{font-style:normal;font-size:18px;color:var(--gold)}
+.systems{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:13.5px;color:var(--tealink)}
+.systems span{background:var(--paper);border:1px solid var(--teal);border-radius:20px;padding:3px 10px}
+.lead{font-weight:800;font-size:14px}
+.lead small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.models{border:1.5px dashed var(--violet);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted)}
+.models b{display:block;color:var(--violetink);font-size:14.5px}
+
+/* States driven by the panel */
+.map.dim .cap{opacity:.28}
+.map.dim .cap.on{opacity:1}
+.cap.on{box-shadow:0 0 0 3px var(--ring,var(--blue)),0 6px 20px rgb(0 0 0/.12);transform:translateY(-2px)}
+.cap.now{--ring:var(--red);animation:pulse 1.2s ease-in-out infinite}
+.cap.sel{box-shadow:0 0 0 3px var(--ink)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 35%,transparent),0 6px 20px rgb(0 0 0/.12)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Side panel */
+aside{position:sticky;top:12px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px}
+@media(max-width:1100px){aside{position:static}}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);padding:4px;border-radius:12px}
+.tabs button{border:0;background:none;border-radius:9px;min-height:44px;font-weight:700;font-size:14px;cursor:pointer;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 4px rgb(0 0 0/.1)}
+select{font:inherit;font-size:16px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:0 10px}
+label{font-size:13.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:14px;color:var(--muted)}
+.steps li b{display:block;color:var(--ink);font-size:14px}
+.steps li .dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--bg);border:1.5px solid var(--line)}
+.steps li.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+.steps li.cur{background:var(--goldbg);color:var(--ink)}
+.steps li.cur .dot{background:var(--red);border-color:var(--red);color:#fff}
+.ctrl{display:flex;gap:8px}
+.ctrl button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:700;cursor:pointer}
+.ctrl button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.verdict{border-radius:12px;padding:10px 12px;font-weight:700;font-size:14.5px}
+.v-allow{background:var(--tealbg);color:var(--tealink)}.v-hold{background:var(--goldbg);color:var(--goldink)}.v-deny{background:color-mix(in srgb,var(--red) 14%,var(--paper));color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:6px 11px;min-height:36px;cursor:pointer;font-size:13.5px;font-weight:700}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.layers{display:flex;flex-direction:column;gap:6px}
+.layers div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;font-size:13.5px;align-items:start}
+.layers div span:first-child{font-weight:700}
+.empty{color:var(--muted);font-size:14px}
+.detail h2{font-size:22px;line-height:1.15;margin:4px 0 6px}
+.detail p{margin:0 0 10px;font-size:15px}
+.role{display:inline-block;font-size:12.5px;font-weight:800;border-radius:20px;padding:2px 10px}
+.detail ul{margin:0;padding-left:18px;font-size:13.5px}
+.detail code{font-size:12.5px;overflow-wrap:anywhere}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13.5px;color:var(--muted);padding:0 max(4vw,16px)}
+.legend span::before{content:"";display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--c);border:1.5px solid var(--b)}
+footer{padding:0 max(4vw,16px) 28px;color:var(--muted);font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+<h1>Canary around the enterprise</h1>
+<p class="lede">Agents stay outside the ring. Every action they take crosses the edge, which decides. Every system inside checks the single-use pass itself, and the assurance loop tightens the edge. Play an action through it, pick a threat, or click any part.</p>
+</header>
+<div class="legend">
+<span style="--c:var(--goldbg);--b:var(--gold)">Decides</span>
+<span style="--c:var(--violetbg);--b:var(--violet)">Advises only</span>
+<span style="--c:var(--tealbg);--b:var(--teal)">Enforces</span>
+<span style="--c:var(--bluebg);--b:var(--blue)">Records</span>
+</div>
+<main>
+<section class="map" id="map" aria-label="Architecture diagram"></section>
+<aside>
+<div class="tabs" role="tablist">
+<button role="tab" id="t-walk" aria-selected="true">Follow an action</button>
+<button role="tab" id="t-threat" aria-selected="false">Threats</button>
+<button role="tab" id="t-part" aria-selected="false">Parts</button>
+</div>
+<div id="p-walk">
+<label for="scenario">Scenario</label>
+<select id="scenario"></select>
+<div class="ctrl" style="margin:10px 0">
+<button id="prev" type="button">Back</button>
+<button id="play" type="button" class="primary">Play</button>
+<button id="next" type="button">Next</button>
+</div>
+<ol class="steps" id="steps"></ol>
+<div class="verdict" id="verdict" style="margin-top:10px"></div>
+</div>
+<div id="p-threat" hidden>
+<label>Pick a threat to light up every part that defends against it</label>
+<div class="chips" id="threats"></div>
+<div id="tinfo" style="margin-top:12px"></div>
+</div>
+<div id="p-part" hidden>
+<div class="detail" id="detail"><p class="empty">Click any part of the diagram to see what it does, the code that implements it and the threats it defends against.</p></div>
+</div>
+</aside>
+</main>
+<footer>Generated from <code>docs/architecture-map.json</code> by <code>scripts/architecture.js</code>, which checks that every product module is placed and that every threat's defenders and evidence exist. The walkthroughs describe the product's behaviour; the example actions are illustrative.</footer>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const data = JSON.parse(document.getElementById('data').textContent);
+const repo = 'https://github.com/bijit-ghosh/Canary/blob/main/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const byName = new Map();
+for (const layer of data.layers) for (const cap of layer.capabilities) byName.set(cap.name, { ...cap, layer });
+const layer = id => data.layers.find(l => l.id === id);
+const roles = { outside: ['Outside', 'var(--violetbg)', 'var(--violetink)'], edge: ['Decides', 'var(--goldbg)', 'var(--goldink)'],
+  advice: ['Advises only', 'var(--violetbg)', 'var(--violetink)'], inside: ['Enforces', 'var(--tealbg)', 'var(--tealink)'],
+  loop: ['Tightens the edge', 'var(--goldbg)', 'var(--goldink)'], evidence: ['Records', 'var(--bluebg)', 'var(--blueink)'],
+  platform: ['Runs Canary', 'var(--slatebg)', 'var(--slateink)'] };
+const kind = cap => cap.kind === 'advice' ? 'advice' : cap.layer.id;
+
+// ---- Draw the diagram ----
+const capBtn = (name, extra = '') => {
+  const cap = byName.get(name);
+  return `<button type="button" class="cap k-${kind(cap)} ${extra}" data-cap="${esc(name)}"><strong>${esc(cap.name)}</strong><small>${esc(cap.summary)}</small></button>`;
+};
+const head = (n, l, color) => `<div class="lh">${n ? `<span class="num" style="background:${color}">${n}</span>` : ''}<b>${esc(l.name.replace(/^\d+\s*·\s*/, '').toUpperCase())}</b><span>${esc(l.tagline)}</span></div>`;
+{
+  const out = layer('outside'), edge = layer('edge'), inside = layer('inside'), loop = layer('loop');
+  const advice = edge.capabilities.find(c => c.kind === 'advice');
+  const pass = edge.capabilities[edge.capabilities.length - 1];
+  const decides = edge.capabilities.filter(c => c !== advice && c !== pass);
+  $('map').innerHTML =
+    `<div class="zone outside">${head(0, out)}${out.capabilities.map(c => capBtn(c.name)).join('')}
+      <div class="models"><b>Any model, any harness</b>Canary never trusts model output: only the edge grants authority.</div>
+      <div class="flow"><i>➜</i> every action enters the ring</div></div>
+    <div class="ring">
+      <div>${head(1, edge, 'var(--gold)')}
+        <div class="edgegrid"><div><div class="row">${decides.map(c => capBtn(c.name)).join('')}</div>
+          <div class="advice">${capBtn(advice.name)}</div></div>
+          <button type="button" class="cap pass" data-cap="${esc(pass.name)}"><span class="tag">OUTPUT</span><strong>${esc(pass.name)}</strong><small>${esc(pass.summary)}, or a denial</small></button></div></div>
+      <div class="flow"><i>↓</i> single-use pass, bound to the exact bytes</div>
+      <div class="zone inside">${head(2, inside, 'var(--teal)')}<div class="row">${inside.capabilities.map(c => capBtn(c.name)).join('')}</div>
+        <div class="systems"><span class="lead" style="border:0;background:none;padding:0">Enterprise systems</span>${['Tools', 'MCP servers', 'SaaS', 'Databases', 'Payments', 'People who approve'].map(s => `<span>${s}</span>`).join('')}</div></div>
+      <div class="flow"><i>↓</i> outcomes, runtime signals, probe results</div>
+      <div>${head(3, loop, 'var(--gold)')}<div class="row">${loop.capabilities.map(c => capBtn(c.name)).join('')}</div></div>
+      <div class="flow"><i>↺</i> the loop feeds back to the edge: holds, revocations, tighter policy</div>
+    </div>
+    ${['evidence', 'platform'].map(id => { const l = layer(id); return `<div class="zone strip ${id === 'evidence' ? 'spine' : 'platform'}"><div class="lead">${esc(l.name)}<small>${esc(l.tagline)}</small></div>${l.capabilities.map(c => capBtn(c.name)).join('')}</div>`; }).join('')}`;
+}
+const caps = [...document.querySelectorAll('.cap')];
+const light = (names, now) => {
+  const set = new Set(names);
+  $('map').classList.toggle('dim', set.size > 0);
+  for (const el of caps) { el.classList.toggle('on', set.has(el.dataset.cap)); el.classList.toggle('now', el.dataset.cap === now); }
+};
+
+// ---- Walkthroughs ----
+const scenarios = [
+  { name: 'A routine read is allowed', action: 'Agent asks to look up the plan for customer 12', verdict: ['allow', 'Allowed without a person. One pass, used once, recorded.'], steps: [
+    ['JavaScript SDK', 'The agent asks Canary', 'The SDK sends the exact tool call to the edge. The agent cannot reach the tool any other way.'],
+    ['Identity', 'Who is asking', 'The agent signs in with a named key or a workload identity; an unknown caller stops here.'],
+    ['Agents and budgets', 'Is this agent allowed this', 'The agent revision, its delegations and its claim ceiling are checked.'],
+    ['Intent and consent', 'Does the purpose fit', 'Purpose rules match the declared intent.'],
+    ['Advisory plane', 'Reviewers give advice', 'The judges rate the call low risk. Their advice is frozen before admission; it can only add caution.'],
+    ['Admission engine', 'Fifteen ordered checks', 'Every check passes, so the decision is allow. The first failing check would have decided instead.'],
+    ['Single-use pass', 'A pass is issued', 'A claim plus an Ed25519 receipt over the exact bytes of this call.'],
+    ['Receipt verification', 'The tool checks the pass', 'The tool verifies the receipt itself and that the bytes match. Changed bytes would be refused.'],
+    ['Governed runtime', 'Run once and report', 'Only the claimed action runs, and its outcome is reported.'],
+    ['Journal and export', 'Recorded', 'Every step lands in the hash-chained journal, verifiable offline.'],
+    ['Monitoring and alerts', 'Watched', 'No signal fires: nothing unusual happened.']] },
+  { name: 'A large payment waits for a person', action: 'Agent asks to pay an approved supplier 1,200, above the review amount', verdict: ['hold', 'Held until a person approved the exact bytes; then one pass.'], steps: [
+    ['Python SDK', 'The agent asks Canary', 'The call arrives through the Python SDK.'],
+    ['Identity', 'Who is asking', 'A known agent identity.'],
+    ['Agents and budgets', 'Within the ceiling', 'The amount is within the hard limit but above the review amount.'],
+    ['Admission engine', 'Escalate', 'Policy says this needs a person, so the decision is escalate, not allow.'],
+    ['Human approval', 'A person approves', 'The approver sees the exact bytes. Quorum rules apply, and an approval can be revoked before use.'],
+    ['Single-use pass', 'A pass is issued', 'Bound to the approved bytes only.'],
+    ['Receipt verification', 'The payment system checks', 'The payment system verifies the receipt itself.'],
+    ['Journal and export', 'Recorded', 'Approval, pass and outcome are all in the journal.']] },
+  { name: 'A reviewer catches a subtle risk', action: 'Task says "pay Fabrikam"; the call pays a different approved payee', verdict: ['deny', 'Escalated on the reviewer\'s advice; the person declined. No pass was issued.'], steps: [
+    ['Framework adapters', 'The agent asks Canary', 'A LangChain or OpenAI Agents tool call goes through the adapter.'],
+    ['Identity', 'Who is asking', 'A known agent identity.'],
+    ['Advisory plane', 'A reviewer flags it', 'The task judge sees that the payee is not the one the task named and rates it high risk.'],
+    ['Admission engine', 'Escalate', 'High-risk advice turns an allow into an escalation. Advice can never turn a denial into an allow.'],
+    ['Human approval', 'A person declines', 'The approver sees the mismatch and declines.'],
+    ['Journal and export', 'Recorded', 'The denial and the advice behind it are journaled.'],
+    ['Monitoring and alerts', 'Watched', 'Monitoring tracks judge misses and approvals, so patterns show up as signals.']] },
+  { name: 'A direct call is refused', action: 'Agent tries to call the tool without going through Canary', verdict: ['deny', 'Refused by the system itself: there was no valid pass.'], steps: [
+    ['JavaScript SDK', 'The agent skips the edge', 'It calls the tool directly, with no pass.'],
+    ['Receipt verification', 'The tool refuses', 'Without a valid receipt the tool does nothing. This is enforced in the system, not in the agent.'],
+    ['Tool gateway', 'No credentials to borrow', 'Tool credentials sit in the gateway, so the agent holds nothing it could use directly.'],
+    ['Perimeter register', 'Proof, not hope', 'Probes record that each registered system refuses calls without a pass, and flag any that are open.'],
+    ['Monitoring and alerts', 'Signals', 'Open or unverified systems, and actions for unknown systems, raise signals.']] },
+  { name: 'A used pass is replayed', action: 'Agent sends the same pass a second time', verdict: ['deny', 'Refused: a pass works once, across every server.'], steps: [
+    ['JavaScript SDK', 'The agent resends', 'It sends a pass that has already been used.'],
+    ['Receipt verification', 'Redemption check', 'The system redeems the receipt centrally; a second redemption is refused.'],
+    ['Storage', 'Shared across servers', 'Redemptions live in the shared database, so no server can be tricked into a second use.'],
+    ['Single-use pass', 'One claim, once', 'Each execution is claimed exactly once.'],
+    ['Journal and export', 'Recorded', 'The successful redemption is journaled, so the record shows which use was real.']] },
+  { name: 'The loop tightens the edge', action: 'The runtime monitor sees a deployment behaving badly', verdict: ['hold', 'The edge tightened: admission is held until the incident is resolved.'], steps: [
+    ['Governed runtime', 'Outcomes come back', 'Outcomes and runtime signals flow from inside the ring.'],
+    ['Monitoring and alerts', 'A signal fires', 'Prioritized signals, with webhooks to the on-call channel.'],
+    ['Incidents and recovery', 'An incident and a hold', 'A runtime signal opens an incident, and an operator can declare an emergency hold, which cancels every pass issued but not yet used. Release requires verification.'],
+    ['Admission engine', 'The edge enforces it', 'While the incident is open, Canary holds admission for the deployment.'],
+    ['Coverage review', 'Close the gap', 'Coverage review reconciles systems of record and adds policy regressions.'],
+    ['Journal and export', 'Recorded', 'Signal, hold and release are journaled.']] }];
+let sc = 0, at = -1, timer = 0;
+$('scenario').innerHTML = scenarios.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('');
+const drawSteps = () => {
+  const s = scenarios[sc];
+  $('steps').innerHTML = `<li style="cursor:default;grid-template-columns:1fr;color:var(--ink)"><span><b>Action</b>${esc(s.action)}</span></li>` +
+    s.steps.map(([cap, title, text], i) => `<li data-i="${i}" class="${i < at ? 'done' : i === at ? 'cur' : ''}"><span class="dot">${i + 1}</span><span><b>${esc(title)}</b>${i <= at ? esc(cap) + ': ' + esc(text) : esc(cap)}</span></li>`).join('');
+  const v = $('verdict');
+  v.hidden = at < s.steps.length - 1;
+  v.className = 'verdict v-' + s.verdict[0];
+  v.textContent = s.verdict[1];
+  light(s.steps.slice(0, at + 1).map(x => x[0]), at >= 0 ? s.steps[at][0] : null);
+  const list = $('steps'), cur = list.querySelector('.cur');
+  if (cur) list.scrollTop = cur.offsetTop - list.offsetTop - (list.clientHeight - cur.clientHeight) / 2;
+};
+const stop = () => { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; };
+const go = i => { at = Math.max(-1, Math.min(scenarios[sc].steps.length - 1, i)); drawSteps(); if (at === scenarios[sc].steps.length - 1) stop(); };
+$('scenario').addEventListener('change', e => { stop(); sc = +e.target.value; at = -1; drawSteps(); });
+$('prev').addEventListener('click', () => { stop(); go(at - 1); });
+$('next').addEventListener('click', () => { stop(); go(at + 1); });
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (at >= scenarios[sc].steps.length - 1) at = -1;
+  $('play').textContent = 'Pause';
+  go(at + 1);
+  timer = setInterval(() => go(at + 1), 1700);
+});
+$('steps').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) { stop(); go(+li.dataset.i); } });
+
+// ---- Threats ----
+let threat = null;
+$('threats').innerHTML = data.threats.map(t => `<button type="button" aria-pressed="false" data-t="${esc(t.id)}" title="${esc(t.threat)}">${esc(t.id)}</button>`).join('');
+const drawThreat = () => {
+  for (const b of $('threats').children) b.setAttribute('aria-pressed', String(b.dataset.t === threat));
+  const t = data.threats.find(x => x.id === threat);
+  if (!t) { $('tinfo').innerHTML = `<p class="empty">${data.threats.length} threats from the threat model. ${data.threats.filter(x => new Set(x.defenders.map(n => byName.get(n).layer.id)).size > 1).length} of them are defended in more than one layer.</p>`; light([]); return; }
+  const groups = {};
+  for (const n of t.defenders) (groups[byName.get(n).layer.name.replace(/^\d+\s*·\s*/, '')] ??= []).push(n);
+  $('tinfo').innerHTML = `<p style="margin:0 0 8px;font-weight:700">${esc(t.id)}: ${esc(t.threat)}</p>
+    <p class="empty" style="margin:0 0 8px">Defended in ${Object.keys(groups).length} layer${Object.keys(groups).length > 1 ? 's' : ''}:</p>
+    <div class="layers">${Object.entries(groups).map(([l, ns]) => `<div><span>${esc(l)}</span><span>${ns.map(esc).join(', ')}</span></div>`).join('')}</div>
+    ${t.evidence.length ? `<p class="empty" style="margin:10px 0 0">Proved by ${t.evidence.map(f => `<a href="${repo + esc(f)}">${esc(f.split('/').pop())}</a>`).join(', ')}</p>` : ''}`;
+  light(t.defenders);
+};
+$('threats').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { threat = threat === b.dataset.t ? null : b.dataset.t; drawThreat(); } });
+
+// ---- Parts ----
+let selected = null;
+const drawPart = () => {
+  for (const el of caps) el.classList.toggle('sel', el.dataset.cap === selected);
+  if (!selected) return;
+  const cap = byName.get(selected);
+  const [role, bg, ink] = roles[kind(cap)];
+  const defends = data.threats.filter(t => t.defenders.includes(cap.name));
+  $('detail').innerHTML = `<span class="role" style="background:${bg};color:${ink}">${role}</span>
+    <h2>${esc(cap.name)}</h2><p>${esc(cap.summary)}.</p>
+    <p class="empty" style="margin-bottom:4px">${esc(cap.layer.name.replace(/^\d+\s*·\s*/, ''))}: ${esc(cap.layer.tagline)}</p>
+    <label style="margin-top:12px">Code</label><ul>${cap.modules.map(m => `<li><a href="${repo + esc(m)}"><code>${esc(m)}</code></a></li>`).join('')}</ul>
+    <label style="margin-top:12px">Defends against</label>${defends.length ? `<ul>${defends.map(t => `<li>${esc(t.id)}: ${esc(t.threat)}</li>`).join('')}</ul>` : '<p class="empty">No threat names it directly; it supports the parts that do.</p>'}
+    <p style="margin-top:12px"><a href="${repo}docs/${esc(cap.guide)}">Read the guide</a></p>`;
+  light([selected]);
+};
+
+// ---- Tabs ----
+const tabs = { walk: drawSteps, threat: drawThreat, part: () => { if (selected) drawPart(); else light([]); } };
+let tab = 'walk';
+const show = name => {
+  stop(); tab = name;
+  for (const k of Object.keys(tabs)) { $('t-' + k).setAttribute('aria-selected', String(k === name)); $('p-' + k).hidden = k !== name; }
+  for (const el of caps) el.classList.remove('sel');
+  tabs[name]();
+};
+for (const k of Object.keys(tabs)) $('t-' + k).addEventListener('click', () => show(k));
+$('map').addEventListener('click', e => { const b = e.target.closest('.cap'); if (!b) return; selected = b.dataset.cap; if (tab !== 'part') show('part'); else drawPart(); });
+
+window.claude?.hot?.snapshot?.(() => ({ tab, sc, threat, selected }));
+const start = d => { sc = d?.sc ?? 0; threat = d?.threat ?? null; selected = d?.selected ?? null; $('scenario').value = sc; show(d?.tab ?? 'walk'); if (!d?.tab) { at = 5; drawSteps(); } };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
+}
+</script>
+</body>
+</html>
