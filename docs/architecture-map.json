@@ -317,7 +317,9 @@
     "T1": [
       "Receipt verification",
       "Tool gateway",
-      "Perimeter register"
+      "Perimeter register",
+      "Monitoring and alerts",
+      "Coverage review"
     ],
     "T2": [
       "Single-use pass",
@@ -343,7 +345,8 @@
     ],
     "T6": [
       "Human approval",
-      "Admission engine"
+      "Admission engine",
+      "Monitoring and alerts"
     ],
     "T7": [
       "Identity",
@@ -391,7 +394,9 @@
       "Coverage review"
     ],
     "T17": [
-      "Receipt verification"
+      "Receipt verification",
+      "Single-use pass",
+      "Journal and export"
     ]
   }
 }

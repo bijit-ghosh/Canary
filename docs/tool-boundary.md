@@ -58,7 +58,18 @@ const verify = createReceiptVerifier({ keys, deployment: 'support-assistant', re
 const check = await checkRequestReceipt(verify, request.headers, body);
 ```
 
-A PostgreSQL `INSERT ... ON CONFLICT DO NOTHING` or a DynamoDB conditional put works the same way. In Python, pass `SharedReplayStore(set_if_absent)` as `replay_store`; it stays synchronous. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
+A PostgreSQL `INSERT ... ON CONFLICT DO NOTHING` or a DynamoDB conditional put works the same way. In Python, pass `SharedReplayStore(set_if_absent)` as `replay_store`; it stays synchronous.
+
+No shared store of your own? Let Canary redeem each receipt. `createCanaryReplayStore` posts every accepted receipt to `POST /api/receipts/redeem` with an ingest key. Canary checks that it signed the receipt and that the receipt has not expired, then records its ID once for every instance of every tool. A second redemption gets `409`, and the verifier refuses the call. Each redemption is journaled as `receipt.redeemed`, so evidence shows which receipt was used, for which deployment and action. If Canary cannot be reached, the receipt is refused, not accepted unrecorded.
+
+```js
+import { createCanaryReplayStore } from 'canary-assurance-sdk/receipts';
+
+const verify = createReceiptVerifier({ keys, deployment: 'support-assistant',
+  replayStore: createCanaryReplayStore({ baseUrl: CANARY_URL, key: process.env.CANARY_TOOL_KEY }) });
+```
+
+In Python, pass `replay_store=CanaryReplayStore(CANARY_URL, key)`. A deployment-scoped ingest key can redeem only receipts for its deployments. Redemption adds one round trip to Canary per tool call. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
 
 Receipts expire with the claim, within five seconds, so verify on arrival and do not queue receipts for later.
 

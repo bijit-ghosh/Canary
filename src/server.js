@@ -528,6 +528,7 @@ async function handleSso(request, response, url, send) {
 }
 
 let lastStorageWarning = 0;
+let openapi = null;
 const accessLog = process.env.CANARY_ACCESS_LOG === '1';
 const server = createServer(async (request, response) => {
   const started = performance.now();
@@ -579,6 +580,12 @@ const server = createServer(async (request, response) => {
     }
     // Public keys only: tools fetch them to verify claim receipts without a Canary credential.
     if (request.method === 'GET' && path === '/api/receipts/keys') return send(200, receipts.keys());
+    if (request.method === 'GET' && path === '/openapi.json') {
+      try { openapi ??= readFileSync(new URL('../docs/openapi.json', import.meta.url), 'utf8'); }
+      catch { fail(404, 'The API description is not installed with this build.'); }
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+      return response.end(openapi);
+    }
     const sendMetrics = () => {
       response.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
       return response.end(telemetry.render());
@@ -641,6 +648,20 @@ const server = createServer(async (request, response) => {
       try { id = decodeURIComponent(explanationPath[1]); }
       catch { fail(400, 'Invalid gate ID.'); }
       return send(200, safety.explain(field({ id }, 'id')));
+    }
+    if (request.method === 'POST' && path === '/api/receipts/redeem') {
+      if (role !== 'ingest' && role !== 'operator') fail(403, 'An ingest or operator key is required.');
+      const body = await jsonBody(request);
+      const receipt = typeof body.receipt === 'string' ? body.receipt : fail(400, 'receipt must be a string.');
+      const redeemed = transaction(() => {
+        const payload = receipts.redeem(receipt);
+        if (principal.deployments && !principal.deployments.has(payload.deployment)) {
+          fail(403, 'This credential is not scoped for the deployment.');
+        }
+        record(role, 'receipt.redeemed', { id: payload.id, deployment: payload.deployment, action: payload.action });
+        return payload;
+      });
+      return send(200, { redeemed: true, id: redeemed.id, deployment: redeemed.deployment, action: redeemed.action });
     }
     if (request.method === 'GET' && path === '/api/access/review') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');

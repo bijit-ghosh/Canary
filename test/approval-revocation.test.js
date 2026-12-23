@@ -60,6 +60,11 @@ test('revocation blocks gates and claims for a reserved action without rewriting
   await api('approvals/revoke', 'operator', { id: future.id, note: 'Withdrawn before gate' });
   await api('controls', 'operator', { action: 'refund', requireApproval: false });
   assert.equal((await api('gates', 'ingest', { ...future, approvalRef: undefined })).reason, 'Action approval was revoked');
+  // The attempt is held, and monitoring raises it so someone finds out why a revoked approval is still in use.
+  const attempt = (await api('monitoring', 'operator')).signals.find(signal => signal.kind === 'revoked_approval_use');
+  assert.equal(attempt.deployment, 'refunds');
+  assert.equal(attempt.severity, 'high');
+  assert.match(attempt.detail, /^1 attempt\(s\) in the last 24 hours to act on a revoked approval/);
 
   const completed = await approve('completed');
   await api('gates', 'ingest', completed);

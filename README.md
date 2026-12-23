@@ -218,7 +218,7 @@ console.log('Allowed and recorded · ' + note);
 
 In production, use your own keys rather than the demo keys, and keep setup with the operator and verifier teams, not in the agent.
 
-The runtime copies the bytes it receives. Just before dispatch it checks that the claim's digest and deadline still match. Keep real tool credentials, deduplication and timeouts in your adapter, or put them behind the [tool gateway](docs/tool-gateway.md). For plain HTTP, see the [API reference](docs/integration.md).
+The runtime copies the bytes it receives. Just before dispatch it checks that the claim's digest and deadline still match. Keep real tool credentials, deduplication and timeouts in your adapter, or put them behind the [tool gateway](docs/tool-gateway.md). For plain HTTP, see the [API reference](docs/integration.md) and the [OpenAPI description](docs/openapi.json), which a running server also serves at `/openapi.json`.
 
 ### Agent frameworks (unreleased)
 

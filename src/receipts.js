@@ -1,6 +1,6 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, verify as verifySignature } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { receiptKeyId, signReceipt } from '../packages/sdk/src/receipts.js';
+import { decodeReceipt, receiptKeyId, signReceipt } from '../packages/sdk/src/receipts.js';
 
 // Ed25519 signing keys for claim receipts. CANARY_RECEIPT_KEY_FILE names a PKCS #8 PEM private key
 // held outside the database; otherwise Canary generates one on first start and keeps it in its
@@ -9,6 +9,9 @@ import { receiptKeyId, signReceipt } from '../packages/sdk/src/receipts.js';
 export function claimReceipts({ db, sql, now, env = process.env }) {
   db.exec(`CREATE TABLE IF NOT EXISTS receipt_keys (
     kid TEXT PRIMARY KEY, private_pem TEXT NOT NULL, public_pem TEXT NOT NULL, created_at TEXT NOT NULL)`);
+  // Central redemption: tools without a shared replay store of their own ask Canary to record each receipt once.
+  db.exec(`CREATE TABLE IF NOT EXISTS receipt_redemptions (
+    id TEXT PRIMARY KEY, deployment TEXT NOT NULL, action TEXT NOT NULL, redeemed_at TEXT NOT NULL, expires_at TEXT NOT NULL)`);
 
   let privateKey;
   // When the signing key came into use: the stored row, or the key file's last change.
@@ -43,8 +46,30 @@ export function claimReceipts({ db, sql, now, env = process.env }) {
     .map(key => ({ kid: receiptKeyId(key), alg: 'Ed25519', publicKey: key.export({ type: 'spki', format: 'pem' }) }))
     .filter((key, index, all) => all.findIndex(other => other.kid === key.kid) === index);
 
+  const publicByKid = new Map(published.map(key => [key.kid, createPublicKey(key.publicKey)]));
+  const refuse = (status, message) => { throw Object.assign(new Error(message), { status }); };
+
   return {
     kid,
+    /**
+     * Record one use of a receipt this Canary signed. Returns the payload, or throws 400 for a malformed or
+     * forged receipt, 403 for an expired one and 409 for one already redeemed. Call inside a transaction.
+     */
+    redeem(receipt, { clockSkewMs = 2_000 } = {}) {
+      let decoded;
+      try { decoded = decodeReceipt(receipt); } catch { refuse(400, 'Missing or malformed Canary receipt.'); }
+      const { payload, signed, signature } = decoded;
+      const key = publicByKid.get(payload.kid);
+      if (!key || !verifySignature(null, Buffer.from(signed), key, signature)) refuse(400, 'Receipt was not signed by this Canary.');
+      const current = Date.parse(now());
+      if (Date.parse(payload.exp) + clockSkewMs <= current) refuse(403, 'Receipt has expired.');
+      // Expired rows can go: an expired receipt is refused above before its ID is looked up.
+      sql('DELETE FROM receipt_redemptions WHERE expires_at < ?').run(new Date(current - 60_000).toISOString());
+      const row = sql(`INSERT INTO receipt_redemptions VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING RETURNING id`)
+        .get(payload.id, payload.deployment, payload.action, now(), payload.exp);
+      if (!row) refuse(409, 'Receipt was already redeemed.');
+      return payload;
+    },
     signingKey: () => ({ kid, since: keySince, source: env.CANARY_RECEIPT_KEY_FILE ? 'file' : 'database' }),
     keys: () => ({ format: 'canary-receipt.v1', keys: published }),
     // Attach a receipt to a successful claim response from safety.claim or safety.admit.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Added `POST /api/receipts/redeem`. Canary records each receipt it signed once, across every instance of every tool, and journals `receipt.redeemed`. `createCanaryReplayStore` (JavaScript) and `CanaryReplayStore` (Python) use it as a replay store that needs no infrastructure of its own; if Canary cannot be reached, the receipt is refused.
+- Added the `revoked_approval_use` monitoring signal (high) for attempts to act on a revoked approval in the last 24 hours.
+- Added an OpenAPI 3.1 description of every route at `docs/openapi.json`, also served at `GET /openapi.json`. A check fails when a server route is undescribed; a contract test confirms that each route accepts exactly the roles it documents.
+- Added protection for Canary's own API: failed sign-ins (API keys, SCIM tokens and SSO) are throttled per source with `429` and `Retry-After`; an optional per-credential rate limit; and signals for repeated failures, refusals and rate limiting. Counters live in the database, so every server enforces one limit. Added `canary_access_refusals_total`, `X-Request-Id` on every response and an optional access log that never holds credentials.
+- Added the `access_conflict` and `dormant_access` people-access signals, and a `receipt_key_age` signal when the receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`.
+- Added the perimeter register: systems of record around the enterprise, with bypass probes and `perimeter_open`, `perimeter_unmapped_action`, `perimeter_unverified` and `perimeter_outside` signals.
+- Added shared replay stores (`createSharedReplayStore`, `SharedReplayStore`) and Python receipt verification, so a receipt is single use across every instance of a tool.
+- Added `docs/architecture-map.json` and `scripts/architecture.js`, which place every product module in the reference architecture, generate its diagram, capability table and threat-to-layer matrix, and fail when they drift.
+
 - Added compliance framework packs for the EU AI Act (Regulation (EU) 2024/1689) and the NIST AI RMF 1.0. Each requirement maps to the Canary evidence that supports it and lists the work that stays outside Canary. `npm run compliance:pack -- show|apply` prints the evidence map or publishes the mappings idempotently for chosen actions. The packs are indicative, not legal advice.
 
 - Added runtime interpretability probes. An operator registers a versioned probe (`observe`, `escalate` or `required`, with a threshold) backed by a validated interpretability finding with intact provenance. Probe services report readings for the exact action digest with the advisor credential before the claim. A new `interpretability_probe` admission check escalates to human approval made after the reading, or denies when a required reading is missing. It never allows. Calibration against outcomes is listed per probe version.

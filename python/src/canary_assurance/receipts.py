@@ -19,6 +19,7 @@ import json
 import re
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import OrderedDict
@@ -148,6 +149,39 @@ class SharedReplayStore:
         return stored
 
 
+class CanaryReplayStore:
+    """Redeems each accepted receipt at Canary (``POST /api/receipts/redeem``).
+
+    Canary records the receipt once across every instance of every tool and journals the redemption, so no
+    store of your own is needed. If Canary cannot be reached, the receipt is refused.
+    """
+
+    wants_receipt = True
+
+    def __init__(self, base_url: str, key: str, timeout: float = 3.0) -> None:
+        if not base_url or not key:
+            raise TypeError("base_url and an ingest key are required.")
+        self._url = base_url.rstrip("/") + "/api/receipts/redeem"
+        self._key = key
+        self._timeout = timeout
+
+    def use(self, receipt_id: str, expires_at_ms: float, now_ms: float, receipt: str | None = None) -> bool:
+        if receipt is None:
+            raise TypeError("CanaryReplayStore needs the receipt itself.")
+        request = urllib.request.Request(self._url, method="POST", data=json.dumps({"receipt": receipt}).encode(),
+                                         headers={"Authorization": "Bearer " + self._key,
+                                                  "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+                return response.status == 200
+        except urllib.error.HTTPError as error:
+            if error.code == 409:
+                return False
+            raise ReceiptError("Canary refused to redeem the receipt (%d)." % error.code) from None
+        except (urllib.error.URLError, OSError):
+            raise ReceiptError("Canary could not be reached to redeem the receipt.") from None
+
+
 def create_receipt_verifier(keys: Iterable[Mapping[str, Any]], *, deployment: str | None = None,
                             actions: str | Iterable[str] | None = None, replay_store: Any = None,
                             clock_skew_ms: int = 2_000,
@@ -197,7 +231,9 @@ def create_receipt_verifier(keys: Iterable[Mapping[str, Any]], *, deployment: st
         expires = _instant(payload["exp"])
         if expires + clock_skew_ms <= current:
             raise ReceiptError("Receipt has expired.")
-        if not store.use(payload["id"], expires + clock_skew_ms, current):
+        used = (store.use(payload["id"], expires + clock_skew_ms, current, receipt=receipt)
+                if getattr(store, "wants_receipt", False) else store.use(payload["id"], expires + clock_skew_ms, current))
+        if not used:
             raise ReceiptError("Receipt was already used.")
         return payload
 

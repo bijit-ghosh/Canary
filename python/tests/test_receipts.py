@@ -90,5 +90,25 @@ class ReceiptTest(CanaryServerTest):
             SharedReplayStore(None)
 
 
+    def test_canary_redeems_each_receipt_once_across_instances(self):
+        from canary_assurance.receipts import CanaryReplayStore, ReceiptError, create_receipt_verifier, fetch_receipt_keys
+
+        scope = self.register({"refund": False})
+        keys = fetch_receipt_keys(self.base_url)
+        body = b'{"order":"C-3"}'
+        claim = CanaryClient(self.base_url, "demo-ingest").admit_atomic({**scope, "id": "py-redeem-1", "action": "refund"}, body)
+        first = create_receipt_verifier(keys, replay_store=CanaryReplayStore(self.base_url, "demo-ingest"))
+        second = create_receipt_verifier(keys, replay_store=CanaryReplayStore(self.base_url, "demo-ingest"))
+        self.assertEqual(first(claim["receipt"], body)["id"], "py-redeem-1")
+        with self.assertRaisesRegex(ReceiptError, "already used"):
+            second(claim["receipt"], body)
+        offline = create_receipt_verifier(keys, replay_store=CanaryReplayStore("http://127.0.0.1:9", "k", timeout=0.5))
+        fresh = CanaryClient(self.base_url, "demo-ingest").admit_atomic({**scope, "id": "py-redeem-2", "action": "refund"}, body)
+        with self.assertRaisesRegex(ReceiptError, "could not be reached"):
+            offline(fresh["receipt"], body)
+        with self.assertRaises(TypeError):
+            CanaryReplayStore("", "k")
+
+
 if __name__ == "__main__":
     unittest.main()

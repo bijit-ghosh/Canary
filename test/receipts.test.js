@@ -166,3 +166,44 @@ test('a shared replay store makes a receipt single use across every instance of 
   const sloppy = createReceiptVerifier({ keys, replayStore: createSharedReplayStore({ setIfAbsent: async () => 'OK' }) });
   await assert.rejects(sloppy(receipt, body), /true or false/);
 });
+
+test('Canary redeems each receipt once for every tool instance, journals it, and refuses forgeries', async t => {
+  const { createCanaryReplayStore, checkRequestReceipt } = await import('../packages/sdk/src/receipts.js');
+  const canary = await startCanary(t);
+  const scope = await registerDeployment(canary, { 'send-note': false });
+  const published = await fetchReceiptKeys(canary.baseUrl);
+  const client = createCanaryClient({ baseUrl: canary.baseUrl, key: canary.ingestKey });
+  const body = '{"note":"redeem me"}';
+  const claim = await client.admitAtomic({ ...scope, id: 'redeem-1', action: 'send-note' }, body);
+  // Two tool instances, each with its own verifier, and no replay store of their own.
+  const instance = () => createReceiptVerifier({ keys: published, deployment: scope.deployment,
+    replayStore: createCanaryReplayStore({ baseUrl: canary.baseUrl, key: canary.ingestKey }) });
+  const [first, second] = [instance(), instance()];
+  assert.equal((await first(claim.receipt, body)).id, 'redeem-1');
+  await assert.rejects(second(claim.receipt, body), /already used/);
+  assert.deepEqual(await checkRequestReceipt(second, { 'canary-receipt': claim.receipt }, body),
+    { ok: false, status: 403, reason: 'Receipt was already used.' });
+  // The redemption is evidence: who redeemed which receipt, for which deployment and action.
+  const journal = await canary.api('evidence', 'operator');
+  const entry = journal.entries.find(item => item.kind === 'receipt.redeemed');
+  assert.deepEqual(JSON.parse(entry.data), { id: 'redeem-1', deployment: scope.deployment, action: 'send-note' });
+
+  const redeem = (receipt, key = canary.ingestKey) => fetch(canary.baseUrl + '/api/receipts/redeem', { method: 'POST',
+    headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt }) });
+  // A receipt Canary did not sign cannot fill the table, and neither can garbage.
+  const other = generateKeyPairSync('ed25519');
+  const { payload } = decodeReceipt(claim.receipt);
+  const forged = signReceipt({ ...payload, id: 'forged', kid: receiptKeyId(other.publicKey) }, other.privateKey);
+  assert.equal((await redeem(forged)).status, 400);
+  assert.equal((await redeem('not-a-receipt')).status, 400);
+  assert.equal((await redeem(claim.receipt, 'demo-verifier')).status, 403);
+  // Expired receipts are refused before their ID is looked up.
+  const expired = await client.admitAtomic({ ...scope, id: 'redeem-2', action: 'send-note' }, body);
+  await new Promise(resolve => setTimeout(resolve, 7_500));
+  assert.equal((await redeem(expired.receipt)).status, 403);
+  // Canary unreachable: the receipt is refused, never accepted unrecorded.
+  const offline = createReceiptVerifier({ keys: published,
+    replayStore: createCanaryReplayStore({ baseUrl: 'http://127.0.0.1:9', key: 'k', timeoutMs: 500 }) });
+  const fresh = await client.admitAtomic({ ...scope, id: 'redeem-3', action: 'send-note' }, body);
+  await assert.rejects(offline(fresh.receipt, body), /could not be reached/);
+});
