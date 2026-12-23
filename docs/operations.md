@@ -30,6 +30,7 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_TRUST_PROXY` | `1` when exactly one trusted reverse proxy sets `X-Forwarded-For`; Canary then uses the address that proxy saw |
 | `CANARY_DORMANT_ACCESS_DAYS` | Days without a sign-in before a person's access raises a dormant-access signal, default 90; `0` turns it off. Needs [single sign-on](sso.md) |
 | `CANARY_RECEIPT_KEY_MAX_AGE_DAYS` | Age at which the receipt signing key raises a rotation signal, default 90; `0` turns it off |
+| `CANARY_REQUIRE_INTACT_INSTALL` | `1` refuses to start when the files Canary runs differ from `release-manifest.json`. Without it, a difference raises a critical signal |
 | `CANARY_ACCESS_LOG` | `1` writes one JSON line per request to standard output, with no payloads or keys; see [request IDs and the access log](observability.md#request-ids-and-the-access-log) |
 | `CANARY_SHUTDOWN_GRACE_MS` | How long SIGTERM waits for in-flight requests, default 10,000 |
 | `HOST` | Bind address, default `127.0.0.1` |
@@ -44,6 +45,22 @@ Run one instance under a supervisor and terminate HTTPS at a trusted reverse pro
 3. Configure action controls and the first deployment policy. Submit independent sandbox evidence. Exercise an allowed gate and claim, a denied gate, and a rejected duplicate claim, then confirm telemetry and evidence export using a sandbox workflow.
 4. Scrape [`GET /metrics`](observability.md) for request latency, decisions and active incidents, and optionally export admission traces. Track API availability and latency at the proxy too. Track gate denials and outcome delivery lag at the workflow integration. Use the deployment dashboard or poll its API for missing and expiring checks, simultaneous blockers, and active incident ownership. Refresh the dashboard to update its readiness snapshot. Canary currently exposes polling data, with alerts and escalation owned by the host and workflow integrations.
 5. Make consistent SQLite backups with the [recovery CLI](recovery.md). Test restoration and evidence verification periodically. Keep journal checkpoints under separate audit ownership. Use the [offline evidence verifier](evidence-verification.md) to compare exports against them and protect backups and exports as audit evidence.
+
+### After each deploy
+
+Run the smoke check against the deployed server:
+
+```bash
+CANARY_URL=https://canary.example.com CANARY_OPERATOR_KEY=... npm run smoke -- --expect-release
+```
+
+It checks four things. Any failure makes it exit 1.
+- Liveness and readiness answer.
+- The API description is served.
+- Monitoring answers, with no critical platform signal.
+- With `--expect-release`, the server runs from a release package or image whose files match its manifest.
+
+CI runs the same check against the container image.
 
 ## Upgrade from gate-only integrations
 

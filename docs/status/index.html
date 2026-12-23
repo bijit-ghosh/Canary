@@ -23,21 +23,21 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Each action pass now works once across every tool copy, and the API is fully described and checked</h1>
+  <h1>Every known threat now has at least two lines of defence, and the container image is checked on every change</h1>
   <p class="lead">Canary's architecture is now drawn from the product itself. Every one of its 65 software parts sits in one place in the diagram, and an automated check fails if the two ever drift apart. Drawing it this way exposed two gaps, and both are fixed. Tools written in Python can now check a Canary pass. Uncovered systems now raise alerts on the dashboard.</p>
-  <p class="meta">Updated <time datetime="2026-12-23T16:23:34Z">2026-12-23T16:23:34Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>22d32f0ff693a74aa3a79599f5657195f683fdde</code></p>
+  <p class="meta">Updated <time datetime="2026-12-23T16:39:34Z">2026-12-23T16:39:34Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>fd04ce1d99bca64d2ec8d214d0507bcdc89a430f</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>src/receipts.js</code> and <code>src/server.js</code>: tools can hand each pass back to Canary. Canary records it once for every copy of every tool and writes its use into the audit record.</li>
-    <li><code>packages/sdk/src/receipts.js</code> and <code>python/src/canary_assurance/receipts.py</code> make that a one-line setting in JavaScript and Python.</li>
-    <li><code>src/monitoring.js</code> raises an urgent alert when someone tries to act on an approval that was withdrawn.</li>
-    <li><code>scripts/openapi.js</code> and <code>docs/openapi.json</code> describe all 101 API operations in the industry-standard OpenAPI format. A running server serves the description at <code>/openapi.json</code>.</li>
-    <li><code>test/openapi.test.js</code> calls every operation with every kind of key and proves that the access rules match what the description says.</li>
-    <li><code>docs/threat-model.md</code>: direct tool calls, approval misuse and reused passes each gain a second line of defence. 15 of 18 threats now have more than one.</li>
+    <li><code>src/monitoring.js</code> alerts when an action the AI reviewers rated as safe later fails. It raises a stronger alert when every reviewer missed the same action, which suggests content written to fool them all.</li>
+    <li><code>src/telemetry.js</code> and <code>src/server.js</code> add a last check on everything Canary sends to monitoring tools and logs. Any password, key, token or pass is blanked out, counted, and raised as an alert.</li>
+    <li><code>src/integrity.js</code>: each release lists a fingerprint of every file Canary runs. Canary rechecks its own files at startup and every 15 minutes, and raises a critical alert if one was changed, removed or added.</li>
+    <li><code>scripts/smoke.js</code>, <code>Dockerfile</code> and <code>.github/workflows/ci.yml</code>: a post-deploy check confirms that Canary is up, describes its API, shows no critical alert and runs an untouched release. CI runs it against the container image on every change.</li>
+    <li><code>src/probes.js</code> and <code>src/advisory.js</code>: fixed a timing bug that CI exposed. An approval recorded in the same millisecond as an AI reviewer's flag, but before it, was counted. The order in the audit record now settles these ties exactly.</li>
+    <li><code>docs/threat-model.md</code> and <code>docs/architecture-map.json</code>: all 18 threats are now defended in more than one layer.</li>
   </ul>
 </section>
 
@@ -102,19 +102,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Canary checks that it signed a pass before recording it, so forged passes cannot fill its records.</li><li>If Canary cannot be reached to record a pass, the tool refuses the call. Safety comes before availability.</li><li>The API description is checked against the server's code on every test run, so it cannot fall out of date unnoticed. Its first check found two routes missing from the first draft.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Give security reviewers and API-gateway teams the <code>/openapi.json</code> address.</li><li>Offer pass recording to pilot customers who run several copies of a tool and no shared cache.</li><li>Route withdrawn-approval alerts to whoever approves high-risk actions.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>A tampered install raises an alert by default. Organisations that prefer a hard stop can make Canary refuse to start instead.</li><li>Canary records each release it runs from in the tamper-evident audit record. That record shows every install, even if the fingerprint list itself is later altered.</li><li>The leak check recognises Canary keys by their fingerprint, so it catches keys that Canary never stores in plain form.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Turn on the hard stop for tampered installs in production.</li><li>Send the 'install modified' and 'every reviewer missed it' alerts to the security on-call rotation.</li><li>Review AI reviewer misses monthly alongside the reviewer performance report.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> Against a running Canary:<ul><li>Two copies of a tool accepted a pass once; the second copy refused it, in JavaScript and in Python.</li><li>The use was written into the audit record.</li><li>Forged, malformed and expired passes were refused, and so was a key without permission.</li><li>With Canary unreachable, the tool refused the call.</li><li>An attempt to use a withdrawn approval raised an urgent alert.</li><li>Every documented API operation was called with all six kinds of key, and the server refused exactly the keys the description says it refuses. A deliberately wrong description failed this test.</li></ul>Test results: on SQLite 111 passed, with 5 skipped; on PostgreSQL 114 passed, with 2 skipped; SDK tests passed 17 of 17.</p>
+    <p><span class="status verified">Verified.</span> <ul><li>A copy of a release showed no changes. Changing, removing and adding files were each reported, and the alert was critical.</li><li>With the hard stop on, Canary refused to start.</li><li>Each install was written into the audit record.</li><li>A package built with the release script contained the fingerprint list, and the unpacked package passed its own check.</li><li>Passwords, tokens, passes, private keys and a key known only by its fingerprint were all blanked from exported traces. A client that sent its own key as a request ID got a fresh ID, and the key was not written to the log.</li><li>The reviewer-miss alerts fired for a real missed failure.</li></ul><p>In CI, the container image started with the hard stop on and passed all six smoke checks, including the release check. All 8 automated checks passed on the reviewed commit. The approval timing fix has a test for both sides of a tie, and the affected tests passed 10 of 10 repeated runs.</p>Test results: SQLite 116 passed, 5 skipped; PostgreSQL 119 passed, 2 skipped; SDK 17 of 17.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> The container image was not rebuilt here, because Docker is unavailable, so whether it ships the API description is unconfirmed. If it is missing, the server answers 'not found' instead of failing. Recording passes adds one network round trip per tool call, and its cost on a real network has not been measured. Three threats still rely on one layer: reviewer manipulation, telemetry leaks and tampered releases.</p>
+    <p><span class="status unverified">Unverified.</span> The install check cannot catch an attacker who also rewrites the fingerprint list. For that, compare the recorded fingerprint with the signed release, or verify the image itself. Recording passes adds about 2 ms per tool call on one machine; the delay across a real network has not been measured. The five unsafe actions from the last test round still get past the reviewers.</p>
   </section>
 </div>
 
@@ -122,9 +122,8 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once the automated checks pass.</li>
-    <li>Add a second layer for the last three single-layer threats.</li>
-    <li>Measure the delay that pass recording adds between servers.</li>
-    <li>Save test set 5, then cover the five remaining reviewer misses.</li>
+    <li>Save test set 5, then cover the five remaining reviewer misses (needs an Anthropic API key).</li>
+    <li>Measure the delay of pass recording and of shared limits across a real network.</li>
     <li>Set an Anthropic API key and configure npm and PyPI trusted publishing.</li>
   </ol>
 </section>
@@ -133,13 +132,14 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/receipts.test.js</code> and <code>python/tests/test_receipts.py</code>: pass recording.</li>
-    <li><code>test/approval-revocation.test.js</code>: withdrawn-approval alert.</li>
-    <li><code>test/openapi.test.js</code>: API description contract.</li>
-    <li><code>docs/tool-boundary.md</code>, <code>docs/integration.md</code>, <code>CHANGELOG.md</code>.</li>
+    <li><code>test/assurance-modes.test.js</code>: reviewer-miss alerts.</li>
+    <li><code>test/telemetry.test.js</code>: leak check on traces, request IDs and the log.</li>
+    <li><code>test/integrity.test.js</code>: install check, alert, audit entry and hard stop.</li>
+    <li><code>docs/release-verification.md</code>, <code>docs/observability.md</code>, <code>docs/monitoring.md</code>, <code>docs/operations.md</code>.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T16:39:34Z">2026-12-23T16:39:34Z (UTC)</time> · Defended all 18 threats in more than one layer, smoke-tested the container in CI, and fixed an approval timing race at <code>fd04ce1</code>.</li>
     <li><time datetime="2026-12-23T16:23:34Z">2026-12-23T16:23:34Z (UTC)</time> · Added an OpenAPI description checked against the server, and role-contract tests at <code>22d32f0</code>.</li>
     <li><time datetime="2026-12-23T16:17:54Z">2026-12-23T16:17:54Z (UTC)</time> · Added pass recording at Canary and the withdrawn-approval alert at <code>e5d2fc2</code>.</li>
     <li><time datetime="2026-12-23T13:33:04Z">2026-12-23T13:33:04Z (UTC)</time> · Shared access limits across servers and added people-access alerts at <code>38e1ec0</code>.</li>
@@ -149,7 +149,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-23T01:01:51Z">2026-12-23T01:01:51Z (UTC)</time> · Generated the architecture from a map of the code, and added Python pass checks and perimeter alerts, at <code>f1e1a5a</code>.</li>
     <li><time datetime="2026-12-23T00:44:52Z">2026-12-23T00:44:52Z (UTC)</time> · Redrew Canary as a ring around the enterprise and added the perimeter register at <code>a80da72</code>.</li>
     <li><time datetime="2026-12-23T00:16:34Z">2026-12-23T00:16:34Z (UTC)</time> · Redrew the architecture as rules plus reviewers, and tested on test set 4 at <code>e69b3bb</code>.</li>
-    <li><time datetime="2026-12-22T21:07:22Z">2026-12-22T21:07:22Z (UTC)</time> · Added task and history reviewers and two held-out test sets at <code>e5abf0a</code>.</li>
+    
     
     
     

@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+- Fixed a race: an approval recorded in the same millisecond as a probe reading or judge escalation, but before it, counted as approval for that escalation. A tie is now settled by journal order, which is total across processes.
 - Added `POST /api/receipts/redeem`. Canary records each receipt it signed once, across every instance of every tool, and journals `receipt.redeemed`. `createCanaryReplayStore` (JavaScript) and `CanaryReplayStore` (Python) use it as a replay store that needs no infrastructure of its own; if Canary cannot be reached, the receipt is refused.
 - Added the `revoked_approval_use` monitoring signal (high) for attempts to act on a revoked approval in the last 24 hours.
+- Added install integrity: packages and images carry `release-manifest.json`, and Canary rechecks its files at startup and every 15 minutes. A changed, missing or added file raises a critical `install_modified` signal; `CANARY_REQUIRE_INTACT_INSTALL=1` refuses to start. Each new manifest is journaled as `service.install`.
+- Added `npm run smoke`, a post-deploy check of liveness, readiness, the API description, critical platform signals and (with `--expect-release`) install integrity. CI runs it against the container image with `CANARY_REQUIRE_INTACT_INSTALL=1`. `/api/monitoring` now reports the install's version, source, manifest digest and whether it is intact.
+- Added a leak check on telemetry: span values, error messages and request IDs containing a configured secret, receipt, bearer token, private key or Canary key are withheld and counted, with a `telemetry_withheld` signal.
+- Added `judge_missed_failure` and `judge_shared_miss` signals when actions judges rated below high risk later fail.
+- Every threat in the threat model is now defended in more than one layer.
 - Added an OpenAPI 3.1 description of every route at `docs/openapi.json`, also served at `GET /openapi.json`. A check fails when a server route is undescribed; a contract test confirms that each route accepts exactly the roles it documents.
 - Added protection for Canary's own API: failed sign-ins (API keys, SCIM tokens and SSO) are throttled per source with `429` and `Retry-After`; an optional per-credential rate limit; and signals for repeated failures, refusals and rate limiting. Counters live in the database, so every server enforces one limit. Added `canary_access_refusals_total`, `X-Request-Id` on every response and an optional access log that never holds credentials.
 - Added the `access_conflict` and `dormant_access` people-access signals, and a `receipt_key_age` signal when the receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`.

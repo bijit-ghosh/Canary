@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, watchFile } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from './storage/index.js';
 import { genesisHash, journalHash } from './evidence.js';
@@ -28,7 +29,8 @@ import { runtimeProbes } from './probes.js';
 import { enterprisePerimeter } from './perimeter.js';
 import { accessGuard, databaseCounterStore, memoryCounterStore } from './access-guard.js';
 import { claimReceipts } from './receipts.js';
-import { createTelemetry, routeLabel } from './telemetry.js';
+import { createLeakGuard, createTelemetry, routeLabel } from './telemetry.js';
+import { checkInstall, installIntact } from './integrity.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
 import { accessReview, bindingCookie, singleSignOn, SsoError, ssoConfig } from './sso.js';
 
@@ -232,13 +234,25 @@ const validationAttestation = validationAttestations({ db, sql, field, fail, now
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
 const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
   attestationRequired: deployment => validationAttestation.required(deployment) });
-const advisories = advisoryAssessments({ db, sql, field, fail, now, record });
+// Whether the approval for an attempt was journaled after every entry of a kind for that attempt. Timestamps
+// have millisecond resolution; the journal is one total order, so it settles a tie exactly.
+function journaledAfter(eventId, kind) {
+  const pattern = '%"event_id":' + JSON.stringify(eventId).replace(/[\\%_]/g, character => '\\' + character) + '%';
+  const seqOf = journalKind => sql(`SELECT MAX(seq) AS seq FROM journal WHERE kind = ? AND data LIKE ? ESCAPE '\\'`)
+    .get(journalKind, pattern).seq;
+  const approved = seqOf('approval.recorded');
+  const latest = seqOf(kind);
+  return approved != null && latest != null && approved > latest;
+}
+const advisories = advisoryAssessments({ db, sql, field, fail, now, record,
+  approvedAfterEscalation: eventId => journaledAfter(eventId, 'advisory.recorded') });
 const evaluations = evaluationEvidence({ db, sql, fail, record });
 const interpretability = interpretabilityPlane({ db, sql, field, fail, now, record, principalLabel: () => {
   const principal = requestIdentity.getStore();
   return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
 } });
-const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id) });
+const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id),
+  approvedAfterReading: eventId => journaledAfter(eventId, 'probe.reading') });
 const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
 if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
 const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });
@@ -250,7 +264,9 @@ const assurance = modelAssurance({ db, sql, field, fail, now, record });
 const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const receipts = transaction(() => claimReceipts({ db, sql, now }));
-const telemetry = createTelemetry({ sql });
+// A last check that no credential or receipt leaves in spans, request IDs or the access log.
+const leakGuard = createLeakGuard({ env: process.env, isKey: value => identity.isKey(value) });
+const telemetry = createTelemetry({ sql, guard: leakGuard });
 // Access-guard counters live in the database by default, so every process on the workspace shares one limit.
 const guard = accessGuard({ store: process.env.CANARY_ACCESS_STORE === 'memory' ? memoryCounterStore()
   : transaction(() => databaseCounterStore({ db, sql })) });
@@ -534,7 +550,8 @@ const server = createServer(async (request, response) => {
   const started = performance.now();
   // Every response carries a request ID: the caller's, when it is safe to echo, else a new one.
   const offered = request.headers['x-request-id'];
-  const requestId = typeof offered === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(offered) ? offered : randomUUID();
+  const safeOffered = typeof offered === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(offered) && leakGuard.clean(offered) === offered;
+  const requestId = safeOffered ? offered : randomUUID();
   response.setHeader('X-Request-Id', requestId);
   response.on('finish', () => {
     let route = 'other';
@@ -768,7 +785,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }));
+        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -823,7 +840,7 @@ const server = createServer(async (request, response) => {
         role,
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
-          perimeter: perimeterView, access: guard.signals(), people: peopleAccess(),
+          perimeter: perimeterView, access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(),
           signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }),
         perimeter: perimeterView,
         compliance: requirements,
@@ -955,6 +972,24 @@ if (demo && !sql('SELECT 1 FROM journal LIMIT 1').get()) {
       deployment: deployment.deployment, action: 'issue_refund', cadenceDays: 30 });
   });
 }
+// Install integrity: compare the running files with the release manifest, when there is one. A changed manifest
+// is journaled, so the evidence chain shows every install Canary ran from.
+const installRoot = fileURLToPath(new URL('..', import.meta.url));
+let install = checkInstall(installRoot);
+if (install) {
+  if (process.env.CANARY_REQUIRE_INTACT_INSTALL === '1' && !installIntact(install)) {
+    throw new Error('The install does not match release-manifest.json (' + [...install.modified, ...install.missing, ...install.added]
+      .slice(0, 5).join(', ') + '). Reinstall from a verified release.');
+  }
+  transaction(() => {
+    const last = sql("SELECT data FROM journal WHERE kind = 'service.install' ORDER BY seq DESC LIMIT 1").get();
+    if (JSON.parse(last?.data ?? 'null')?.digest !== install.digest) {
+      record('system', 'service.install', { version: install.version, source: install.source, digest: install.digest,
+        intact: installIntact(install) });
+    }
+  });
+}
+setInterval(() => { install = checkInstall(installRoot); }, 15 * 60_000).unref();
 db.releaseStartupLock?.();
 server.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');
 

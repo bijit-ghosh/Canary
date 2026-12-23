@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const hexDigest = /^[a-f0-9]{64}$/;
 const modes = ['observe', 'escalate', 'required'];
 
-export function runtimeProbes({ db, sql, field, fail, now, record, provenance }) {
+export function runtimeProbes({ db, sql, field, fail, now, record, provenance, approvedAfterReading = () => false }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS probes (
       deployment TEXT NOT NULL REFERENCES scaling_policies(deployment), probe TEXT NOT NULL,
@@ -104,7 +104,8 @@ export function runtimeProbes({ db, sql, field, fail, now, record, provenance })
   }
 
   // Deterministic rule over the readings for the exact action bytes. Escalations need a human
-  // approval for those bytes made after the reading; required probes must report.
+  // approval for those bytes made after the reading (in the same millisecond, the journal order decides);
+  // required probes must report.
   function assess(deployment, eventId, input, approval) {
     const probes = active(deployment);
     if (!probes.length) return { issue: null, readings: [], fired: [], missing: [] };
@@ -127,7 +128,8 @@ export function runtimeProbes({ db, sql, field, fail, now, record, provenance })
     const latestFiring = fired.reduce((latestAt, item) => item.at > latestAt ? item.at : latestAt, '');
     const approved = Boolean(approval && approval.action_digest === input.actionDigest &&
       approval.reference === input.approvalRef && approval.action === input.action &&
-      approval.workflow === input.workflow && approval.approved_at >= latestFiring);
+      approval.workflow === input.workflow && (approval.approved_at > latestFiring ||
+      (approval.approved_at === latestFiring && approvedAfterReading(eventId))));
     const issue = missing.length ? 'Required interpretability probe reading missing: ' + missing.join(', ')
       : fired.length && !approved ? 'Interpretability probe escalation requires a human approval made after the reading: '
         + fired.map(item => item.probe).join(', ')

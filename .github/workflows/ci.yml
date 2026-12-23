@@ -23,6 +23,12 @@ jobs:
       - run: npm pack --dry-run
       - run: docker build -t canary-assurance:ci .
       - run: docker run --rm --network none --entrypoint node canary-assurance:ci examples/quickstart.js
+      - name: Smoke-check the running image against its release manifest
+        run: |
+          docker run -d --name canary-smoke -p 127.0.0.1:3000:3000 -e CANARY_DEMO=1 -e CANARY_REQUIRE_INTACT_INSTALL=1 canary-assurance:ci
+          for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/readyz > /dev/null && break; sleep 1; done
+          CANARY_URL=http://127.0.0.1:3000 CANARY_OPERATOR_KEY=demo-operator node scripts/smoke.js --expect-release || { docker logs canary-smoke; exit 1; }
+          docker rm -f canary-smoke
       - run: sh scripts/package-release.sh "$RUNNER_TEMP/canary-release"
       - name: Verify packaged Node quickstart
         working-directory: ${{ runner.temp }}/canary-release

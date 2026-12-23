@@ -142,6 +142,10 @@ test('selectable assurance modes, advisory escalation, runtime holds and decisio
   const performance = await api('advisories/performance', 'verifier');
   assert.equal(performance.shared_misses, 1);
   assert.equal(performance.assessors.find(row => row.assessor === 'judge-c').missed_failures, 1);
+  // Monitoring raises the miss: each judge that rated it safe, and every judge missing it together.
+  const signals = (await api('monitoring', 'operator')).signals.filter(signal => signal.deployment === 'modes');
+  assert.ok(signals.some(signal => signal.kind === 'judge_missed_failure' && signal.subject.startsWith('judge-c@')));
+  assert.equal(signals.find(signal => signal.kind === 'judge_shared_miss').detail.split(' ')[0], '1');
 
   // The failed outcome opened an incident; relaxing modes during an incident is refused.
   await api('assurance/profiles', 'operator', { deployment: 'modes', semanticReview: 'advisory' }, 409);

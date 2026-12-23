@@ -80,3 +80,39 @@ test('telemetry stays off unless configured, and a short metrics key is refused'
   assert.match(metrics, /^canary_trace_export_enabled 0$/m);
   await assert.rejects(startCanary(t, { CANARY_METRICS_KEY: 'short' }), /did not start/);
 });
+
+test('a last check withholds credentials and receipts from spans, request IDs and the access log', async t => {
+  const { createLeakGuard, createTelemetry } = await import('../src/telemetry.js');
+  const named = 'named-principal-key-not-in-env-0001';
+  const guard = createLeakGuard({ env: { CANARY_SCIM_TOKEN: 'scim-token-value-0000000000',
+    CANARY_DATABASE_URL: 'postgres://canary:db-password-123@db/canary', OTEL_EXPORTER_OTLP_HEADERS: 'x-token=collector-secret' },
+    isKey: value => value === named });
+  assert.equal(guard.clean('refund approved'), 'refund approved');
+  assert.equal(guard.clean('a'.repeat(64)), 'a'.repeat(64));
+  for (const leak of ['token scim-token-value-0000000000', 'db-password-123', 'collector-secret', 'Bearer abc',
+    'x canary-receipt.v1.abc.def', '-----BEGIN PRIVATE KEY-----', 'key=' + named]) {
+    assert.equal(guard.clean(leak), '[withheld]', leak);
+  }
+  assert.equal(guard.withheld(), 7);
+
+  const sent = [];
+  const telemetry = createTelemetry({ env: { CANARY_OTLP_TRACES_ENDPOINT: 'http://127.0.0.1:9/v1/traces' }, guard,
+    sql: () => ({ get: () => ({ n: 0 }) }),
+    fetchImpl: async (url, options) => { sent.push(JSON.parse(options.body)); return new Response('{}'); } });
+  const span = telemetry.startSpan('canary.gate');
+  telemetry.endSpan(span, { 'canary.deployment': 'refunds', 'canary.reason': 'leaked ' + named }, 'failed with Bearer xyz');
+  await telemetry.flush();
+  const exported = sent[0].resourceSpans[0].scopeSpans[0].spans[0];
+  assert.deepEqual(exported.attributes.map(item => item.value.stringValue), ['refunds', '[withheld]']);
+  assert.equal(exported.status.message, '[withheld]');
+  assert.match(telemetry.render(), /canary_telemetry_withheld_total 9/);
+
+  // A client that sends its own key as a request ID gets a fresh ID, and monitoring says so.
+  const key = 'ingest-key-for-leak-test-00000001';
+  const canary = await startCanary(t, { CANARY_INGEST_KEY: key, CANARY_ACCESS_LOG: '1' });
+  const response = await fetch(canary.baseUrl + '/healthz', { headers: { 'X-Request-Id': key } });
+  assert.match(response.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+  assert.ok(!canary.output().includes(key));
+  const signal = (await canary.api('monitoring', 'operator')).signals.find(item => item.kind === 'telemetry_withheld');
+  assert.match(signal.detail, /^Canary withheld 1 telemetry or log value/);
+});

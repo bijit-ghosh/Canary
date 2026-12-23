@@ -21,6 +21,7 @@
     "drill": "node scripts/outage-drill.js",
     "architecture": "node scripts/architecture.js",
     "openapi": "node scripts/openapi.js",
+    "smoke": "node scripts/smoke.js",
     "validate:swarm": "node scripts/swarm-validation.js",
     "compliance:pack": "node scripts/compliance-pack.js",
     "trace:replay": "node scripts/trace-replay.js",
@@ -42,7 +43,8 @@
     "compliance/",
     "!releases/**/assets/**",
     "CHANGELOG.md",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "release-manifest.json"
   ],
   "exports": {
     "./client": "./src/client.js",

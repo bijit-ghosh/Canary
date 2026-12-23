@@ -14,6 +14,10 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Perimeter unverified or outside (medium) | A system has no current probe, or is registered as not behind Canary. |
 | Failed sign-ins (high) | A source address reached the failed-authentication limit; its requests are refused until the failures age out. See [protecting Canary's API](identity.md#protect-canarys-own-api). |
 | Access denials (high) | A valid credential was refused repeatedly for routes or deployments outside its scope: a misconfigured integration, or a stolen key being explored. |
+| Install modified (critical) | A file Canary runs differs from the release manifest: changed, missing or added. Treat the server as compromised until it is reinstalled from a verified release. |
+| Judge shared miss (high) | An action that every judge rated below high risk failed in the last 30 days. Look for content written to mislead all judges, and add a rule for it. |
+| Judge missed failure (medium) | One judge version rated an action low or medium risk, and it failed in the last 30 days. Review its recent assessments for drift or manipulation. |
+| Telemetry withheld (medium) | Canary withheld a span value, request ID or log value that contained a credential or receipt. Find the client or code path that put it there, and rotate the credential. |
 | Revoked approval use (high) | Someone tried to act on an approval that was revoked within the last 24 hours. The gate held; find out who still holds the approval and why. |
 | Access conflict (high) | A person provisioned through SCIM is in more than one Canary role group, so Canary grants them nothing. Remove one group. |
 | Dormant access (medium) | A person holds a role but has not signed in for `CANARY_DORMANT_ACCESS_DAYS` (90 by default), or since being provisioned. Needs single sign-on. |
