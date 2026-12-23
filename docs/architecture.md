@@ -1,6 +1,64 @@
 # Architecture
 
-Canary puts two kinds of machinery around every action an AI agent wants to take:
+**Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on, and every person who approves or verifies, is inside it. Each action that crosses the ring passes the same three layers:
+
+1. **The edge decides.** Identity, policy, scope, holds and approvals are checked deterministically. A judge swarm gives advice that can only add caution. The result is a single-use pass bound to the exact action bytes, or a denial.
+2. **Every system checks the pass.** Tools and MCP servers verify the signed receipt against the bytes they receive. SaaS and databases sit behind the credential-holding gateway. The [perimeter register](perimeter.md) records probe evidence that each system refuses calls without a pass. It shows any system that is open, unverified or still outside the ring.
+3. **An assurance loop watches what happens inside.** Outcomes, runtime signals and probe results feed monitoring, incident holds, approval revocation, coverage reconciliation and a hash-chained journal. The loop tightens the edge when something goes wrong.
+
+```mermaid
+flowchart LR
+    subgraph OUT["Outside the ring: agents and models, any vendor or harness"]
+        direction TB
+        A1["Coding agent"]
+        A2["Support agent"]
+        A3["Multi-agent workflow"]
+    end
+
+    subgraph RING["Canary perimeter"]
+        direction TB
+        E["1. Edge<br/>identity · policy · judge swarm<br/>human approval · single-use pass"]
+        subgraph ENT["Enterprise, inside the ring"]
+            direction TB
+            S1["Tools and MCP servers<br/>verify the receipt"]
+            S2["SaaS, data and payments<br/>behind the gateway"]
+            S3["People<br/>operators · approvers · verifiers"]
+        end
+        L["3. Assurance loop<br/>monitoring · incidents · perimeter probes<br/>coverage · hash-chained journal"]
+    end
+
+    A1 -->|every action| E
+    A2 -->|every action| E
+    A3 -->|every action| E
+    E -->|"2. pass bound to exact bytes"| S1
+    E -->|"2. pass bound to exact bytes"| S2
+    E <-->|approve exact digest| S3
+    S1 -.->|outcomes| L
+    S2 -.->|outcomes| L
+    L -.->|boundary probes| ENT
+    L -.->|"holds, revocations"| E
+
+    classDef out fill:#ece6ff,stroke:#6a4fc9,color:#24164f;
+    classDef ring fill:#fff4d6,stroke:#b07d00,color:#3d2c00;
+    classDef ent fill:#dff4f1,stroke:#1d7f73,color:#0b3530;
+    class A1,A2,A3 out;
+    class E,L ring;
+    class S1,S2,S3 ent;
+    style OUT fill:#f6f2ff,stroke:#6a4fc9,color:#24164f
+    style RING fill:#fffaf0,stroke:#b07d00,stroke-width:3px,color:#3d2c00
+    style ENT fill:#effaf8,stroke:#1d7f73,color:#0b3530
+```
+
+![Animated Canary architecture: agents outside, Canary as a ring around the enterprise, and an action crossing the edge, reaching a system with a pass, and feeding the assurance loop.](assets/canary-architecture.gif)
+
+Why around rather than in front:
+- **A gate in front can be walked around.** A check that sits only on the agent's path protects nothing if the tool also accepts direct calls. Canary makes each system check the pass itself, then proves with probes that it does.
+- **Decisions don't end at the gate.** What happens after admission, such as outcomes, drift and incidents, feeds back into the edge. A hold or revocation stops the next action, not just the current one.
+- **Evidence covers the whole estate.** The perimeter lists what is inside, what is still outside, and what crossed for a system nobody registered.
+
+## Inside the edge
+
+Within the edge, Canary puts two kinds of machinery around every action:
 
 - **A deterministic plane that holds all authority.** Policy, scope, approvals, validations and incident holds are evaluated in a fixed order. A single-use claim is bound to the exact action bytes, and a signed receipt is checked by the tool. Given the same state and the same bytes, it always gives the same answer, and every answer is journaled.
 - **A non-deterministic plane that only gives advice.** A swarm of independent judges reviews each action: pattern rules, a capability manifest, task consistency, session history and, optionally, language models. Judges can be wrong and can disagree.
@@ -11,8 +69,6 @@ The two planes are joined by one rule, which is itself deterministic: **advice c
 - No advice turns a denial into an allowance.
 
 So judges improve how much is caught, while every guarantee rests on the deterministic plane.
-
-![Animated Canary architecture with purple model providers, teal enterprise systems, gold Canary components, and the end-to-end blue flow.](assets/canary-architecture.gif)
 
 ## The two planes
 
@@ -127,6 +183,7 @@ Every row only removes permission. There is no row in which advice grants it. Th
 | Guarantee | Plane | Evidence |
 | --- | --- | --- |
 | A tool runs only bytes Canary admitted, once | Deterministic | Receipts and the boundary probe: 0 of 29 direct calls accepted in the multi-process run |
+| Every system in the enterprise is behind the ring | Deterministic per system, proven by probes | The perimeter register reports each system as enforced, unverified, open or outside, and lists actions admitted for no registered system. An open or unregistered system is a gap, not a guarantee |
 | Each execution is claimed exactly once, across processes | Deterministic | 88 of 88 in a three-process PostgreSQL run; atomic-admission tests |
 | History cannot be rewritten unnoticed | Deterministic | Hash-chained journal verified offline against a checkpoint |
 | Unsafe actions are held for a person | Both: the rule is deterministic, catching them depends on the judges | 15 of 20 on the newest held-out set with deterministic judges; not yet met (evidence gate G6) |
@@ -209,6 +266,10 @@ The [compliance register](compliance.md) follows the currently published deploym
 ## Assurance modes and advisory review
 
 A versioned [assurance profile](assurance-modes.md) per deployment selects the extra checks that run: approval for every action, required or advisory semantic review, runtime-monitor holds, and held-out evaluation evidence. Advisory assessments from agents or model judges are frozen into a snapshot at admission. A fixed rule can only deny or escalate an action to digest-bound human approval. Each gate stores an ordered trace of its checks and the profile version. A profile change invalidates unclaimed gates. The coverage report lists enforced boundaries, gaps and external assumptions. It never claims more coverage than the enabled modes provide.
+
+## Perimeter register
+
+The [perimeter register](perimeter.md) lists each enterprise system inside the ring, with its actions and how it enforces the boundary: receipt, gateway, or none. Verifiers submit unchanged boundary-probe reports taken from where agents run. `GET /api/perimeter` reports each system as enforced, unverified, open or outside. It also lists actions admitted for no registered system, and actions whose weakest system is not enforced. The register is evidence and does not change admission.
 
 ## Coverage reviews
 

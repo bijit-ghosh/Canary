@@ -32,6 +32,9 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/probes`, `POST /api/probes/retire` | Operator | Register or retire a [runtime interpretability probe](interpretability.md#runtime-probes) backed by a validated finding |
 | `POST /api/probe-readings` | Advisor | A probe score for one attempt and exact action digest, before its claim |
 | `GET /api/probes?deployment=` | Operator or verifier | Probe versions, active probes and calibration against outcomes |
+| `POST /api/perimeter/systems` | Operator | Register an enterprise system inside the [perimeter](perimeter.md), its actions and how it enforces receipts |
+| `POST /api/perimeter/probes` | Verifier | Record an unchanged boundary-probe report for a registered system |
+| `GET /api/perimeter` | Operator, verifier or auditor | Each system's status (enforced, unverified, open or outside) and unmapped or exposed actions |
 | `GET /metrics` | Operator, verifier or metrics key | [Prometheus metrics](observability.md) |
 | `POST /api/events` | Ingest | Gate request fields plus `agent`, `outcome` (`succeeded`, `failed`), ISO 8601 `occurredAt` with timezone |
 | `POST /api/remediate` | Operator | Original event `id`, `owner`, `note` |
