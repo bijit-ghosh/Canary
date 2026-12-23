@@ -98,6 +98,32 @@ export function createSharedReplayStore({ setIfAbsent, prefix: keyPrefix = 'cana
 }
 
 /**
+ * A replay store run by Canary itself: each accepted receipt is redeemed at POST /api/receipts/redeem, which
+ * records it once across every instance of every tool, and journals the redemption as evidence. Needs no store
+ * of your own. A verifier built with it is async. If Canary cannot be reached, the receipt is refused.
+ */
+export function createCanaryReplayStore({ baseUrl, key, timeoutMs = 3_000, fetchImpl = fetch } = {}) {
+  if (typeof baseUrl !== 'string' || !baseUrl) throw new TypeError('baseUrl is required.');
+  if (typeof key !== 'string' || !key) throw new TypeError('key is required: an ingest key for the tool.');
+  const url = baseUrl.replace(/\/+$/, '') + '/api/receipts/redeem';
+  return {
+    async: true,
+    async use(id, expiresAtMs, nowMs, receipt) {
+      let response;
+      try {
+        response = await fetchImpl(url, { method: 'POST', signal: AbortSignal.timeout(timeoutMs),
+          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, body: JSON.stringify({ receipt }) });
+      } catch {
+        throw new ReceiptError('Canary could not be reached to redeem the receipt.');
+      }
+      if (response.status === 200) return true;
+      if (response.status === 409) return false;
+      throw new ReceiptError('Canary refused to redeem the receipt (' + response.status + ').');
+    },
+  };
+}
+
+/**
  * Build a verifier for one tool. `keys` are the published receipt keys: objects with `kid` and a
  * `publicKey` (PEM, JWK object or KeyObject), as returned by GET /api/receipts/keys.
  *
@@ -134,7 +160,7 @@ export function createReceiptVerifier({ keys, deployment, actions, replayStore =
     if (Date.parse(payload.iat) > current + clockSkewMs) throw new ReceiptError('Receipt is not valid yet.');
     const expires = Date.parse(payload.exp);
     if (expires + clockSkewMs <= current) throw new ReceiptError('Receipt has expired.');
-    const used = replayStore.use(payload.id, expires + clockSkewMs, current);
+    const used = replayStore.use(payload.id, expires + clockSkewMs, current, receipt);
     if (typeof used?.then === 'function') {
       return used.then(fresh => {
         if (!fresh) throw new ReceiptError('Receipt was already used.');

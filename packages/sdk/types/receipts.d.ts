@@ -31,7 +31,7 @@ export interface ReplayStore {
 /** A replay store shared by every instance of a tool. Its verifier is async. */
 export interface SharedReplayStore {
   async: true;
-  use(id: string, expiresAtMs: number, nowMs: number): Promise<boolean>;
+  use(id: string, expiresAtMs: number, nowMs: number, receipt?: string): Promise<boolean>;
 }
 
 export interface ReceiptVerifierOptions {
@@ -51,6 +51,14 @@ export type AsyncReceiptVerifier = ((receipt: string, body: string | Uint8Array)
 
 export declare function createReceiptVerifier(options: Omit<ReceiptVerifierOptions, 'replayStore'> & { replayStore: SharedReplayStore }): AsyncReceiptVerifier;
 export declare function createReceiptVerifier(options: ReceiptVerifierOptions): ReceiptVerifier;
+/** Redeem each receipt at Canary (POST /api/receipts/redeem), shared by every tool instance and journaled. */
+export declare function createCanaryReplayStore(options: {
+  baseUrl: string;
+  /** An ingest key, scoped to the tool's deployment where possible. */
+  key: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}): SharedReplayStore;
 /** setIfAbsent must atomically store the key with the TTL and resolve true, or resolve false if it exists. */
 export declare function createSharedReplayStore(options: {
   setIfAbsent(key: string, ttlMs: number): Promise<boolean>;

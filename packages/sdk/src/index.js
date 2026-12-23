@@ -3,7 +3,7 @@ export { createGovernedRuntime, OutcomeDeliveryError } from './runtime.js';
 export { createToolConnector } from './tool-connectors.js';
 export { canonicalJson } from './canonical.js';
 export { createGovernedTools, CanaryBlockedError, blockedMessage } from './tools.js';
-export { checkRequestReceipt, createMemoryReplayStore, createReceiptVerifier, createSharedReplayStore, decodeReceipt, fetchReceiptKeys,
+export { checkRequestReceipt, createMemoryReplayStore, createReceiptVerifier, createCanaryReplayStore, createSharedReplayStore, decodeReceipt, fetchReceiptKeys,
   ReceiptError, receiptKeyId, signReceipt } from './receipts.js';
 export { capabilityJudge, claudeJudge, createJudgeSwarm, createSessionHistory, historyJudge, riskLevels, staticRulesJudge,
   taskJudge } from './swarm.js';

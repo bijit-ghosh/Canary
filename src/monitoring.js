@@ -91,6 +91,13 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
         ' admission(s) for an action no registered system serves. Register the system it reaches, or stop the action.');
     }
   }
+  // Someone tried to act on an approval that was revoked: the gate held, but the attempt itself needs a look.
+  const revokedSince = new Date(Date.parse(asOf) - 86_400_000).toISOString();
+  for (const row of sql(`SELECT deployment, COUNT(*) AS count, MAX(at) AS latest FROM gates
+      WHERE decision = 'deny' AND reason = 'Action approval was revoked' AND at >= ? GROUP BY deployment`).all(revokedSince)) {
+    add('revoked_approval_use', row.deployment, 'approval', 'high', `${row.count} attempt(s) in the last 24 hours to act on ` +
+      `a revoked approval, the latest at ${row.latest}. Find out who still holds it and why.`);
+  }
   // Canary's own API: key guessing, credentials probing beyond their scope, and rate-limited credentials.
   for (const item of access) add(item.kind, 'workspace', item.subject, item.severity, item.detail);
   // People provisioned through SCIM: conflicting role groups, and access nobody has used.
