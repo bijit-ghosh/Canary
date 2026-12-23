@@ -528,6 +528,7 @@ async function handleSso(request, response, url, send) {
 }
 
 let lastStorageWarning = 0;
+let openapi = null;
 const accessLog = process.env.CANARY_ACCESS_LOG === '1';
 const server = createServer(async (request, response) => {
   const started = performance.now();
@@ -579,6 +580,12 @@ const server = createServer(async (request, response) => {
     }
     // Public keys only: tools fetch them to verify claim receipts without a Canary credential.
     if (request.method === 'GET' && path === '/api/receipts/keys') return send(200, receipts.keys());
+    if (request.method === 'GET' && path === '/openapi.json') {
+      try { openapi ??= readFileSync(new URL('../docs/openapi.json', import.meta.url), 'utf8'); }
+      catch { fail(404, 'The API description is not installed with this build.'); }
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+      return response.end(openapi);
+    }
     const sendMetrics = () => {
       response.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
       return response.end(telemetry.render());

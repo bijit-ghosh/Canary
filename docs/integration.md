@@ -1,5 +1,7 @@
 # Integration API
 
+A machine-readable [OpenAPI 3.1 description](openapi.json) covers every route below, with the roles each accepts in `x-canary-roles`. A running server serves it at `GET /openapi.json` for client generators and API gateways. `scripts/openapi.js --check` fails when a server route is undescribed, and a contract test calls every route with every role's key to confirm the documented roles are the enforced ones.
+
 Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies with `Content-Type: application/json`. Request bodies are limited to 16 KiB. Identifiers and ordinary text fields are limited to 120 characters. Evidence and remediation or review notes support up to 2,000 characters.
 
 | Method and path | Role | Request |

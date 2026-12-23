@@ -20,6 +20,7 @@
     "bench": "node scripts/benchmark.js",
     "drill": "node scripts/outage-drill.js",
     "architecture": "node scripts/architecture.js",
+    "openapi": "node scripts/openapi.js",
     "validate:swarm": "node scripts/swarm-validation.js",
     "compliance:pack": "node scripts/compliance-pack.js",
     "trace:replay": "node scripts/trace-replay.js",
