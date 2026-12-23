@@ -58,6 +58,17 @@ The optional `advisor` role (`CANARY_ADVISOR_KEY` or a named principal) can subm
 
 Mark a named ingest principal with `"gateway": true` when only a credential-holding gateway uses it. A deployment whose assurance profile sets `executionPath: gateway` accepts gates and claims only from such principals. Each gate records its caller. A gate requested by a named principal can be claimed only by the same principal.
 
+## Protect Canary's own API
+
+Canary guards its own API against key guessing, floods and a valid key being explored.
+
+- **Failed sign-ins.** After `CANARY_AUTH_FAILURE_LIMIT` failed authentications (20 by default) from one source address within `CANARY_ACCESS_WINDOW_SECONDS` (600), every request from that source gets `429` with `Retry-After`, even one with a valid key, until the failures age out. Other sources are unaffected. An `auth_failures` signal names the source.
+- **Request rate.** Set `CANARY_RATE_LIMIT_PER_MINUTE` to cap each credential. Over the cap, requests get `429` with `Retry-After`, and a `rate_limited` signal names the credential. Each credential has its own budget, so a noisy integration does not starve operators.
+- **Scope probing.** A credential refused `CANARY_DENIAL_ALERT_THRESHOLD` times (10) within the window for routes or deployments outside its scope raises a high-priority `access_denials` signal. Treat it as a misconfigured integration or a stolen key until shown otherwise, and rotate the key if in doubt.
+- **Behind a proxy.** Set `CANARY_TRUST_PROXY=1` only when exactly one trusted reverse proxy sets `X-Forwarded-For`. Canary then uses the last address in that header, the one the proxy saw. Without it, the header is ignored, so clients cannot pick their own source address.
+
+Every refusal is counted in `canary_access_refusals_total` by reason: `auth_failure`, `auth_throttled`, `rate_limited` or `forbidden`. The counts are in memory and per process. With several instances behind a load balancer, each enforces its own limits, and nothing is written to the journal, so failed requests cannot grow it.
+
 ## Rotate or revoke
 
 Named credentials and existing `CANARY_*_KEY` settings can coexist during rollout. Set `CANARY_REQUIRE_NAMED_CREDENTIALS=1` to refuse shared role keys outside demo mode once every caller has a named principal.

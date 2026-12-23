@@ -131,6 +131,7 @@ export function createTelemetry({ env = process.env, sql, now = () => Date.now()
       ['canary_admission_decisions_total', ['counter', 'Gate, claim and admission decisions by route, deployment and decision.']],
       ['canary_outcomes_total', ['counter', 'Reported action outcomes by assessment result.']],
       ['canary_trace_export_failures_total', ['counter', 'Failed OTLP trace export batches.']],
+      ['canary_access_refusals_total', ['counter', 'Requests refused by the access guard, by reason.']],
     ]);
     const byName = new Map();
     for (const entry of [...counters.values(), ...histograms.values()]) {

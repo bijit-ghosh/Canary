@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { receiptKeyId, signReceipt } from '../packages/sdk/src/receipts.js';
 
 // Ed25519 signing keys for claim receipts. CANARY_RECEIPT_KEY_FILE names a PKCS #8 PEM private key
@@ -11,18 +11,23 @@ export function claimReceipts({ db, sql, now, env = process.env }) {
     kid TEXT PRIMARY KEY, private_pem TEXT NOT NULL, public_pem TEXT NOT NULL, created_at TEXT NOT NULL)`);
 
   let privateKey;
+  // When the signing key came into use: the stored row, or the key file's last change.
+  let keySince;
   if (env.CANARY_RECEIPT_KEY_FILE) {
     privateKey = createPrivateKey(readFileSync(env.CANARY_RECEIPT_KEY_FILE));
+    keySince = statSync(env.CANARY_RECEIPT_KEY_FILE).mtime.toISOString();
   } else {
     const stored = sql('SELECT * FROM receipt_keys ORDER BY created_at DESC LIMIT 1').get();
     if (stored) {
       privateKey = createPrivateKey(stored.private_pem);
+      keySince = stored.created_at;
     } else {
       privateKey = generateKeyPairSync('ed25519').privateKey;
       const publicPem = createPublicKey(privateKey).export({ type: 'spki', format: 'pem' });
       // Not journaled: the demo seeds itself only into an empty journal, and the key is configuration.
       sql('INSERT INTO receipt_keys VALUES (?, ?, ?, ?)').run(receiptKeyId(createPublicKey(privateKey)),
         privateKey.export({ type: 'pkcs8', format: 'pem' }), publicPem, now());
+      keySince = now();
     }
   }
   if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('CANARY_RECEIPT_KEY_FILE must hold an Ed25519 private key.');
@@ -40,6 +45,7 @@ export function claimReceipts({ db, sql, now, env = process.env }) {
 
   return {
     kid,
+    signingKey: () => ({ kid, since: keySince, source: env.CANARY_RECEIPT_KEY_FILE ? 'file' : 'database' }),
     keys: () => ({ format: 'canary-receipt.v1', keys: published }),
     // Attach a receipt to a successful claim response from safety.claim or safety.admit.
     attach(result) {

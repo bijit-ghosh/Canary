@@ -276,6 +276,14 @@
           "guide": "integration.md"
         },
         {
+          "name": "API protection",
+          "summary": "Sign-in throttling, rate limits, misuse alerts",
+          "modules": [
+            "src/access-guard.js"
+          ],
+          "guide": "identity.md"
+        },
+        {
           "name": "Storage",
           "summary": "SQLite, or PostgreSQL across processes",
           "modules": [
@@ -338,7 +346,9 @@
       "Admission engine"
     ],
     "T7": [
-      "Identity"
+      "Identity",
+      "API protection",
+      "Monitoring and alerts"
     ],
     "T8": [
       "Journal and export",
@@ -353,13 +363,15 @@
     ],
     "T10": [
       "Single-use pass",
-      "Receipt verification"
+      "Receipt verification",
+      "Monitoring and alerts"
     ],
     "T11": [
       "Telemetry"
     ],
     "T12": [
       "HTTP API and dashboard",
+      "API protection",
       "Tool gateway"
     ],
     "T13": [

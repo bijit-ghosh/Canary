@@ -12,6 +12,10 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Perimeter open (critical) | The latest [boundary probe](perimeter.md) of a registered system was accepted without a valid receipt. |
 | Unmapped action (high) | Canary admitted an action that no registered system serves. |
 | Perimeter unverified or outside (medium) | A system has no current probe, or is registered as not behind Canary. |
+| Failed sign-ins (high) | A source address reached the failed-authentication limit; its requests are refused until the failures age out. See [protecting Canary's API](identity.md#protect-canarys-own-api). |
+| Access denials (high) | A valid credential was refused repeatedly for routes or deployments outside its scope: a misconfigured integration, or a stolen key being explored. |
+| Rate limited (medium) | A credential exceeded `CANARY_RATE_LIMIT_PER_MINUTE`. |
+| Receipt key age (medium) | The receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`. Rotate it as described in [keys](tool-boundary.md#keys). |
 
 The API returns the snapshot time, stable signal IDs, priority, total count, and up to 100 signals. An overdue outcome calls for reconciliation against the system of record. A late outcome clears that delivery gap when it is recorded, and Canary’s normal assessment and incident checks still apply. Use [alert webhook forwarding](alert-webhook.md) to poll the API and deliver severity-filtered summaries, or integrate your own incident destination.
 
