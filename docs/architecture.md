@@ -13,7 +13,7 @@ Why around rather than in front:
 - **Decisions don't end at the gate.** What happens after admission feeds back into the edge.
 - **Evidence covers the whole estate.** The perimeter lists what is inside, what is still outside, and what crossed for a system nobody registered.
 
-The [15-second loop](assets/canary-in-15-seconds.gif) ([MP4](assets/canary-in-15-seconds.mp4)) shows the three layers at once, and the [animated walkthrough](assets/canary-architecture.gif) follows one action around the ring. The loop is rendered from [its spec](assets/canary-in-15-seconds.json).
+The [animated walkthrough](assets/canary-architecture.gif) follows one action around the ring.
 
 ## Capability map
 
