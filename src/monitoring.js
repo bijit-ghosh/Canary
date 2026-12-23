@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], signingKey = null, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], people = null, signingKey = null, asOf = new Date().toISOString() }) {
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
@@ -93,6 +93,22 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
   }
   // Canary's own API: key guessing, credentials probing beyond their scope, and rate-limited credentials.
   for (const item of access) add(item.kind, 'workspace', item.subject, item.severity, item.detail);
+  // People provisioned through SCIM: conflicting role groups, and access nobody has used.
+  if (people) {
+    for (const person of people.users) {
+      if (!person.active) continue;
+      if (person.conflict) {
+        add('access_conflict', 'workspace', person.userName, 'high', 'In role groups ' + person.groupRoles.join(' and ') +
+          '. Canary grants this person no access until one group is removed.');
+      }
+      const lastUse = person.lastSignIn ?? person.provisionedAt;
+      const idleDays = (Date.parse(asOf) - Date.parse(lastUse)) / 86_400_000;
+      if (person.role && people.dormantDays > 0 && idleDays >= people.dormantDays) {
+        add('dormant_access', 'workspace', person.userName, 'medium', `Holds ${person.role} access with no sign-in for ` +
+          `${Math.floor(idleDays)} days. Remove the group membership if it is no longer needed.`);
+      }
+    }
+  }
   // A long-lived receipt signing key widens the window in which a leaked key mints valid receipts.
   if (signingKey?.since && signingKey.maxAgeDays > 0) {
     const ageDays = (Date.parse(asOf) - Date.parse(signingKey.since)) / 86_400_000;

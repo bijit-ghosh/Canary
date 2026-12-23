@@ -14,6 +14,8 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Perimeter unverified or outside (medium) | A system has no current probe, or is registered as not behind Canary. |
 | Failed sign-ins (high) | A source address reached the failed-authentication limit; its requests are refused until the failures age out. See [protecting Canary's API](identity.md#protect-canarys-own-api). |
 | Access denials (high) | A valid credential was refused repeatedly for routes or deployments outside its scope: a misconfigured integration, or a stolen key being explored. |
+| Access conflict (high) | A person provisioned through SCIM is in more than one Canary role group, so Canary grants them nothing. Remove one group. |
+| Dormant access (medium) | A person holds a role but has not signed in for `CANARY_DORMANT_ACCESS_DAYS` (90 by default), or since being provisioned. Needs single sign-on. |
 | Rate limited (medium) | A credential exceeded `CANARY_RATE_LIMIT_PER_MINUTE`. |
 | Receipt key age (medium) | The receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`. Rotate it as described in [keys](tool-boundary.md#keys). |
 

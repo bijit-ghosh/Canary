@@ -67,7 +67,9 @@ Canary guards its own API against key guessing, floods and a valid key being exp
 - **Scope probing.** A credential refused `CANARY_DENIAL_ALERT_THRESHOLD` times (10) within the window for routes or deployments outside its scope raises a high-priority `access_denials` signal. Treat it as a misconfigured integration or a stolen key until shown otherwise, and rotate the key if in doubt.
 - **Behind a proxy.** Set `CANARY_TRUST_PROXY=1` only when exactly one trusted reverse proxy sets `X-Forwarded-For`. Canary then uses the last address in that header, the one the proxy saw. Without it, the header is ignored, so clients cannot pick their own source address.
 
-Every refusal is counted in `canary_access_refusals_total` by reason: `auth_failure`, `auth_throttled`, `rate_limited` or `forbidden`. The counts are in memory and per process. With several instances behind a load balancer, each enforces its own limits, and nothing is written to the journal, so failed requests cannot grow it.
+Every refusal is counted in `canary_access_refusals_total` by reason: `auth_failure`, `auth_throttled`, `rate_limited` or `forbidden`.
+
+**Across servers.** The counters live in Canary's database, so every process on a workspace shares them: failed sign-ins spread over several servers behind a load balancer add up to one limit, and one credential's rate is shared. Increments are atomic, so concurrent servers cannot both slip under a limit. Counts are sliding-window estimates: this window's count plus the share of the previous one that still overlaps. Counter rows are pruned after two windows and never journaled, so failed requests cannot grow the evidence. Set `CANARY_ACCESS_STORE=memory` to keep counters in each process instead. On SQLite the counters cost one indexed read per request, which made no measurable difference to admission latency or throughput in local benchmarks.
 
 ## Rotate or revoke
 

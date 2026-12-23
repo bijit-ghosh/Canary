@@ -23,17 +23,19 @@ Run `npm start` on Node.js 24 or later. Supply the service settings from the dep
 | `CANARY_METRICS_KEY` | Optional scrape-only key for [`GET /metrics`](observability.md), at least 24 characters |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional OTLP/HTTP collector for [admission traces](observability.md#opentelemetry-traces) |
 | `CANARY_AUTH_FAILURE_LIMIT` | Failed authentications per source address within the window before the source is refused with `429`, default 20; `0` turns it off. See [protecting Canary's API](identity.md#protect-canarys-own-api) |
-| `CANARY_RATE_LIMIT_PER_MINUTE` | Optional requests per minute per credential, per process; off by default |
+| `CANARY_RATE_LIMIT_PER_MINUTE` | Optional requests per minute per credential, shared by every process on the workspace; off by default |
+| `CANARY_ACCESS_STORE` | `memory` keeps access-guard counters in each process; by default they are in the database and shared |
 | `CANARY_DENIAL_ALERT_THRESHOLD` | Refused requests per credential within the window that raise an access-denials signal, default 10 |
 | `CANARY_ACCESS_WINDOW_SECONDS` | Window for the three settings above, default 600 |
 | `CANARY_TRUST_PROXY` | `1` when exactly one trusted reverse proxy sets `X-Forwarded-For`; Canary then uses the address that proxy saw |
+| `CANARY_DORMANT_ACCESS_DAYS` | Days without a sign-in before a person's access raises a dormant-access signal, default 90; `0` turns it off. Needs [single sign-on](sso.md) |
 | `CANARY_RECEIPT_KEY_MAX_AGE_DAYS` | Age at which the receipt signing key raises a rotation signal, default 90; `0` turns it off |
 | `CANARY_ACCESS_LOG` | `1` writes one JSON line per request to standard output, with no payloads or keys; see [request IDs and the access log](observability.md#request-ids-and-the-access-log) |
 | `CANARY_SHUTDOWN_GRACE_MS` | How long SIGTERM waits for in-flight requests, default 10,000 |
 | `HOST` | Bind address, default `127.0.0.1` |
 | `PORT` | Service port, default `3000` |
 
-Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. With [PostgreSQL storage](postgres.md), processes on separate hosts can serve one workspace behind a load balancer that checks `/readyz`. During a database outage requests fail closed with `503` and `Retry-After`, and each process recovers by itself; rehearse it with `npm run drill`, as described in [outages and failover](postgres.md#outages-and-failover). Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Canary throttles failed sign-ins and can cap each credential's request rate, per process. Use a proxy or private network for volumetric rate limits and ingress restrictions.
+Run one instance under a supervisor and terminate HTTPS at a trusted reverse proxy. A second process on the same host and database can take over during restarts; see [performance and scaling](performance.md) for measured limits. With [PostgreSQL storage](postgres.md), processes on separate hosts can serve one workspace behind a load balancer that checks `/readyz`. During a database outage requests fail closed with `503` and `Retry-After`, and each process recovers by itself; rehearse it with `npm run drill`, as described in [outages and failover](postgres.md#outages-and-failover). Restrict network access to intended users and integrations. Persist the SQLite directory, including its journal files, on local durable storage. Configure the supervisor to restart on bounded failures and capture process output. Canary throttles failed sign-ins and can cap each credential's request rate, across every process on the workspace. Use a proxy or private network for volumetric rate limits and ingress restrictions.
 
 ## Launch and operate
 
