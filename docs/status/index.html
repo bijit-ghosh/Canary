@@ -25,13 +25,14 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <p class="kicker">Board briefing</p>
   <h1>Every known threat now has a named defender, and the build checks it</h1>
   <p class="lead">Canary's architecture is now drawn from the product itself. Every one of its 65 software parts sits in one place in the diagram, and an automated check fails if the two ever drift apart. Drawing it this way exposed two gaps, and both are fixed. Tools written in Python can now check a Canary pass. Uncovered systems now raise alerts on the dashboard.</p>
-  <p class="meta">Updated <time datetime="2026-12-23T01:37:08Z">2026-12-23T01:37:08Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>1d19a7b70de432e364f83953879707eea3a92bcc</code></p>
+  <p class="meta">Updated <time datetime="2026-12-23T13:16:17Z">2026-12-23T13:16:17Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>12927613e783b60b5594e9ddb96749260f2f9e26</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
+    <li><code>docs/assets/canary-in-15-seconds.gif</code> and <code>.mp4</code> show the three layers in a 15-second loop at the top of "How it works" in <code>README.md</code>, rendered from <code>docs/assets/canary-in-15-seconds.json</code>.</li>
     <li><code>docs/architecture-map.json</code> now names which parts of Canary stop each of the 18 known threats in <code>docs/threat-model.md</code>.</li>
     <li><code>scripts/architecture.js</code> fails the build if a threat has no defender or cites a test that does not exist, and writes a defence-in-depth table into <code>docs/architecture.md</code>.</li>
     <li><code>packages/sdk/src/receipts.js</code> and <code>python/src/canary_assurance/receipts.py</code> let every copy of a tool share one record of used passes, so a pass works once across all of them.</li>
@@ -138,6 +139,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T13:16:17Z">2026-12-23T13:16:17Z (UTC)</time> · Added a 15-second architecture loop to the README at <code>1292761</code>.</li>
     <li><time datetime="2026-12-23T01:37:08Z">2026-12-23T01:37:08Z (UTC)</time> · Mapped every threat to the layers that stop it, and shared pass records across tool copies at <code>1d19a7b</code>.</li>
     <li><time datetime="2026-12-23T01:01:51Z">2026-12-23T01:01:51Z (UTC)</time> · Generated the architecture from a map of the code, and added Python pass checks and perimeter alerts, at <code>f1e1a5a</code>.</li>
     <li><time datetime="2026-12-23T00:44:52Z">2026-12-23T00:44:52Z (UTC)</time> · Redrew Canary as a ring around the enterprise and added the perimeter register at <code>a80da72</code>.</li>
@@ -147,7 +149,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Fixed a database-call timing fault behind occasional CI failures at <code>3c1eb97</code>.</li>
     <li><time datetime="2026-12-22T14:12:31Z">2026-12-22T14:12:31Z (UTC)</time> · Made database outages fail closed and added the outage drill at <code>f0ccbed</code>.</li>
     <li><time datetime="2026-12-22T14:00:16Z">2026-12-22T14:00:16Z (UTC)</time> · Added SCIM provisioning and single sign-on for people at <code>d14d85b</code>.</li>
-    <li><time datetime="2026-12-22T13:44:27Z">2026-12-22T13:44:27Z (UTC)</time> · Added PostgreSQL storage for multi-host workspaces at <code>5dcb522</code>.</li>
+    
     
   </ol>
 </details>
