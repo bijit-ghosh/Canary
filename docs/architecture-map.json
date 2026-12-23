@@ -1,23 +1,50 @@
 {
   "format": "canary-architecture-map.v1",
-  "note": "Every product module sits in exactly one capability. scripts/architecture.js checks this file against the code and regenerates the reference diagram and the capability table in docs/architecture.md.",
+  "note": "Every product module sits in exactly one capability. scripts/architecture.js checks this file against the code and regenerates the reference diagram and the capability table in docs/architecture.md. The threats object names the capabilities that defend against each threat in docs/threat-model.md; the checker verifies both, and that the tests cited as evidence exist.",
   "layers": [
     {
       "id": "outside",
       "name": "Outside the ring",
       "tagline": "Agents and harnesses, any model or vendor",
       "capabilities": [
-        { "name": "JavaScript SDK", "summary": "Gate, claim and report from any Node agent",
-          "modules": ["packages/sdk/src/client.js", "packages/sdk/src/canonical.js", "packages/sdk/src/index.js"], "guide": "sdk.md" },
-        { "name": "Framework adapters", "summary": "Claude Agent SDK, OpenAI Agents, LangChain",
-          "modules": ["packages/sdk/src/adapters/claude-agent-sdk.js", "packages/sdk/src/adapters/openai-agents.js",
-            "packages/sdk/src/adapters/langchain.js", "packages/sdk/src/adapters/shared.js", "packages/sdk/src/tools.js"], "guide": "sdk.md" },
-        { "name": "Python SDK", "summary": "LangChain, LangGraph, CrewAI, OpenAI Agents",
-          "modules": ["python/src/canary_assurance/__init__.py", "python/src/canary_assurance/client.py",
-            "python/src/canary_assurance/canonical.py", "python/src/canary_assurance/tools.py",
-            "python/src/canary_assurance/adapters/__init__.py", "python/src/canary_assurance/adapters/_shared.py",
-            "python/src/canary_assurance/adapters/langchain.py", "python/src/canary_assurance/adapters/openai_agents.py",
-            "python/src/canary_assurance/adapters/crewai.py"], "guide": "sdk.md" }
+        {
+          "name": "JavaScript SDK",
+          "summary": "Gate, claim and report from any Node agent",
+          "modules": [
+            "packages/sdk/src/client.js",
+            "packages/sdk/src/canonical.js",
+            "packages/sdk/src/index.js"
+          ],
+          "guide": "sdk.md"
+        },
+        {
+          "name": "Framework adapters",
+          "summary": "Claude Agent SDK, OpenAI Agents, LangChain",
+          "modules": [
+            "packages/sdk/src/adapters/claude-agent-sdk.js",
+            "packages/sdk/src/adapters/openai-agents.js",
+            "packages/sdk/src/adapters/langchain.js",
+            "packages/sdk/src/adapters/shared.js",
+            "packages/sdk/src/tools.js"
+          ],
+          "guide": "sdk.md"
+        },
+        {
+          "name": "Python SDK",
+          "summary": "LangChain, LangGraph, CrewAI, OpenAI Agents",
+          "modules": [
+            "python/src/canary_assurance/__init__.py",
+            "python/src/canary_assurance/client.py",
+            "python/src/canary_assurance/canonical.py",
+            "python/src/canary_assurance/tools.py",
+            "python/src/canary_assurance/adapters/__init__.py",
+            "python/src/canary_assurance/adapters/_shared.py",
+            "python/src/canary_assurance/adapters/langchain.py",
+            "python/src/canary_assurance/adapters/openai_agents.py",
+            "python/src/canary_assurance/adapters/crewai.py"
+          ],
+          "guide": "sdk.md"
+        }
       ]
     },
     {
@@ -25,20 +52,70 @@
       "name": "1 · Edge",
       "tagline": "Decides every action that crosses the ring",
       "capabilities": [
-        { "name": "Identity", "summary": "Named keys, OIDC workloads, SSO, SCIM",
-          "modules": ["src/identity.js", "src/oidc.js", "src/sso.js", "src/scim.js"], "guide": "identity.md" },
-        { "name": "Admission engine", "summary": "15 ordered checks; first failure decides",
-          "modules": ["src/safety.js", "src/assurance-profile.js"], "guide": "responsible-scaling.md" },
-        { "name": "Agents and budgets", "summary": "Revisions, delegation, claim ceilings",
-          "modules": ["src/agents.js", "src/claim-budgets.js"], "guide": "agent-inventory.md" },
-        { "name": "Intent and consent", "summary": "Purpose rules with digest-bound attestations",
-          "modules": ["src/intent.js"], "guide": "intent-guardrails.md" },
-        { "name": "Human approval", "summary": "Exact bytes, quorum, revocation",
-          "modules": ["src/approval-queue.js"], "guide": "human-approval.md" },
-        { "name": "Advisory plane", "summary": "Judge swarm and probes: advice only",
-          "kind": "advice", "modules": ["src/advisory.js", "packages/sdk/src/swarm.js", "src/probes.js"], "guide": "swarm-validation.md" },
-        { "name": "Single-use pass", "summary": "Claim plus Ed25519 receipt on the bytes",
-          "modules": ["src/receipts.js"], "guide": "tool-boundary.md" }
+        {
+          "name": "Identity",
+          "summary": "Named keys, OIDC workloads, SSO, SCIM",
+          "modules": [
+            "src/identity.js",
+            "src/oidc.js",
+            "src/sso.js",
+            "src/scim.js"
+          ],
+          "guide": "identity.md"
+        },
+        {
+          "name": "Admission engine",
+          "summary": "15 ordered checks; first failure decides",
+          "modules": [
+            "src/safety.js",
+            "src/assurance-profile.js"
+          ],
+          "guide": "responsible-scaling.md"
+        },
+        {
+          "name": "Agents and budgets",
+          "summary": "Revisions, delegation, claim ceilings",
+          "modules": [
+            "src/agents.js",
+            "src/claim-budgets.js"
+          ],
+          "guide": "agent-inventory.md"
+        },
+        {
+          "name": "Intent and consent",
+          "summary": "Purpose rules with digest-bound attestations",
+          "modules": [
+            "src/intent.js"
+          ],
+          "guide": "intent-guardrails.md"
+        },
+        {
+          "name": "Human approval",
+          "summary": "Exact bytes, quorum, revocation",
+          "modules": [
+            "src/approval-queue.js"
+          ],
+          "guide": "human-approval.md"
+        },
+        {
+          "name": "Advisory plane",
+          "summary": "Judge swarm and probes: advice only",
+          "kind": "advice",
+          "modules": [
+            "src/advisory.js",
+            "packages/sdk/src/swarm.js",
+            "src/probes.js"
+          ],
+          "guide": "swarm-validation.md"
+        },
+        {
+          "name": "Single-use pass",
+          "summary": "Claim plus Ed25519 receipt on the bytes",
+          "modules": [
+            "src/receipts.js"
+          ],
+          "guide": "tool-boundary.md"
+        }
       ]
     },
     {
@@ -46,16 +123,49 @@
       "name": "2 · Inside the ring",
       "tagline": "Every system checks the pass itself",
       "capabilities": [
-        { "name": "Receipt verification", "summary": "Tools refuse calls without a valid pass",
-          "modules": ["packages/sdk/src/receipts.js", "python/src/canary_assurance/receipts.py"], "guide": "tool-boundary.md" },
-        { "name": "Tool gateway", "summary": "Holds tool credentials; outbox, reconciliation",
-          "modules": ["src/gateway.js"], "guide": "tool-gateway.md" },
-        { "name": "MCP and connectors", "summary": "MCP server, provider tool definitions",
-          "modules": ["src/mcp.js", "packages/sdk/src/tool-connectors.js"], "guide": "mcp-connectors.md" },
-        { "name": "Governed runtime", "summary": "Dispatch only claimed actions, report outcomes",
-          "modules": ["packages/sdk/src/runtime.js", "python/src/canary_assurance/runtime.py"], "guide": "agent-runtime.md" },
-        { "name": "Perimeter register", "summary": "Proof each system refuses direct calls",
-          "modules": ["src/perimeter.js"], "guide": "perimeter.md" }
+        {
+          "name": "Receipt verification",
+          "summary": "Tools refuse calls without a valid pass",
+          "modules": [
+            "packages/sdk/src/receipts.js",
+            "python/src/canary_assurance/receipts.py"
+          ],
+          "guide": "tool-boundary.md"
+        },
+        {
+          "name": "Tool gateway",
+          "summary": "Holds tool credentials; outbox, reconciliation",
+          "modules": [
+            "src/gateway.js"
+          ],
+          "guide": "tool-gateway.md"
+        },
+        {
+          "name": "MCP and connectors",
+          "summary": "MCP server, provider tool definitions",
+          "modules": [
+            "src/mcp.js",
+            "packages/sdk/src/tool-connectors.js"
+          ],
+          "guide": "mcp-connectors.md"
+        },
+        {
+          "name": "Governed runtime",
+          "summary": "Dispatch only claimed actions, report outcomes",
+          "modules": [
+            "packages/sdk/src/runtime.js",
+            "python/src/canary_assurance/runtime.py"
+          ],
+          "guide": "agent-runtime.md"
+        },
+        {
+          "name": "Perimeter register",
+          "summary": "Proof each system refuses direct calls",
+          "modules": [
+            "src/perimeter.js"
+          ],
+          "guide": "perimeter.md"
+        }
       ]
     },
     {
@@ -63,18 +173,60 @@
       "name": "3 · Assurance loop",
       "tagline": "Watches what happens inside and tightens the edge",
       "capabilities": [
-        { "name": "Monitoring and alerts", "summary": "Prioritized signals, runtime monitor, webhooks",
-          "modules": ["src/monitoring.js", "src/runtime-monitor.js", "src/alert-webhook.js"], "guide": "monitoring.md" },
-        { "name": "Incidents and recovery", "summary": "Holds, containment, verified release",
-          "modules": ["src/recovery.js"], "guide": "emergency-hold.md" },
-        { "name": "Validation evidence", "summary": "Signed evaluations, freshness, model assurance",
-          "modules": ["src/validation-attestation.js", "src/evaluation-evidence.js", "src/model-assurance.js"], "guide": "validation-attestation.md" },
-        { "name": "Interpretability", "summary": "Preregistered findings, independent review",
-          "modules": ["src/interpretability.js"], "guide": "interpretability.md" },
-        { "name": "Risk and compliance", "summary": "Registers, packs, sector pilots",
-          "modules": ["src/risk.js", "src/compliance.js", "src/pilot.js"], "guide": "compliance.md" },
-        { "name": "Coverage review", "summary": "Reconcile systems of record, policy regressions",
-          "modules": ["src/coverage.js"], "guide": "coverage-review.md" }
+        {
+          "name": "Monitoring and alerts",
+          "summary": "Prioritized signals, runtime monitor, webhooks",
+          "modules": [
+            "src/monitoring.js",
+            "src/runtime-monitor.js",
+            "src/alert-webhook.js"
+          ],
+          "guide": "monitoring.md"
+        },
+        {
+          "name": "Incidents and recovery",
+          "summary": "Holds, containment, verified release",
+          "modules": [
+            "src/recovery.js"
+          ],
+          "guide": "emergency-hold.md"
+        },
+        {
+          "name": "Validation evidence",
+          "summary": "Signed evaluations, freshness, model assurance",
+          "modules": [
+            "src/validation-attestation.js",
+            "src/evaluation-evidence.js",
+            "src/model-assurance.js"
+          ],
+          "guide": "validation-attestation.md"
+        },
+        {
+          "name": "Interpretability",
+          "summary": "Preregistered findings, independent review",
+          "modules": [
+            "src/interpretability.js"
+          ],
+          "guide": "interpretability.md"
+        },
+        {
+          "name": "Risk and compliance",
+          "summary": "Registers, packs, sector pilots",
+          "modules": [
+            "src/risk.js",
+            "src/compliance.js",
+            "src/pilot.js"
+          ],
+          "guide": "compliance.md"
+        },
+        {
+          "name": "Coverage review",
+          "summary": "Reconcile systems of record, policy regressions",
+          "modules": [
+            "src/coverage.js"
+          ],
+          "guide": "coverage-review.md"
+        }
       ]
     },
     {
@@ -82,12 +234,31 @@
       "name": "Evidence spine",
       "tagline": "One tamper-evident record across every layer",
       "capabilities": [
-        { "name": "Journal and export", "summary": "Hash chain, checkpoints, offline verifier",
-          "modules": ["src/evidence.js"], "guide": "evidence-verification.md" },
-        { "name": "Audit exchange", "summary": "Checkpoints to external storage",
-          "modules": ["src/audit-exchange.js"], "guide": "audit-exchange.md" },
-        { "name": "Telemetry", "summary": "Prometheus metrics, OpenTelemetry traces",
-          "modules": ["src/telemetry.js", "src/metrics.js"], "guide": "observability.md" }
+        {
+          "name": "Journal and export",
+          "summary": "Hash chain, checkpoints, offline verifier",
+          "modules": [
+            "src/evidence.js"
+          ],
+          "guide": "evidence-verification.md"
+        },
+        {
+          "name": "Audit exchange",
+          "summary": "Checkpoints to external storage",
+          "modules": [
+            "src/audit-exchange.js"
+          ],
+          "guide": "audit-exchange.md"
+        },
+        {
+          "name": "Telemetry",
+          "summary": "Prometheus metrics, OpenTelemetry traces",
+          "modules": [
+            "src/telemetry.js",
+            "src/metrics.js"
+          ],
+          "guide": "observability.md"
+        }
       ]
     },
     {
@@ -95,11 +266,37 @@
       "name": "Platform",
       "tagline": "How Canary runs",
       "capabilities": [
-        { "name": "HTTP API and dashboard", "summary": "Role-checked routes and operator console",
-          "modules": ["src/server.js", "public/app.js"], "guide": "integration.md" },
-        { "name": "Storage", "summary": "SQLite, or PostgreSQL across processes",
-          "modules": ["src/storage/index.js", "src/storage/dialect.js", "src/storage/postgres.js",
-            "src/storage/pg-wire.js", "src/storage/pg-worker.js"], "guide": "postgres.md" }
+        {
+          "name": "HTTP API and dashboard",
+          "summary": "Role-checked routes and operator console",
+          "modules": [
+            "src/server.js",
+            "public/app.js"
+          ],
+          "guide": "integration.md"
+        },
+        {
+          "name": "Storage",
+          "summary": "SQLite, or PostgreSQL across processes",
+          "modules": [
+            "src/storage/index.js",
+            "src/storage/dialect.js",
+            "src/storage/postgres.js",
+            "src/storage/pg-wire.js",
+            "src/storage/pg-worker.js"
+          ],
+          "guide": "postgres.md"
+        },
+        {
+          "name": "Release integrity",
+          "summary": "Checksums, SBOMs, signed provenance",
+          "modules": [
+            "scripts/sbom.js",
+            "scripts/package-release.sh",
+            ".github/workflows/release.yml"
+          ],
+          "guide": "release-verification.md"
+        }
       ]
     }
   ],
@@ -107,5 +304,80 @@
     "src/client.js": "Re-exports packages/sdk/src/client.js for the service and scripts",
     "src/runtime.js": "Re-exports packages/sdk/src/runtime.js",
     "src/tool-connectors.js": "Re-exports packages/sdk/src/tool-connectors.js"
+  },
+  "threats": {
+    "T1": [
+      "Receipt verification",
+      "Tool gateway",
+      "Perimeter register"
+    ],
+    "T2": [
+      "Single-use pass",
+      "Receipt verification",
+      "Governed runtime"
+    ],
+    "T3": [
+      "Single-use pass",
+      "Receipt verification",
+      "Storage"
+    ],
+    "T4": [
+      "Agents and budgets",
+      "Monitoring and alerts"
+    ],
+    "T5": [
+      "Advisory plane",
+      "Human approval"
+    ],
+    "T5b": [
+      "Advisory plane",
+      "Interpretability"
+    ],
+    "T6": [
+      "Human approval",
+      "Admission engine"
+    ],
+    "T7": [
+      "Identity"
+    ],
+    "T8": [
+      "Journal and export",
+      "Audit exchange",
+      "Incidents and recovery"
+    ],
+    "T9": [
+      "Admission engine",
+      "Monitoring and alerts",
+      "Incidents and recovery",
+      "Validation evidence"
+    ],
+    "T10": [
+      "Single-use pass",
+      "Receipt verification"
+    ],
+    "T11": [
+      "Telemetry"
+    ],
+    "T12": [
+      "HTTP API and dashboard",
+      "Tool gateway"
+    ],
+    "T13": [
+      "Release integrity"
+    ],
+    "T14": [
+      "Identity"
+    ],
+    "T15": [
+      "Identity"
+    ],
+    "T16": [
+      "Perimeter register",
+      "Monitoring and alerts",
+      "Coverage review"
+    ],
+    "T17": [
+      "Receipt verification"
+    ]
   }
 }

@@ -60,5 +60,35 @@ class ReceiptTest(CanaryServerTest):
             create_receipt_verifier([{"kid": "0" * 16, "publicKey": keys[0]["publicKey"]}])
 
 
+    def test_shared_store_makes_a_receipt_single_use_across_instances(self):
+        import os
+        import sqlite3
+        import tempfile
+        import time
+        from canary_assurance.receipts import ReceiptError, SharedReplayStore, create_receipt_verifier, fetch_receipt_keys
+
+        scope = self.register({"refund": False})
+        keys = fetch_receipt_keys(self.base_url)
+        body = b'{"order":"B-2"}'
+        claim = CanaryClient(self.base_url, "demo-ingest").admit_atomic({**scope, "id": "py-shared-1", "action": "refund"}, body)
+        path = os.path.join(tempfile.mkdtemp(), "replay.db")
+        sqlite3.connect(path).execute("CREATE TABLE used (key TEXT PRIMARY KEY, expires_at REAL NOT NULL)")
+
+        def instance():
+            db = sqlite3.connect(path, isolation_level=None, timeout=2)
+            def set_if_absent(key, ttl_ms):
+                db.execute("DELETE FROM used WHERE expires_at <= ?", (time.time() * 1000,))
+                return db.execute("INSERT OR IGNORE INTO used VALUES (?, ?)", (key, time.time() * 1000 + ttl_ms)).rowcount == 1
+            return SharedReplayStore(set_if_absent)
+
+        first = create_receipt_verifier(keys, replay_store=instance())
+        second = create_receipt_verifier(keys, replay_store=instance())
+        self.assertEqual(first(claim["receipt"], body)["id"], "py-shared-1")
+        with self.assertRaisesRegex(ReceiptError, "already used"):
+            second(claim["receipt"], body)
+        with self.assertRaises(TypeError):
+            SharedReplayStore(None)
+
+
 if __name__ == "__main__":
     unittest.main()
