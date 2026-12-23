@@ -79,6 +79,25 @@ export function createMemoryReplayStore({ maxEntries = 100_000 } = {}) {
 }
 
 /**
+ * A replay store shared by every instance of a tool, so a receipt is accepted once across all of them.
+ * `setIfAbsent(key, ttlMs)` must atomically store the key with that time to live and resolve to true,
+ * or resolve to false if the key already exists. For example, with Redis:
+ *   setIfAbsent: async (key, ttlMs) => (await redis.set(key, '1', { NX: true, PX: ttlMs })) === 'OK'
+ * A verifier built with this store is async: it returns a promise of the receipt payload.
+ */
+export function createSharedReplayStore({ setIfAbsent, prefix: keyPrefix = 'canary-receipt:' } = {}) {
+  if (typeof setIfAbsent !== 'function') throw new TypeError('setIfAbsent(key, ttlMs) is required.');
+  return {
+    async: true,
+    async use(id, expiresAtMs, nowMs) {
+      const stored = await setIfAbsent(keyPrefix + id, Math.max(1, Math.ceil(expiresAtMs - nowMs)));
+      if (typeof stored !== 'boolean') throw new TypeError('setIfAbsent must resolve to true or false.');
+      return stored;
+    },
+  };
+}
+
+/**
  * Build a verifier for one tool. `keys` are the published receipt keys: objects with `kid` and a
  * `publicKey` (PEM, JWK object or KeyObject), as returned by GET /api/receipts/keys.
  *
@@ -99,7 +118,7 @@ export function createReceiptVerifier({ keys, deployment, actions, replayStore =
   const allowed = actions === undefined ? null : new Set(Array.isArray(actions) ? actions : [actions]);
   if (typeof replayStore?.use !== 'function') throw new TypeError('replayStore needs a use(id, expiresAtMs, nowMs) function.');
 
-  return function verifyReceipt(receipt, body) {
+  const verifyReceipt = function verifyReceipt(receipt, body) {
     const { payload, signed, signature } = decodeReceipt(receipt);
     const publicKey = byId.get(payload.kid);
     if (!publicKey) throw new ReceiptError('Receipt was signed by an unknown key.');
@@ -115,9 +134,21 @@ export function createReceiptVerifier({ keys, deployment, actions, replayStore =
     if (Date.parse(payload.iat) > current + clockSkewMs) throw new ReceiptError('Receipt is not valid yet.');
     const expires = Date.parse(payload.exp);
     if (expires + clockSkewMs <= current) throw new ReceiptError('Receipt has expired.');
-    if (!replayStore.use(payload.id, expires + clockSkewMs, current)) throw new ReceiptError('Receipt was already used.');
+    const used = replayStore.use(payload.id, expires + clockSkewMs, current);
+    if (typeof used?.then === 'function') {
+      return used.then(fresh => {
+        if (!fresh) throw new ReceiptError('Receipt was already used.');
+        return payload;
+      });
+    }
+    if (!used) throw new ReceiptError('Receipt was already used.');
     return payload;
   };
+  if (!replayStore.async) return verifyReceipt;
+  // With a shared store every refusal is a rejected promise, so callers handle one shape.
+  const asyncVerify = async (receipt, body) => verifyReceipt(receipt, body);
+  asyncVerify.async = true;
+  return asyncVerify;
 }
 
 /** Fetch the published receipt keys from a Canary origin. */
@@ -139,11 +170,22 @@ export async function fetchReceiptKeys(baseUrl, { timeoutMs = 5_000 } = {}) {
  */
 export function checkRequestReceipt(verify, headers, body) {
   const header = headers?.['canary-receipt'] ?? (typeof headers?.get === 'function' ? headers.get('canary-receipt') : undefined);
-  if (!header) return { ok: false, status: 401, reason: 'A Canary receipt is required.' };
-  try {
-    return { ok: true, receipt: verify(String(header), body) };
-  } catch (error) {
+  if (!header) {
+    const missing = { ok: false, status: 401, reason: 'A Canary receipt is required.' };
+    return verify.async ? Promise.resolve(missing) : missing;
+  }
+  const refused = error => {
     if (error?.name !== 'ReceiptError') throw error;
     return { ok: false, status: 403, reason: error.message };
+  };
+  let receipt;
+  try {
+    receipt = verify(String(header), body);
+  } catch (error) {
+    const result = refused(error);
+    // An async verifier reports refusals as rejected promises; keep the same shape here.
+    return verify.async ? Promise.resolve(result) : result;
   }
+  if (typeof receipt?.then === 'function') return receipt.then(payload => ({ ok: true, receipt: payload }), refused);
+  return { ok: true, receipt };
 }

@@ -46,7 +46,19 @@ The verifier refuses a receipt when any of these hold:
 - it has expired, allowing two seconds of clock skew by default;
 - it was already used.
 
-The default replay store is in memory and per process. For several tool instances, pass a shared store whose `use(id, expiresAtMs, nowMs)` records an ID atomically. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
+The default replay store is in memory and per process. When several instances serve one tool, share the store, or a receipt used on one instance could be accepted again on another. `createSharedReplayStore` wraps any atomic "set if absent, with expiry" operation, and the verifier it builds is async:
+
+```js
+import { createSharedReplayStore } from 'canary-assurance-sdk/receipts';
+
+const replayStore = createSharedReplayStore({
+  setIfAbsent: async (key, ttlMs) => (await redis.set(key, '1', { NX: true, PX: ttlMs })) === 'OK',
+});
+const verify = createReceiptVerifier({ keys, deployment: 'support-assistant', replayStore });
+const check = await checkRequestReceipt(verify, request.headers, body);
+```
+
+A PostgreSQL `INSERT ... ON CONFLICT DO NOTHING` or a DynamoDB conditional put works the same way. In Python, pass `SharedReplayStore(set_if_absent)` as `replay_store`; it stays synchronous. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
 
 Receipts expire with the claim, within five seconds, so verify on arrival and do not queue receipts for later.
 

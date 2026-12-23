@@ -58,4 +58,4 @@ if not result["ok"]:
     return result["status"], result["reason"]                         # 401 without a receipt, 403 otherwise
 ```
 
-The verifier checks the Ed25519 signature, the SHA-256 of the body, the deployment and action, the expiry, and single use. The replay store is per process; pass a shared `replay_store` when several processes serve one tool. Register the tool in the [perimeter](https://github.com/bijit-ghosh/Canary/blob/main/docs/perimeter.md) and probe it to prove that it refuses direct calls.
+The verifier checks the Ed25519 signature, the SHA-256 of the body, the deployment and action, the expiry, and single use. The default replay store is per process. When several processes serve one tool, pass `replay_store=SharedReplayStore(set_if_absent)`, where `set_if_absent` atomically sets a key with a time to live, for example `lambda key, ttl: bool(redis.set(key, "1", nx=True, px=ttl))`. Register the tool in the [perimeter](https://github.com/bijit-ghosh/Canary/blob/main/docs/perimeter.md) and probe it to prove that it refuses direct calls.

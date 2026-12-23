@@ -128,6 +128,26 @@ class MemoryReplayStore:
             return True
 
 
+class SharedReplayStore:
+    """A replay store shared by every instance of a tool, so a receipt is accepted once across all of them.
+
+    ``set_if_absent(key, ttl_ms)`` must atomically store the key with that time to live and return True, or
+    return False if the key exists. With redis-py: ``lambda key, ttl: bool(r.set(key, "1", nx=True, px=ttl))``.
+    """
+
+    def __init__(self, set_if_absent: Callable[[str, int], bool], prefix: str = "canary-receipt:") -> None:
+        if not callable(set_if_absent):
+            raise TypeError("set_if_absent(key, ttl_ms) is required.")
+        self._set = set_if_absent
+        self._prefix = prefix
+
+    def use(self, receipt_id: str, expires_at_ms: float, now_ms: float) -> bool:
+        stored = self._set(self._prefix + receipt_id, max(1, int(expires_at_ms - now_ms + 0.999)))
+        if not isinstance(stored, bool):
+            raise TypeError("set_if_absent must return True or False.")
+        return stored
+
+
 def create_receipt_verifier(keys: Iterable[Mapping[str, Any]], *, deployment: str | None = None,
                             actions: str | Iterable[str] | None = None, replay_store: Any = None,
                             clock_skew_ms: int = 2_000,

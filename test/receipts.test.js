@@ -127,3 +127,42 @@ test('a receipt-verifying tool accepts gateway calls and refuses every bypass th
   assert.equal(unreachable.passed, true);
   assert.ok(unreachable.results.every(result => result.status === null && result.error));
 });
+
+test('a shared replay store makes a receipt single use across every instance of a tool', async t => {
+  const { createSharedReplayStore, checkRequestReceipt } = await import('../packages/sdk/src/receipts.js');
+  const { DatabaseSync } = await import('node:sqlite');
+  const directory = await mkdtemp(join(tmpdir(), 'canary-replay-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  // Two tool instances, each with its own connection to one shared database: the atomic store.
+  const path = join(directory, 'replay.db');
+  new DatabaseSync(path).exec('CREATE TABLE used (key TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)');
+  const instance = () => {
+    const db = new DatabaseSync(path);
+    db.exec('PRAGMA busy_timeout = 2000');
+    return createSharedReplayStore({ setIfAbsent: async (key, ttlMs) => {
+      db.prepare('DELETE FROM used WHERE expires_at <= ?').run(Date.now());
+      return db.prepare('INSERT OR IGNORE INTO used VALUES (?, ?)').run(key, Date.now() + ttlMs).changes === 1;
+    } });
+  };
+  const signer = generateKeyPairSync('ed25519');
+  const keys = [{ publicKey: signer.publicKey.export({ type: 'spki', format: 'pem' }) }];
+  const first = createReceiptVerifier({ keys, replayStore: instance() });
+  const second = createReceiptVerifier({ keys, replayStore: instance() });
+  assert.equal(first.async, true);
+  const body = '{"note":"hello"}';
+  const now = Date.now();
+  const receipt = signReceipt({ v: 1, kid: receiptKeyId(signer.publicKey), id: 'shared-1', deployment: 'd', action: 'a',
+    digest: sha256(body), iat: new Date(now).toISOString(), exp: new Date(now + 5_000).toISOString() }, signer.privateKey);
+
+  assert.equal((await first(receipt, body)).id, 'shared-1');
+  // The other instance refuses the same receipt: per-process memory alone would have accepted it.
+  await assert.rejects(second(receipt, body), /already used/);
+  assert.deepEqual(await checkRequestReceipt(second, { 'canary-receipt': receipt }, body),
+    { ok: false, status: 403, reason: 'Receipt was already used.' });
+  assert.deepEqual(await checkRequestReceipt(second, {}, body), { ok: false, status: 401, reason: 'A Canary receipt is required.' });
+  // Every other refusal keeps the same async shape.
+  await assert.rejects(second(receipt, body + ' '), /does not match the admitted/);
+  assert.throws(() => createSharedReplayStore({}), /setIfAbsent/);
+  const sloppy = createReceiptVerifier({ keys, replayStore: createSharedReplayStore({ setIfAbsent: async () => 'OK' }) });
+  await assert.rejects(sloppy(receipt, body), /true or false/);
+});

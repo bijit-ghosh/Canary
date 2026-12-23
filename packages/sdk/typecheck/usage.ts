@@ -43,3 +43,15 @@ const options: Options = {
   hooks: claudeAgentHooks({ client, scope, agent: 'a', actions: { Bash: 'run-shell' } }),
 };
 void z; void main; void agent; void graphTools; void options;
+
+// Receipt verification with a store shared across tool instances.
+import { checkRequestReceipt, createReceiptVerifier, createSharedReplayStore, type ReceiptPayload } from 'canary-assurance-sdk/receipts';
+const shared = createSharedReplayStore({ setIfAbsent: async (key: string, ttlMs: number) => key.length > 0 && ttlMs > 0 });
+const verifyShared = createReceiptVerifier({ keys: [{ publicKey: 'pem' }], replayStore: shared });
+async function sharedCheck(headers: Record<string, string>, body: string): Promise<ReceiptPayload | null> {
+  const payload: Promise<ReceiptPayload> = verifyShared('canary-receipt.v1.x.y', body);
+  void payload;
+  const result = await checkRequestReceipt(verifyShared, headers, body);
+  return result.ok ? result.receipt : null;
+}
+void sharedCheck;

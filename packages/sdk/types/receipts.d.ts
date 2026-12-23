@@ -28,6 +28,12 @@ export interface ReplayStore {
   use(id: string, expiresAtMs: number, nowMs: number): boolean;
 }
 
+/** A replay store shared by every instance of a tool. Its verifier is async. */
+export interface SharedReplayStore {
+  async: true;
+  use(id: string, expiresAtMs: number, nowMs: number): Promise<boolean>;
+}
+
 export interface ReceiptVerifierOptions {
   keys: PublishedReceiptKey[];
   deployment?: string;
@@ -40,9 +46,21 @@ export interface ReceiptVerifierOptions {
 /** Verify a receipt against the exact body bytes. Throws ReceiptError when the call must be refused. */
 export type ReceiptVerifier = (receipt: string, body: string | Uint8Array) => ReceiptPayload;
 
+/** A verifier backed by a shared replay store: resolves to the payload or rejects with ReceiptError. */
+export type AsyncReceiptVerifier = ((receipt: string, body: string | Uint8Array) => Promise<ReceiptPayload>) & { async: true };
+
+export declare function createReceiptVerifier(options: Omit<ReceiptVerifierOptions, 'replayStore'> & { replayStore: SharedReplayStore }): AsyncReceiptVerifier;
 export declare function createReceiptVerifier(options: ReceiptVerifierOptions): ReceiptVerifier;
+/** setIfAbsent must atomically store the key with the TTL and resolve true, or resolve false if it exists. */
+export declare function createSharedReplayStore(options: {
+  setIfAbsent(key: string, ttlMs: number): Promise<boolean>;
+  prefix?: string;
+}): SharedReplayStore;
 export declare function createMemoryReplayStore(options?: { maxEntries?: number }): ReplayStore;
 export declare function fetchReceiptKeys(baseUrl: string, options?: { timeoutMs?: number }): Promise<PublishedReceiptKey[]>;
+export declare function checkRequestReceipt(verify: AsyncReceiptVerifier,
+  headers: Record<string, string | string[] | undefined> | { get(name: string): string | null }, body: string | Uint8Array):
+  Promise<{ ok: true; receipt: ReceiptPayload } | { ok: false; status: 401 | 403; reason: string }>;
 export declare function checkRequestReceipt(verify: ReceiptVerifier,
   headers: Record<string, string | string[] | undefined> | { get(name: string): string | null }, body: string | Uint8Array):
   { ok: true; receipt: ReceiptPayload } | { ok: false; status: 401 | 403; reason: string };
