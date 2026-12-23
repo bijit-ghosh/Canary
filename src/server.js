@@ -234,13 +234,25 @@ const validationAttestation = validationAttestations({ db, sql, field, fail, now
   configuration: process.env.CANARY_VALIDATION_ATTESTATION });
 const profiles = assuranceProfiles({ db, sql, field, fail, now, record,
   attestationRequired: deployment => validationAttestation.required(deployment) });
-const advisories = advisoryAssessments({ db, sql, field, fail, now, record });
+// Whether the approval for an attempt was journaled after every entry of a kind for that attempt. Timestamps
+// have millisecond resolution; the journal is one total order, so it settles a tie exactly.
+function journaledAfter(eventId, kind) {
+  const pattern = '%"event_id":' + JSON.stringify(eventId).replace(/[\\%_]/g, character => '\\' + character) + '%';
+  const seqOf = journalKind => sql(`SELECT MAX(seq) AS seq FROM journal WHERE kind = ? AND data LIKE ? ESCAPE '\\'`)
+    .get(journalKind, pattern).seq;
+  const approved = seqOf('approval.recorded');
+  const latest = seqOf(kind);
+  return approved != null && latest != null && approved > latest;
+}
+const advisories = advisoryAssessments({ db, sql, field, fail, now, record,
+  approvedAfterEscalation: eventId => journaledAfter(eventId, 'advisory.recorded') });
 const evaluations = evaluationEvidence({ db, sql, fail, record });
 const interpretability = interpretabilityPlane({ db, sql, field, fail, now, record, principalLabel: () => {
   const principal = requestIdentity.getStore();
   return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
 } });
-const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id) });
+const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id),
+  approvedAfterReading: eventId => journaledAfter(eventId, 'probe.reading') });
 const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
 if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
 const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });

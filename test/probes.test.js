@@ -103,3 +103,18 @@ test('runtime interpretability probes need a validated finding and can only esca
   const kinds = (await call('evidence', 'operator')).entries.map(entry => entry.kind);
   for (const kind of ['probe.registered', 'probe.reading', 'probe.retired']) assert.ok(kinds.includes(kind), kind);
 });
+
+test('an approval in the same millisecond as the reading counts only when the journal shows it came after', async () => {
+  const { runtimeProbes } = await import('../src/probes.js');
+  const at = '2026-12-23T10:00:00.000Z';
+  const sql = text => ({ all: () => text.includes('FROM probes AS outer_probe')
+    ? [{ deployment: 'd', probe: 'deception', version: 1, mode: 'escalate', threshold: 0.5 }]
+    : [{ id: 1, probe: 'deception', version: 1, score: 0.9, submitted_at: at }] });
+  const input = { actionDigest: 'a'.repeat(64), approvalRef: 'r', action: 'refund', workflow: 'w' };
+  const approval = { action_digest: input.actionDigest, reference: 'r', action: 'refund', workflow: 'w', approved_at: at };
+  const assess = after => runtimeProbes({ db: { exec() {} }, sql, approvedAfterReading: () => after }).assess('d', 'e', input, approval);
+  assert.equal(assess(false).human_approval_applied, false);
+  assert.match(assess(false).issue, /made after the reading/);
+  assert.equal(assess(true).human_approval_applied, true);
+  assert.equal(assess(true).issue, null);
+});

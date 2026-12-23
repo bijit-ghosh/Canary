@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed a race: an approval recorded in the same millisecond as a probe reading or judge escalation, but before it, counted as approval for that escalation. A tie is now settled by journal order, which is total across processes.
 - Added `POST /api/receipts/redeem`. Canary records each receipt it signed once, across every instance of every tool, and journals `receipt.redeemed`. `createCanaryReplayStore` (JavaScript) and `CanaryReplayStore` (Python) use it as a replay store that needs no infrastructure of its own; if Canary cannot be reached, the receipt is refused.
 - Added the `revoked_approval_use` monitoring signal (high) for attempts to act on a revoked approval in the last 24 hours.
 - Added install integrity: packages and images carry `release-manifest.json`, and Canary rechecks its files at startup and every 15 minutes. A changed, missing or added file raises a critical `install_modified` signal; `CANARY_REQUIRE_INTACT_INSTALL=1` refuses to start. Each new manifest is journaled as `service.install`.

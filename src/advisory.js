@@ -7,7 +7,7 @@ import { riskLevels } from './assurance-profile.js';
 
 const hexDigest = /^[a-f0-9]{64}$/;
 
-export function advisoryAssessments({ db, sql, field, fail, now, record }) {
+export function advisoryAssessments({ db, sql, field, fail, now, record, approvedAfterEscalation = () => false }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS advisories (
       id INTEGER PRIMARY KEY, event_id TEXT NOT NULL, deployment TEXT NOT NULL,
@@ -85,7 +85,8 @@ export function advisoryAssessments({ db, sql, field, fail, now, record }) {
     const latestEscalation = escalated ? rows.at(-1).submitted_at : null;
     const approved = Boolean(approval && approval.action_digest === input.actionDigest &&
       approval.reference === input.approvalRef && approval.action === input.action &&
-      approval.workflow === input.workflow && approval.approved_at >= latestEscalation);
+      approval.workflow === input.workflow && (approval.approved_at > latestEscalation ||
+      (approval.approved_at === latestEscalation && approvedAfterEscalation(eventId))));
     let issue = null;
     if (profile.semanticReview === 'required') {
       if (incomplete) issue = 'Required semantic risk assessment is incomplete';
