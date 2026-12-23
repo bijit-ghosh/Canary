@@ -10,6 +10,8 @@
 //   CANARY_PROBE_RECEIPT_BODY  the exact body that receipt admitted, to test a straight replay (optional)
 //   CANARY_PROBE_BODY          JSON body to send (default {"probe":true})
 //   CANARY_PROBE_REPORT        file to write the JSON report to (optional)
+//   CANARY_PROBE_SYSTEM        perimeter system to record the report against (optional); needs
+//   CANARY_URL and CANARY_VERIFIER_KEY, and posts the unchanged report to /api/perimeter/probes
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { receiptKeyId, signReceipt } from '../packages/sdk/src/receipts.js';
@@ -62,5 +64,24 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   const text = JSON.stringify(report, null, 2);
   if (process.env.CANARY_PROBE_REPORT) writeFileSync(process.env.CANARY_PROBE_REPORT, text + '\n');
   console.log(text);
+  if (process.env.CANARY_PROBE_SYSTEM) {
+    if (!process.env.CANARY_URL || !process.env.CANARY_VERIFIER_KEY) {
+      console.error('Set CANARY_URL and CANARY_VERIFIER_KEY to record the report in the perimeter.');
+      process.exit(2);
+    }
+    const response = await fetch(new URL('/api/perimeter/probes', process.env.CANARY_URL), { method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.CANARY_VERIFIER_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system: process.env.CANARY_PROBE_SYSTEM, report }), signal: AbortSignal.timeout(10_000) })
+      .catch(error => {
+        console.error('Could not reach Canary to record the report: ' + (error.cause?.code ?? error.message));
+        process.exit(2);
+      });
+    const recorded = await response.json().catch(() => null);
+    if (!response.ok) {
+      console.error('Canary refused the report (' + response.status + '): ' + JSON.stringify(recorded));
+      process.exit(2);
+    }
+    console.error('Recorded in the perimeter as system ' + process.env.CANARY_PROBE_SYSTEM + '.');
+  }
   process.exitCode = report.passed ? 0 : 1;
 }

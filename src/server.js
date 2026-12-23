@@ -25,6 +25,7 @@ import { runtimeMonitor } from './runtime-monitor.js';
 import { evaluationEvidence, normalizeEvaluation } from './evaluation-evidence.js';
 import { interpretabilityPlane } from './interpretability.js';
 import { runtimeProbes } from './probes.js';
+import { enterprisePerimeter } from './perimeter.js';
 import { claimReceipts } from './receipts.js';
 import { createTelemetry, routeLabel } from './telemetry.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -237,6 +238,9 @@ const interpretability = interpretabilityPlane({ db, sql, field, fail, now, reco
   return principal ? (principal.id ? principal.role + ':' + principal.id : principal.role) : null;
 } });
 const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id) });
+const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
+if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
+const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });
 const monitor = runtimeMonitor({ db, sql, field, fail, now, record, openIncident: safety.openIncident,
   profileFor: deployment => profiles.current(deployment) });
 
@@ -622,6 +626,10 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, monitor.responses(field({ deployment: url.searchParams.get('deployment') ?? '' }, 'deployment')));
     }
+    if (request.method === 'GET' && path === '/api/perimeter') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, perimeter.view());
+    }
     if (request.method === 'GET' && path === '/api/probes') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const deployment = url.searchParams.get('deployment');
@@ -765,6 +773,8 @@ const server = createServer(async (request, response) => {
       '/api/advisories': ['advisor', body => ({ data: advisories.submit(body) })],
       '/api/probe-readings': ['advisor', body => ({ status: 201, data: probes.submit(body) })],
       '/api/probes': ['operator', body => ({ status: 201, data: probes.register(body) })],
+      '/api/perimeter/systems': ['operator', body => ({ status: 201, data: perimeter.register(body) })],
+      '/api/perimeter/probes': ['verifier', body => ({ status: 201, data: perimeter.submitProbe(body) })],
       '/api/probes/retire': ['operator', body => ({ data: probes.retire(body) })],
       '/api/interpretability/experiments': ['researcher', body => ({ data: interpretability.register(body) })],
       '/api/interpretability/results': ['researcher', body => ({ data: interpretability.report(body) })],

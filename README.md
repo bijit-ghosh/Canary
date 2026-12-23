@@ -52,6 +52,7 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 | 🗂️ | **Compliance and risk** | Versioned requirements mapped to action controls, with reviews that expire when versions or evidence age. [Register](docs/compliance.md) · [Risk](docs/risk.md) |
 | 🎯 | **Intent and cumulative limits** | Allowed-purpose rules backed by independent, digest-bound consent attestations. Rolling claim ceilings per deployment and agent across runs. [Intent](docs/intent-guardrails.md) · [Budgets](docs/claim-budgets.md) |
 | 🪪 | **Workload identity** | Route-scoped named keys, plus OIDC workload tokens verified against pinned issuer keys and subject mappings. [Identity](docs/identity.md) · [OIDC](docs/oidc.md) |
+| 🏰 | **Enterprise perimeter** | A register of every system inside the ring, with probe evidence that each refuses calls without a pass. It reports systems that are open, unverified or outside, and actions admitted for no known system. [Guide](docs/perimeter.md) |
 | 🧩 | **MCP and provider connectors** | The gateway speaks MCP. Node adapters cover OpenAI-style and Anthropic tool definitions. [Connectors](docs/mcp-connectors.md) |
 | 🔁 | **Counterfactual replay** | Replays bounded trace fixtures through the real policy simulator in CI, with an evidence report. [Replay](docs/trace-replay.md) |
 | 📊 | **Coverage and monitoring** | Per-deployment coverage of what is enforced, observing or assumed. Also prioritized signals and policy simulation, with webhook forwarding of alerts. [Coverage](docs/coverage-review.md) · [Monitoring](docs/monitoring.md) · [Webhooks](docs/alert-webhook.md) |
@@ -60,11 +61,14 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 
 ## How it works
 
-![Animated Canary architecture. Purple identifies model providers, teal identifies enterprise systems, gold identifies Canary, and blue traces the action from intent through audit export.](docs/assets/canary-architecture.gif)
+![Animated Canary architecture. Agents sit outside; Canary is a gold ring around the enterprise; an action crosses the edge, reaches a system with a single-use pass, a direct call is refused, and the assurance loop feeds back to the edge.](docs/assets/canary-architecture.gif)
 
-**Purple** model providers · **Teal** enterprise systems · **Gold** Canary platform · **Blue** end-to-end action and evidence flow
+**Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on is inside it, and every action crosses the ring in three layers:
+1. **The edge decides.** Identity, policy, judges and approval produce a single-use pass bound to the exact bytes, or a denial.
+2. **Every system checks the pass.** Tools verify the receipt themselves, and SaaS and data sit behind the gateway. The [perimeter register](docs/perimeter.md) proves with probes which systems refuse direct calls, and shows any that are open or still outside.
+3. **An assurance loop watches inside.** Outcomes, monitoring, incidents and the journal feed back into the edge.
 
-Canary has two planes:
+At the edge, Canary has two planes:
 - **The deterministic plane holds all authority.** It runs policy, scope, approvals, holds and ordered checks, then issues a single-use claim and a signed receipt bound to the exact bytes. The same state and the same bytes always give the same answer.
 - **The non-deterministic plane only advises.** A swarm of independent judges rates each action: pattern rules, a capability manifest, task consistency, session history and optional model judges such as Claude.
 
