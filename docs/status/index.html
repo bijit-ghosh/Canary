@@ -23,21 +23,21 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <main>
 <header>
   <p class="kicker">Board briefing</p>
-  <h1>Every known threat now has a named defender, and the build checks it</h1>
+  <h1>Canary now protects its own front door</h1>
   <p class="lead">Canary's architecture is now drawn from the product itself. Every one of its 65 software parts sits in one place in the diagram, and an automated check fails if the two ever drift apart. Drawing it this way exposed two gaps, and both are fixed. Tools written in Python can now check a Canary pass. Uncovered systems now raise alerts on the dashboard.</p>
-  <p class="meta">Updated <time datetime="2026-12-23T13:16:17Z">2026-12-23T13:16:17Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>12927613e783b60b5594e9ddb96749260f2f9e26</code></p>
+  <p class="meta">Updated <time datetime="2026-12-23T13:22:05Z">2026-12-23T13:22:05Z (UTC)</time> · Branch <code>claude/gallant-cray-dwq82z</code> · Reviewed source commit <code>e37520f584b7637ab80691f3821a13dd089859f5</code></p>
   <button id="print" type="button" hidden>Print or save as PDF</button>
 </header>
 
 <section aria-labelledby="sdks">
   <h2 id="sdks">What changed</h2>
   <ul>
-    <li><code>docs/assets/canary-in-15-seconds.gif</code> and <code>.mp4</code> show the three layers in a 15-second loop at the top of "How it works" in <code>README.md</code>, rendered from <code>docs/assets/canary-in-15-seconds.json</code>.</li>
-    <li><code>docs/architecture-map.json</code> now names which parts of Canary stop each of the 18 known threats in <code>docs/threat-model.md</code>.</li>
-    <li><code>scripts/architecture.js</code> fails the build if a threat has no defender or cites a test that does not exist, and writes a defence-in-depth table into <code>docs/architecture.md</code>.</li>
-    <li><code>packages/sdk/src/receipts.js</code> and <code>python/src/canary_assurance/receipts.py</code> let every copy of a tool share one record of used passes, so a pass works once across all of them.</li>
-    <li><code>docs/threat-model.md</code> adds two threats: an unknown system reachable without Canary, and a pass reused on another copy of a tool.</li>
-    <li><code>docs/assets/canary-reference-architecture.svg</code> gains a legend: what decides, what only advises, what enforces, what records.</li>
+    <li><code>src/access-guard.js</code> refuses a source that keeps failing to sign in, with a "try later" answer, even if it then presents a valid key. Other sources are unaffected.</li>
+    <li>The same module can cap each credential's request rate and flags any key that keeps trying actions outside its permissions.</li>
+    <li><code>src/monitoring.js</code> raises alerts for repeated failed sign-ins, keys probing outside their scope, rate-limited keys, and a receipt signing key older than 90 days.</li>
+    <li><code>src/server.js</code> gives every response a request ID, and can write a one-line access log that never holds payloads or keys.</li>
+    <li><code>docs/threat-model.md</code>: stolen keys, request floods and a leaked signing key now each have a second line of defence.</li>
+    <li><code>README.md</code> shows the 15-second architecture loop at the top of "How it works".</li>
   </ul>
 </section>
 
@@ -93,7 +93,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <path d="M 1564 747 C 1606 747, 1606 272, 1564 272" fill="none" stroke="#c99700" stroke-width="2.5" marker-end="url(#head-c99700)"/>
 <text transform="translate(1612 509.5) rotate(90)" font-size="12" font-weight="600" fill="#c99700" text-anchor="middle">holds, revocations, tighter policy</text>
 <rect x="40" y="856" width="1520" height="62" rx="14" fill="#e8f0fb" stroke="#4a78b8" stroke-width="1.5"/><text x="60" y="882" font-size="13" font-weight="800" fill="#163a6b" text-anchor="start" letter-spacing="1">EVIDENCE SPINE</text><text x="60" y="902" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">One tamper-evident record across every layer</text><text x="380" y="882" font-size="13.5" font-weight="700" fill="#163a6b" text-anchor="start">Journal and export</text><text x="380" y="902" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Hash chain, checkpoints, offline verifier</text><text x="766.6666666666667" y="882" font-size="13.5" font-weight="700" fill="#163a6b" text-anchor="start">Audit exchange</text><text x="766.6666666666667" y="902" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Checkpoints to external storage</text><text x="1153.3333333333335" y="882" font-size="13.5" font-weight="700" fill="#163a6b" text-anchor="start">Telemetry</text><text x="1153.3333333333335" y="902" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Prometheus metrics, OpenTelemetry traces</text>
-<rect x="40" y="932" width="1520" height="62" rx="14" fill="#eef1f4" stroke="#8796a5" stroke-width="1.5"/><text x="60" y="958" font-size="13" font-weight="800" fill="#2c3a47" text-anchor="start" letter-spacing="1">PLATFORM</text><text x="60" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">How Canary runs</text><text x="380" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">HTTP API and dashboard</text><text x="380" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Role-checked routes and operator console</text><text x="766.6666666666667" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">Storage</text><text x="766.6666666666667" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">SQLite, or PostgreSQL across processes</text><text x="1153.3333333333335" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">Release integrity</text><text x="1153.3333333333335" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Checksums, SBOMs, signed provenance</text>
+<rect x="40" y="932" width="1520" height="62" rx="14" fill="#eef1f4" stroke="#8796a5" stroke-width="1.5"/><text x="60" y="958" font-size="13" font-weight="800" fill="#2c3a47" text-anchor="start" letter-spacing="1">PLATFORM</text><text x="60" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">How Canary runs</text><text x="380" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">HTTP API and dashboard</text><text x="380" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Role-checked routes and operator console</text><text x="670" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">API protection</text><text x="670" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Sign-in throttling, rate limits, misuse alerts</text><text x="960" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">Storage</text><text x="960" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">SQLite, or PostgreSQL across processes</text><text x="1250" y="958" font-size="13.5" font-weight="700" fill="#2c3a47" text-anchor="start">Release integrity</text><text x="1250" y="978" font-size="12" font-weight="400" fill="#52606d" text-anchor="start">Checksums, SBOMs, signed provenance</text>
 </svg>
     <figcaption>Generated from the product's own map of its parts. If a part is added and not placed, the build fails.</figcaption>
   </figure>
@@ -102,19 +102,19 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
 <section aria-labelledby="changes">
   <h2 id="changes">Decisions and recommendations</h2>
   <div class="columns">
-    <div><h3>Decisions</h3><ul><li>Each threat is tied to the parts that stop it and the tests that prove it, so a gap fails the build instead of waiting for an audit.</li><li>Shared pass records use any store that can "set if absent, with expiry", such as Redis or PostgreSQL. Canary does not pick one.</li><li>A JavaScript tool with a shared store checks passes asynchronously. Existing single-process tools are unchanged.</li></ul></div>
-    <div><h3>Open recommendations</h3><ul><li>Walk a customer security team through the defence-in-depth table.</li><li>Ask a customer architect to review the capability map against their own systems.</li><li>Nine threats rely on a single layer; review which deserve a second line of defence.</li></ul></div>
+    <div><h3>Decisions</h3><ul><li>Repeated failed sign-ins are throttled by default. Per-key rate limits are opt-in, so existing integrations are not suddenly refused.</li><li>Protection counts are kept in memory and never written to the audit journal, so an attacker cannot grow the journal by failing requests.</li><li>The proxy's forwarded address is trusted only when an operator says exactly one trusted proxy sits in front.</li></ul></div>
+    <div><h3>Open recommendations</h3><ul><li>Turn on per-key rate limits for pilot customers once normal traffic levels are known.</li><li>Send the new access alerts to the security team's on-call channel.</li><li>Rotate receipt signing keys on a fixed schedule; the new alert is the reminder.</li></ul></div>
   </div>
 </section>
 
 <div class="columns">
   <section aria-labelledby="verification">
     <h2 id="verification">Verification</h2>
-    <p><span class="status verified">Verified.</span> The build check confirms that all 65 parts are placed, all 18 threats have a defender, and every cited test exists. A deliberately broken map, with a missing threat or an unknown part, is caught. Two copies of a tool sharing one store accepted a pass once and refused it on the second copy, in both JavaScript and Python. On SQLite 101 tests passed, with 5 skipped; SDK tests passed 17 of 17, with type checks clean; Python tests passed 17, with 3 skipped. On PostgreSQL, 7 of 8 full runs passed (103 passed, 2 skipped).</p>
+    <p><span class="status verified">Verified.</span> Against a running Canary: after 5 failed sign-ins from one address, a valid key from that address was refused while another address still worked. A key over its rate got "try later" with a wait time while other keys kept working. Keys probing outside their scope, failed sign-ins and an old signing key each raised the right alert, and the refusals appear in the metrics. Request IDs are echoed or created, and the access log held no query text, payload or key. On SQLite 105 tests passed, with 5 skipped; on PostgreSQL 108 passed, with 2 skipped; SDK tests passed 17 of 17. The architecture check places all 66 parts; 10 of 18 threats now have more than one line of defence.</p>
   </section>
   <section aria-labelledby="risks">
     <h2 id="risks">Unverified and risks</h2>
-    <p><span class="status unverified">Unverified.</span> One PostgreSQL run had a single test failure that did not repeat in 7 later full runs. Its cause is not known. No customer architect or security team has reviewed the threat table. The shared store is tested with a shared database file, not with Redis. Nine of 18 threats rely on one layer. The five unsafe actions from the last test round still get past the reviewers.</p>
+    <p><span class="status unverified">Unverified.</span> Limits are per server process: with several servers, each enforces its own. An attacker sharing an address with real users, such as an office network, can trigger the throttle for all of them until it expires. Default limits have not been tuned on real customer traffic. No customer security team has reviewed the threat table. The five unsafe actions from the last test round still get past the reviewers.</p>
   </section>
 </div>
 
@@ -122,8 +122,8 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <h2 id="decision">Next steps</h2>
   <ol>
     <li>Merge once CI passes.</li>
-    <li>Keep refining the architecture and the product until it is signed off.</li>
-    <li>Add a second layer of defence for the most serious single-layer threats.</li>
+    <li>Share protection limits across servers through the database for multi-server workspaces.</li>
+    <li>Add a second line of defence to the remaining single-layer threats.</li>
     <li>Save test set 5, then cover the five remaining reviewer misses.</li>
     <li>Set an Anthropic API key and configure npm and PyPI trusted publishing.</li>
   </ol>
@@ -133,12 +133,13 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
   <summary>Implementation references and history</summary>
   <h2>Change references</h2>
   <ul>
-    <li><code>test/architecture.test.js</code> fails when a threat has no defender, names an unknown part, or is missing from the threat model.</li>
-    <li><code>test/receipts.test.js</code> and <code>python/tests/test_receipts.py</code> prove a pass is accepted once across two copies of a tool.</li>
-    <li><code>docs/tool-boundary.md</code> and <code>python/README.md</code> show how to connect a shared store.</li>
+    <li><code>test/access-guard.test.js</code> covers throttling, rate limits, alerts, metrics, request IDs and the access log.</li>
+    <li><code>docs/identity.md</code>, <code>docs/observability.md</code>, <code>docs/operations.md</code> and <code>docs/monitoring.md</code> document the settings and alerts.</li>
+    <li><code>docs/architecture-map.json</code> places the new module on the platform layer as API protection.</li>
   </ul>
   <h2>History</h2>
   <ol>
+    <li><time datetime="2026-12-23T13:22:05Z">2026-12-23T13:22:05Z (UTC)</time> · Protected Canary&#39;s own API, added signing-key age alerts and request IDs at <code>e37520f</code>.</li>
     <li><time datetime="2026-12-23T13:16:17Z">2026-12-23T13:16:17Z (UTC)</time> · Added a 15-second architecture loop to the README at <code>1292761</code>.</li>
     <li><time datetime="2026-12-23T01:37:08Z">2026-12-23T01:37:08Z (UTC)</time> · Mapped every threat to the layers that stop it, and shared pass records across tool copies at <code>1d19a7b</code>.</li>
     <li><time datetime="2026-12-23T01:01:51Z">2026-12-23T01:01:51Z (UTC)</time> · Generated the architecture from a map of the code, and added Python pass checks and perimeter alerts, at <code>f1e1a5a</code>.</li>
@@ -148,7 +149,7 @@ table{border-collapse:collapse;width:100%;text-align:left;font-size:.9rem}td,th{
     <li><time datetime="2026-12-22T15:29:22Z">2026-12-22T15:29:22Z (UTC)</time> · Added the reviewer panel and tested it on 83 labeled agent actions at <code>3d32ba1</code>.</li>
     <li><time datetime="2026-12-22T14:21:02Z">2026-12-22T14:21:02Z (UTC)</time> · Fixed a database-call timing fault behind occasional CI failures at <code>3c1eb97</code>.</li>
     <li><time datetime="2026-12-22T14:12:31Z">2026-12-22T14:12:31Z (UTC)</time> · Made database outages fail closed and added the outage drill at <code>f0ccbed</code>.</li>
-    <li><time datetime="2026-12-22T14:00:16Z">2026-12-22T14:00:16Z (UTC)</time> · Added SCIM provisioning and single sign-on for people at <code>d14d85b</code>.</li>
+    
     
     
   </ol>

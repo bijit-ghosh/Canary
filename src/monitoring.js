@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], signingKey = null, asOf = new Date().toISOString() }) {
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
@@ -89,6 +89,16 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
     for (const item of perimeter.gaps.unmapped_observed_actions) {
       add('perimeter_unmapped_action', 'workspace', item.action, 'high', item.gates +
         ' admission(s) for an action no registered system serves. Register the system it reaches, or stop the action.');
+    }
+  }
+  // Canary's own API: key guessing, credentials probing beyond their scope, and rate-limited credentials.
+  for (const item of access) add(item.kind, 'workspace', item.subject, item.severity, item.detail);
+  // A long-lived receipt signing key widens the window in which a leaked key mints valid receipts.
+  if (signingKey?.since && signingKey.maxAgeDays > 0) {
+    const ageDays = (Date.parse(asOf) - Date.parse(signingKey.since)) / 86_400_000;
+    if (ageDays >= signingKey.maxAgeDays) {
+      add('receipt_key_age', 'workspace', signingKey.kid, 'medium', `The receipt signing key is ${Math.floor(ageDays)} days old ` +
+        `(limit ${signingKey.maxAgeDays}). Rotate it: publish the old public key until its receipts expire.`);
     }
   }
   signals.sort((a, b) => priorities.indexOf(a.severity) - priorities.indexOf(b.severity) || a.id.localeCompare(b.id));

@@ -77,3 +77,16 @@ client = CanaryClient(base_url, key, traceparent=current_traceparent)
 ```
 
 A value that is not a valid `traceparent` is not sent.
+
+## Request IDs and the access log
+
+Every response carries an `X-Request-Id` header. Canary echoes the caller's `X-Request-Id` when it is 1 to 64 letters, digits, `.`, `_`, `:` or `-`, and otherwise makes a new UUID, so callers cannot inject text into logs. Quote it in support requests.
+
+Set `CANARY_ACCESS_LOG=1` to write one JSON line per request to standard output:
+
+```json
+{"time":"2026-12-23T14:02:11.418Z","request_id":"ticket-42","method":"POST","route":"/api/gates","status":201,"duration_ms":3.4,"credential":"ingest:support-adapter","source":"10.0.4.17"}
+```
+
+The route is the template, as in metrics. The log never holds query strings, request bodies, keys or action bytes. `credential` is the role and credential name, or `null` when authentication failed.
+
