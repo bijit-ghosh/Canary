@@ -393,10 +393,31 @@ function renderAssurance(metrics) {
     ]), 'No deployment assurance activity yet.');
 }
 
+function renderPerimeter(perimeter) {
+  byId('perimeter-overview').hidden = !perimeter;
+  if (!perimeter) return;
+  const summary = perimeter.summary;
+  byId('perimeter-caption').textContent = summary.systems
+    ? summary.enforced + ' of ' + summary.systems + ' systems proven to refuse calls without a Canary pass · ' +
+      summary.open + ' open · ' + summary.unverified + ' unverified · ' + summary.outside + ' outside'
+    : 'No systems registered yet. Register each system agents can reach, then record a boundary probe for it.';
+  table('perimeter-results', ['System', 'Status', 'Actions', 'Evidence'],
+    perimeter.systems.map(system => [system.system + ' (' + system.kind + ', ' + system.enforcement + ', owner ' + system.owner + ')',
+      system.status, system.actions.join(', '),
+      (system.evidence ? 'Probed ' + new Date(system.evidence.probed_at).toLocaleString() + ' · ' : '') + system.reason]),
+    'No systems registered.');
+  const unmapped = perimeter.gaps.unmapped_observed_actions;
+  byId('perimeter-gaps').replaceChildren(...(unmapped.length
+    ? [element('p', 'Actions admitted for no registered system: ' +
+        unmapped.map(item => item.action + ' (' + item.gates + ')').join(', '), 'muted')]
+    : []));
+}
+
 async function load() {
   report = await api('dashboard');
   renderSafety();
   renderAssurance(report.assurance_metrics);
+  renderPerimeter(report.perimeter);
   const monitoring = report.monitoring;
   byId('monitoring-overview').hidden = !monitoring;
   if (monitoring) {

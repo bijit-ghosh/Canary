@@ -130,6 +130,6 @@ jobs:
           OTEL_SDK_DISABLED: 'true'
           OPENAI_AGENTS_DISABLE_TRACING: '1'
         run: |
-          pip install ".[langchain,openai-agents,crewai]" langgraph build
+          pip install ".[langchain,openai-agents,crewai,receipts]" langgraph build
           python -m unittest discover -s tests
           python -m build --outdir "$RUNNER_TEMP/dist"

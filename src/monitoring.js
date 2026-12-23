@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, asOf = new Date().toISOString() }) {
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
@@ -78,6 +78,18 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, asO
   for (const item of responses) {
     add('response_pending', item.deployment, item.id, 'critical',
       item.open + ' runtime response action(s) are unacknowledged or failed.');
+  }
+  // The enterprise perimeter is workspace-wide, so its signals use the deployment name "workspace".
+  if (perimeter) {
+    for (const system of perimeter.systems) {
+      if (system.status === 'open') add('perimeter_open', 'workspace', system.system, 'critical', system.reason);
+      else if (system.status === 'unverified') add('perimeter_unverified', 'workspace', system.system, 'medium', system.reason);
+      else if (system.status === 'outside') add('perimeter_outside', 'workspace', system.system, 'medium', system.reason);
+    }
+    for (const item of perimeter.gaps.unmapped_observed_actions) {
+      add('perimeter_unmapped_action', 'workspace', item.action, 'high', item.gates +
+        ' admission(s) for an action no registered system serves. Register the system it reaches, or stop the action.');
+    }
   }
   signals.sort((a, b) => priorities.indexOf(a.severity) - priorities.indexOf(b.severity) || a.id.localeCompare(b.id));
   return { as_of: asOf, outcome_grace_minutes: outcomeGraceMinutes, total: signals.length,

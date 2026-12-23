@@ -30,7 +30,7 @@ test('SBOMs are deterministic CycloneDX documents bound to the artifact hash', a
   const python = buildSbom('sdk-python', artifact);
   assert.equal(python.metadata.component.purl.startsWith('pkg:pypi/canary-assurance@'), true);
   assert.deepEqual(python.components.filter(component => component.scope === 'optional').map(component => component.name).sort(),
-    ['crewai', 'langchain-core', 'openai-agents']);
+    ['crewai', 'cryptography', 'langchain-core', 'openai-agents']);
   // Changing the artifact changes the serial number and hash.
   await writeFile(artifact, 'other bytes');
   assert.notEqual(buildSbom('service', artifact, { source: 'a'.repeat(40) }).serialNumber, service.serialNumber);

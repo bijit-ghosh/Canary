@@ -42,3 +42,20 @@ from canary_assurance.adapters.crewai import crewai_tools                # input
 ```
 
 `canonical_json` produces the same bytes as the JavaScript SDK, so an approval digest computed in one language matches admission in the other. The [SDK guide](https://github.com/bijit-ghosh/Canary/blob/main/docs/sdk.md) covers deployment registration, approvals and the enforcement boundary.
+
+## Verify receipts at the tool
+
+A Python tool can refuse any call that did not come through Canary. Install the extra, then check each request's `Canary-Receipt` header against its exact body bytes:
+
+```python
+# pip install "canary-assurance[receipts]"
+from canary_assurance.receipts import check_request_receipt, create_receipt_verifier, fetch_receipt_keys
+
+verify = create_receipt_verifier(fetch_receipt_keys("https://canary.example"), deployment="support-pilot",
+                                 actions=["issue_refund"])
+result = check_request_receipt(verify, request.headers, request.body)  # the raw bytes, before parsing
+if not result["ok"]:
+    return result["status"], result["reason"]                         # 401 without a receipt, 403 otherwise
+```
+
+The verifier checks the Ed25519 signature, the SHA-256 of the body, the deployment and action, the expiry, and single use. The replay store is per process; pass a shared `replay_store` when several processes serve one tool. Register the tool in the [perimeter](https://github.com/bijit-ghosh/Canary/blob/main/docs/perimeter.md) and probe it to prove that it refuses direct calls.

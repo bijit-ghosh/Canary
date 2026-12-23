@@ -82,6 +82,17 @@ test('the perimeter lists enterprise systems and proves which ones refuse calls 
     [['edit_page', 'outside'], ['update_contact', 'open']]);
   await call('perimeter', 'ingest', undefined, 403);
 
+  // The perimeter feeds monitoring, so an open system or an unmapped action raises an alert.
+  const monitoring = await call('monitoring', 'operator');
+  const perimeterSignals = monitoring.signals.filter(item => item.kind.startsWith('perimeter_'))
+    .map(item => [item.kind, item.subject, item.severity]);
+  assert.deepEqual(perimeterSignals.filter(item => item[0] !== 'perimeter_unmapped_action'),
+    [['perimeter_open', 'crm', 'critical'], ['perimeter_outside', 'wiki', 'medium']]);
+  assert.ok(perimeterSignals.some(item => item[0] === 'perimeter_unmapped_action' && item[1] === 'export_customers' && item[2] === 'high'));
+  assert.equal(monitoring.signals[0].kind, 'perimeter_open');
+  const dashboard = await call('dashboard', 'operator');
+  assert.equal(dashboard.perimeter.summary.open, 1);
+
   // A new version of a system needs new evidence: the old probe no longer counts.
   await call('perimeter/systems', 'operator', system('ledger', { endpoint: guarded, expectedVersion: 1 }), 201);
   view = await call('perimeter', 'verifier');

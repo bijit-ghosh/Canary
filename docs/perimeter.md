@@ -48,7 +48,7 @@ It also lists three gaps:
 - `unmapped_controlled_actions`: actions with a control but no registered system.
 - `exposed_actions`: actions whose weakest system is not `enforced`.
 
-Every registration and probe is written to the hash-chained journal.
+Every registration and probe is written to the hash-chained journal. Open systems, unmapped actions, and unverified or outside systems also appear as [monitoring signals](monitoring.md) under the deployment name `workspace`. The [alert webhook](alert-webhook.md) can forward them. The dashboard shows the perimeter in its own panel.
 
 ## What it is not
 
