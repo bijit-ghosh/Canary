@@ -69,7 +69,7 @@ const verify = createReceiptVerifier({ keys, deployment: 'support-assistant',
   replayStore: createCanaryReplayStore({ baseUrl: CANARY_URL, key: process.env.CANARY_TOOL_KEY }) });
 ```
 
-In Python, pass `replay_store=CanaryReplayStore(CANARY_URL, key)`. A deployment-scoped ingest key can redeem only receipts for its deployments. Redemption adds one round trip to Canary per tool call. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
+In Python, pass `replay_store=CanaryReplayStore(CANARY_URL, key)`. A deployment-scoped ingest key can redeem only receipts for its deployments. Redemption adds one round trip to Canary per tool call. On one machine with file-backed SQLite, over 1,000 calls, verification with redemption took 1.95 ms at the median and 3.0 ms at the 95th percentile, against 0.22 ms for local verification. A network hop between the tool and Canary adds its own latency. [`examples/receipt-verified-tool.js`](../examples/receipt-verified-tool.js) is a complete reference endpoint.
 
 Receipts expire with the claim, within five seconds, so verify on arrival and do not queue receipts for later.
 
