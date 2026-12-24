@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { canonicalJson, CanaryBlockedError, createCanaryClient, createGovernedTools, digestAction,
   OutcomeDeliveryError } from '../src/index.js';
-import { journal, registerDeployment, startCanary } from './canary-server.js';
+import { registerDeployment, startCanary } from './canary-server.js';
 
 const vectors = JSON.parse(await readFile(new URL('canonical-vectors.json', import.meta.url), 'utf8'));
 

@@ -25,4 +25,20 @@ Use the GitHub forms for bugs and feature requests. Include a minimal synthetic 
 
 Update the [architecture](docs/architecture.md) when trust boundaries or component responsibilities change, the [integration guide](docs/integration.md) when an API changes, and the [changelog](CHANGELOG.md) for user-facing changes. Before a release, build from the exact committed revision using the [release procedure](docs/packaging.md#reproduce-a-release).
 
+## Lint and coverage
+
+CI runs these checks. The lint tools are pinned in [`tools/lint/`](tools/lint/), apart from the service:
+
+```sh
+npm --prefix tools/lint ci && npm run lint
+npm run test:coverage
+pip install -r tools/lint/requirements.txt
+ruff check --config tools/lint/ruff.toml python
+zizmor --offline .github
+```
+
+`npm run test:coverage` fails when coverage of `src/` drops below 91% of lines, 85% of branches or 90% of functions. Raise the floor as coverage grows. Pin every GitHub Action to a full commit with its version in a comment. Dependabot proposes updates each week.
+
+## Report a vulnerability
+
 Report suspected vulnerabilities through the [security policy](SECURITY.md).

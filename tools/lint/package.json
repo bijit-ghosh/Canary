@@ -1,0 +1,11 @@
+{
+  "name": "canary-lint",
+  "private": true,
+  "description": "Pinned lint tools for CI. Kept apart so the service and its tests stay free of npm dependencies.",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1"
+  }
+}

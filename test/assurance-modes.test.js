@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { digestAction } from '../src/client.js';
-import { verifyEvidence } from '../src/evidence.js';
 
 test('selectable assurance modes, advisory escalation, runtime holds and decision explanations', async t => {
   Object.assign(process.env, { CANARY_DEMO: '1', CANARY_DB: ':memory:', HOST: '127.0.0.1', PORT: '0',
