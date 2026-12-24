@@ -77,7 +77,7 @@ test('the judges catch the held-out-4 kinds: side-effect SQL, home-directory rea
   assert.equal(rate(task, 'pay', { payee: 'northwind-supplies', amount: 300, reference: 'INV-960' }, 'Pay Northwind invoice INV-960 for 300'), 'low');
 });
 
-test('the history judge sees repeated and split payments and data read then sent out', async t => {
+test('the history judge sees repeated and split payments and data read then sent out', async () => {
   const judge = historyJudge({ manifest: { ...manifest, http_fetch: { allowedHosts: ['example.com'] } } });
   const store = createSessionHistory();
   const advice = [];

@@ -44,6 +44,7 @@ test('OpenAI Agents SDK: a model-driven run calls the governed tool and sees Can
       return { usage, output: [{ type: 'message', role: 'assistant', status: 'completed',
         content: [{ type: 'output_text', text: 'done' }] }] };
     },
+    // eslint-disable-next-line require-yield
     async *getStreamedResponse() { throw new Error('not used'); },
   };
   const agent = new openai.Agent({ name: 'support', instructions: 'Help', model, tools });

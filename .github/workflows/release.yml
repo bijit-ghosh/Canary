@@ -22,11 +22,14 @@ jobs:
       attestations: write
       packages: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@v6
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.13'
       - name: Test
@@ -62,22 +65,22 @@ jobs:
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
       - name: Attest build provenance for every artifact
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
-      - uses: actions/attest-sbom@v4
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.build.outputs.service }}
           sbom-path: ${{ steps.build.outputs.service_sbom }}
-      - uses: actions/attest-sbom@v4
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.build.outputs.sdk_js }}
           sbom-path: ${{ steps.build.outputs.sdk_js }}.cdx.json
-      - uses: actions/attest-sbom@v4
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.build.outputs.wheel }}
           sbom-path: ${{ steps.build.outputs.wheel }}.cdx.json
-      - uses: actions/attest-sbom@v4
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.build.outputs.sdist }}
           sbom-path: ${{ steps.build.outputs.sdist }}.cdx.json
@@ -85,8 +88,8 @@ jobs:
       - name: Name the container image
         id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: startsWith(github.ref, 'refs/tags/')
         with:
           registry: ghcr.io
@@ -94,7 +97,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build the container image
         id: container
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ startsWith(github.ref, 'refs/tags/') }}
@@ -103,7 +106,7 @@ jobs:
           provenance: mode=max
       - name: Attest the container image
         if: startsWith(github.ref, 'refs/tags/')
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.container.outputs.digest }}
@@ -113,12 +116,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          IMAGE_DIGEST: ${{ steps.container.outputs.digest }}
         run: |
           prerelease=
-          case "${{ steps.build.outputs.version }}" in *-*) prerelease=--prerelease ;; esac
+          case "${VERSION}" in *-*) prerelease=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "Canary $GITHUB_REF_NAME" $prerelease \
-            --notes "Verify these files with: gh attestation verify FILE --repo $GITHUB_REPOSITORY (see docs/release-verification.md). Container image: ${{ steps.image.outputs.name }}@${{ steps.container.outputs.digest }}"
-      - uses: actions/upload-artifact@v5
+            --notes "Verify these files with: gh attestation verify FILE --repo $GITHUB_REPOSITORY (see docs/release-verification.md). Container image: ${IMAGE_NAME}@${IMAGE_DIGEST}"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         with:
           name: release-dry-run

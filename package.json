@@ -9,6 +9,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=91 --test-coverage-branches=85 --test-coverage-functions=90",
+    "lint": "node tools/lint/node_modules/eslint/bin/eslint.js --config tools/lint/eslint.config.js .",
     "demo": "node src/server.js --demo",
     "quickstart": "node examples/quickstart.js",
     "verify:evidence": "node scripts/verify-evidence.js",

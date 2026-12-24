@@ -9,16 +9,42 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13'
+      - run: npm --prefix tools/lint ci
+      - run: pip install -r tools/lint/requirements.txt
+      - name: JavaScript
+        run: npm run lint
+      - name: Python
+        if: always()
+        run: ruff check --config tools/lint/ruff.toml python
+      - name: Workflows, including that every action is pinned to a commit
+        if: always()
+        run: zizmor --offline .github
+
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
       - run: node --check public/app.js
       - run: node scripts/check-doc-links.js
-      - run: npm test
+      - name: Tests with the coverage floor for src/
+        run: npm run test:coverage
       - run: npm run quickstart
       - run: npm pack --dry-run
       - run: docker build -t canary-assurance:ci .
@@ -57,11 +83,13 @@ jobs:
       CANARY_DATABASE_SCHEMA: auto
       CANARY_ALLOW_DISPOSABLE_SCHEMA: '1'
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.13'
       - run: npm test
@@ -79,9 +107,11 @@ jobs:
       - name: Multi-process benchmark smoke run
         run: node scripts/benchmark.js --processes 1,2 --requests 300 --sequential 50 > /dev/null
       - name: Database outage drill (restart PostgreSQL under load)
-        run: node scripts/outage-drill.js --disrupt "docker restart ${{ job.services.postgres.id }}" --seconds 30 --report outage-drill.json
+        run: node scripts/outage-drill.js --disrupt "docker restart ${POSTGRES_CONTAINER}" --seconds 30 --report outage-drill.json
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
       - if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: outage-drill
           path: outage-drill.json
@@ -96,8 +126,10 @@ jobs:
       matrix:
         node-version: ['20', '22', '24']
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: ${{ matrix.node-version }}
       - run: npm ci
@@ -117,11 +149,13 @@ jobs:
       matrix:
         python-version: ['3.10', '3.13']
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Core tests without optional frameworks

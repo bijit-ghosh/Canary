@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import { createCanaryClient, digestAction } from '../src/client.js';
+import { digestAction } from '../src/client.js';
 
 test('model profile reviews, restrictions, expiration, and revision govern execution', async t => {
   const initial = new Date('2026-01-01T12:00:00.000Z');

@@ -8,6 +8,18 @@ npm run quickstart
 node --check public/app.js
 ```
 
+CI also runs these checks. The lint tools are pinned in [`tools/lint/`](tools/lint/), apart from the service:
+
+```sh
+npm --prefix tools/lint ci && npm run lint
+npm run test:coverage
+pip install -r tools/lint/requirements.txt
+ruff check --config tools/lint/ruff.toml python
+zizmor --offline .github
+```
+
+`npm run test:coverage` fails when coverage of `src/` drops below 91% of lines, 85% of branches or 90% of functions. Raise the floor as coverage grows. Pin every GitHub Action to a full commit with its version in a comment. Dependabot proposes updates each week.
+
 The quickstart is an isolated end-to-end run with synthetic data. For dashboard work, run `npm run demo` and sign in at [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary.
 
 ## Find the right place
