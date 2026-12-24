@@ -241,8 +241,8 @@ Each threat in the [threat model](threat-model.md), with the capabilities that s
 | # | Threat | Edge | Inside | Assurance loop | Evidence | Platform | Proved by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T1 | An agent calls the tool directly and skips Canary | · | Receipt verification, Tool gateway, Perimeter register | Monitoring and alerts, Coverage review | · | · | `test/receipts.test.js` `test/gateway.test.js` `test/perimeter.test.js` `test/coverage.test.js` |
-| T2 | An admitted action is executed with different arguments | Single-use pass | Receipt verification, Governed runtime | · | · | · | `test/action-boundary.test.js` `test/runtime.test.js` `test/receipts.test.js` |
-| T3 | One authorization is replayed or claimed twice | Single-use pass | Receipt verification | · | · | Storage | `test/atomic-admission.test.js` `test/multi-process.test.js` `test/postgres.test.js` `test/receipts.test.js` |
+| T2 | An admitted action is executed with different arguments | Single-use pass | Receipt verification, Governed runtime | · | · | · | `test/admission-hardening.test.js` `test/action-boundary.test.js` `test/runtime.test.js` `test/receipts.test.js` |
+| T3 | One authorization is replayed or claimed twice | Single-use pass | Receipt verification | · | · | Storage | `test/admission-fuzz.test.js` `test/atomic-admission.test.js` `test/multi-process.test.js` `test/postgres.test.js` `test/receipts.test.js` |
 | T4 | An agent escalates authority by delegating to another agent | Agents and budgets | · | Monitoring and alerts | · | · | `test/delegation.test.js` `test/agents.test.js` |
 | T5 | A model judge or advisor is manipulated into approving | Advisory plane, Human approval | · | Monitoring and alerts | · | · | `test/advisory-isolation.test.js` `test/assurance-modes.test.js` `test/assurance-modes.test.js` |
 | T5b | A probe service reports false readings, or a weak probe is deployed | Advisory plane | · | Interpretability | · | · | `test/probes.test.js` |
@@ -250,7 +250,7 @@ Each threat in the [threat model](threat-model.md), with the capabilities that s
 | T7 | A stolen or over-broad credential is misused | Identity | · | Monitoring and alerts | · | API protection | `test/access-guard.test.js` `test/identity.test.js` `test/identity-rotation.test.js` `test/oidc.test.js` `test/deployment-scope.test.js` |
 | T8 | Someone edits or deletes journal history | · | · | Incidents and recovery | Journal and export, Audit exchange | · | `test/evidence.test.js` `test/recovery.test.js` |
 | T9 | Admission continues during an incident or on stale evidence | Admission engine | · | Monitoring and alerts, Incidents and recovery, Validation evidence | · | · | `test/safety.test.js` `test/emergency-hold.test.js` `test/runtime-monitor.test.js` |
-| T10 | Receipts are forged after the signing key leaks | Single-use pass | Receipt verification | Monitoring and alerts | · | · | `test/receipts.test.js` `test/access-guard.test.js` |
+| T10 | Receipts are forged after the signing key leaks | Single-use pass | Receipt verification | Monitoring and alerts | · | · | `test/admission-hardening.test.js` `test/receipts.test.js` `test/access-guard.test.js` |
 | T11 | Telemetry leaks sensitive content | · | · | Monitoring and alerts | Telemetry | · | `test/telemetry.test.js` `test/telemetry.test.js` |
 | T12 | Request floods or oversized bodies | · | Tool gateway | · | · | HTTP API and dashboard, API protection | `test/gateway.test.js` `test/access-guard.test.js` |
 | T13 | A tampered release or dependency | · | · | Monitoring and alerts | Journal and export | Release integrity | `test/sbom.test.js` `.github/workflows/release.yml` `test/integrity.test.js` |

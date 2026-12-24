@@ -41,7 +41,10 @@ export function claimReceipts({ db, sql, now, env = process.env }) {
     ? readFileSync(env.CANARY_RECEIPT_PREVIOUS_KEYS_FILE, 'utf8')
       .match(/-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----/g) ?? []
     : [];
-  const stored = sql('SELECT public_pem FROM receipt_keys').all().map(row => createPublicKey(row.public_pem));
+  // Once a key file is configured, a key generated in the database is retired: its private half is in every
+  // database backup, so it stays trusted only if the operator lists it as a previous key.
+  const stored = env.CANARY_RECEIPT_KEY_FILE ? []
+    : sql('SELECT public_pem FROM receipt_keys').all().map(row => createPublicKey(row.public_pem));
   const published = [publicKey, ...previous.map(pem => createPublicKey(pem)), ...stored]
     .map(key => ({ kid: receiptKeyId(key), alg: 'Ed25519', publicKey: key.export({ type: 'spki', format: 'pem' }) }))
     .filter((key, index, all) => all.findIndex(other => other.kid === key.kid) === index);

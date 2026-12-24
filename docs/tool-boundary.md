@@ -75,7 +75,7 @@ Receipts expire with the claim, within five seconds, so verify on arrival and do
 
 ### Keys
 
-Set `CANARY_RECEIPT_KEY_FILE` to a PKCS #8 PEM Ed25519 private key held outside the database. Without it, Canary generates a key on first start and stores it in its database, so database backups contain it. To rotate, publish the retired public key through `CANARY_RECEIPT_PREVIOUS_KEYS_FILE` (concatenated SPKI PEM) until its last receipts have expired. Canary raises a `receipt_key_age` signal when the signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`, 90 by default. With a key file, its age is the file's last modification time.
+Set `CANARY_RECEIPT_KEY_FILE` to a PKCS #8 PEM Ed25519 private key held outside the database. Without it, Canary generates a key on first start and stores it in its database, so database backups contain it. To rotate, publish the retired public key through `CANARY_RECEIPT_PREVIOUS_KEYS_FILE` (concatenated SPKI PEM) until its last receipts have expired. The same applies when you move from the generated key to a key file: Canary stops publishing the generated key at once, because database backups hold its private half. To keep verifying the last receipts it signed, save its public key from `GET /api/receipts/keys` first and list it as a previous key. Canary raises a `receipt_key_age` signal when the signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`, 90 by default. With a key file, its age is the file's last modification time.
 
 ## Boundary probe
 

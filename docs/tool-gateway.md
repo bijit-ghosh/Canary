@@ -23,7 +23,9 @@ The [MCP and provider connectors](mcp-connectors.md) use the same gateway enforc
 
 ## Argument rules and administration
 
-`payloadRules` (`CANARY_GATEWAY_PAYLOAD_RULES` in the reference script) accepts `requiredKeys`, `allowedKeys`, `maxStringLength` and `maxDepth`. The gateway checks the tool arguments against these rules before it requests admission, for both `/execute` and the MCP `canary_execute` tool. A violation returns 422 and does not use up a claim. These checks complement the digest binding; they do not replace validation by the tool itself.
+`payloadRules` (`CANARY_GATEWAY_PAYLOAD_RULES` in the reference script) accepts `requiredKeys`, `allowedKeys`, `maxStringLength` and `maxDepth`. The gateway checks the tool arguments against these rules before it requests admission, for both `/execute` and the MCP `canary_execute` tool. `maxStringLength` applies to property names as well as string values. A violation returns 422 and does not use up a claim. These checks complement the digest binding; they do not replace validation by the tool itself.
+
+With or without rules, the gateway refuses tool arguments that repeat a property name in one object, such as `{"amount":1,"amount":900}`, with a 400. Parsers disagree about which value wins, so the checked value might not be the one the tool uses. It also refuses text that is not exact UTF-8 or starts with a byte-order mark.
 
 An optional `adminKey` (`CANARY_GATEWAY_ADMIN_KEY`) must differ from the other gateway keys. It enables two routes:
 
