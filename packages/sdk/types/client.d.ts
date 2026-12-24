@@ -65,6 +65,15 @@ export interface CanaryClientOptions {
   traceparent?: string | (() => string | undefined);
 }
 
+export interface ResultScreenReport {
+  id: string;
+  deployment: string;
+  action: string;
+  verdict: 'flagged' | 'redacted' | 'marked' | 'withheld';
+  findings: string[];
+  redactions?: number;
+}
+
 export interface ProbeReadingRequest {
   id: string;
   deployment: string;
@@ -89,6 +98,8 @@ export interface CanaryClient {
   recordProbeReading(reading: ProbeReadingRequest): Promise<unknown>;
   /** Submit one judge's advice for an attempt (advisor credential). */
   advise(advice: AdviceRequest): Promise<unknown>;
+  /** Report what a result screen found for an attempt: kinds only, never the result (ingest credential). */
+  reportResultScreen(report: ResultScreenReport): Promise<unknown>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;

@@ -22,6 +22,9 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Access conflict (high) | A person provisioned through SCIM is in more than one Canary role group, so Canary grants them nothing. Remove one group. |
 | Dormant access (medium) | A person holds a role but has not signed in for `CANARY_DORMANT_ACCESS_DAYS` (90 by default), or since being provisioned. Needs single sign-on. |
 | Rate limited (medium) | A credential exceeded `CANARY_RATE_LIMIT_PER_MINUTE`. |
+| Tool result secret (high) | In the last day, a governed tool returned a credential to an agent; [result screening](result-screening.md) redacted it. Find out why the tool returns credentials, and rotate the credential. |
+| Tool result withheld (medium) | In the last day, result screening withheld one or more tool results from an agent, most often for text that looked like instructions. Review them with `GET /api/result-screens`. |
+| Control change pending (low) | A [control change](change-control.md) is waiting for a second operator. |
 | Receipt key age (medium) | The receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`. Rotate it as described in [keys](tool-boundary.md#keys). |
 
 The API returns the snapshot time, stable signal IDs, priority, total count, and up to 100 signals. An overdue outcome calls for reconciliation against the system of record. A late outcome clears that delivery gap when it is recorded, and Canary’s normal assessment and incident checks still apply. Use [alert webhook forwarding](alert-webhook.md) to poll the API and deliver severity-filtered summaries, or integrate your own incident destination.

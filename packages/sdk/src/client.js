@@ -88,6 +88,10 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
       return (await request('advisories', { id, deployment, actionDigest, assessor, assessorFamily, assessorVersion, risk,
         confidence, rationale, ...(evidence == null ? {} : { evidence }) })).result;
     },
+    /** Report what a result screen found for an attempt: kinds only, never the result (ingest credential). */
+    async reportResultScreen({ id, deployment, action, verdict, findings, redactions = 0 }) {
+      return (await request('result-screens', { id, deployment, action, verdict, findings, redactions })).result;
+    },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;
     },

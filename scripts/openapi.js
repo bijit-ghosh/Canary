@@ -68,6 +68,8 @@ const operations = [
   ['GET', '/api/probes', opver, 'Assurance', 'Registered probes.'],
   ['POST', '/api/probes/retire', R.op, 'Assurance', 'Retire a probe.'],
   ['POST', '/api/probe-readings', R.adv, 'Assurance', 'Submit a probe reading for an action.'],
+  ['POST', '/api/result-screens', R.ing, 'Assurance', 'Report what a result screen found in a tool result for a claimed attempt: verdict and finding kinds only, never the result.'],
+  ['GET', '/api/result-screens', read, 'Assurance', 'Result screen findings for a deployment (query: deployment), newest first.'],
   ['POST', '/api/assurance/profiles', R.op, 'Assurance', 'Configure which judges and probes a deployment requires.'],
   ['GET', '/api/assurance/coverage', read, 'Assurance', 'Coverage of required assurance.'],
   ['POST', '/api/model-assurance', R.op, 'Assurance', 'Publish a model assurance profile.'],

@@ -146,5 +146,11 @@ class CanaryClient:
             body["detail"] = detail
         return self._request("probe-readings", body)[1]
 
+    def report_result_screen(self, event_id: str, deployment: str, action: str, verdict: str, findings: list[str],
+                             redactions: int = 0) -> Any:
+        """Report what a result screen found for an attempt: kinds only, never the result. Needs the ingest credential."""
+        return self._request("result-screens", {"id": event_id, "deployment": deployment, "action": action,
+                                                "verdict": verdict, "findings": list(findings), "redactions": redactions})[1]
+
     def close_run(self, run_id: str) -> Any:
         return self._request("agent-runs/close", {"id": run_id})[1]
