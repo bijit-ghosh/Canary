@@ -670,14 +670,15 @@ const server = createServer(async (request, response) => {
       if (role !== 'ingest' && role !== 'operator') fail(403, 'An ingest or operator key is required.');
       const body = await jsonBody(request);
       const receipt = typeof body.receipt === 'string' ? body.receipt : fail(400, 'receipt must be a string.');
-      const redeemed = transaction(() => {
+      if (principal.expiresAt <= Date.now()) fail(401, 'A valid Canary access key is required.');
+      const redeemed = requestIdentity.run(principal, () => transaction(() => {
         const payload = receipts.redeem(receipt);
         if (principal.deployments && !principal.deployments.has(payload.deployment)) {
           fail(403, 'This credential is not scoped for the deployment.');
         }
         record(role, 'receipt.redeemed', { id: payload.id, deployment: payload.deployment, action: payload.action });
         return payload;
-      });
+      }));
       return send(200, { redeemed: true, id: redeemed.id, deployment: redeemed.deployment, action: redeemed.action });
     }
     if (request.method === 'GET' && path === '/api/access/review') {

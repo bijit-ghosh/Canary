@@ -16,6 +16,36 @@ class GatewayError extends Error {
   }
 }
 
+// JSON parsers disagree about a repeated property name: some keep the first value, some the last. The rules
+// below and a human reviewer could then judge one value while the tool acts on another, so refuse the text.
+// Expects text that JSON.parse has already accepted.
+function repeatsPropertyName(text) {
+  const open = [];
+  let candidate = null;
+  for (const [token] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\]:]/g)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '[') open.push(null);
+    else if (token === '}' || token === ']') open.pop();
+    else if (token === ':') {
+      // Compare decoded names: "a" and "\u0061" are the same property.
+      const name = JSON.parse(candidate);
+      if (open.at(-1).has(name)) return true;
+      open.at(-1).add(name);
+    } else candidate = token;
+  }
+  return false;
+}
+
+function parseArguments(text, message) {
+  let payload;
+  try { payload = JSON.parse(text); } catch { throw new GatewayError(400, message); }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new GatewayError(400, message);
+  // A lone surrogate has no UTF-8 form, so the dispatched bytes would differ from the checked text.
+  if (!text.isWellFormed()) throw new GatewayError(400, message);
+  if (repeatsPropertyName(text)) throw new GatewayError(400, 'Tool arguments repeat a property name.');
+  return payload;
+}
+
 // Target-specific argument rules checked before admission, so a malformed request never
 // consumes a claim. Digest equality alone does not prove the arguments make sense for the tool.
 function compilePayloadRules(rules) {
@@ -37,7 +67,8 @@ function compilePayloadRules(rules) {
       if (depth > (rules.maxDepth ?? 32)) return 'arguments nested too deeply';
       if (typeof value === 'string') return value.length > (rules.maxStringLength ?? Infinity) ? 'argument string too long' : null;
       if (value && typeof value === 'object') {
-        for (const item of Object.values(value)) {
+        for (const [name, item] of Object.entries(value)) {
+          if (name.length > (rules.maxStringLength ?? Infinity)) return 'argument name too long';
           const issue = walk(item, depth + 1);
           if (issue) return issue;
         }
@@ -46,6 +77,21 @@ function compilePayloadRules(rules) {
     };
     return walk(payload, 1);
   };
+}
+
+async function readBody(request, response, message) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > sizeLimit) {
+      response.setHeader('Connection', 'close');
+      request.resume();
+      throw new GatewayError(413, message);
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, targetKey,
@@ -147,9 +193,7 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
   const mcp = createMcpAdapter({
     async execute({ id, actionJson, approvalRef, runId, intent }) {
       if (!validAttemptId.test(id) || Buffer.byteLength(actionJson) > sizeLimit) throw new GatewayError(400, 'Invalid attempt.');
-      let payload;
-      try { payload = JSON.parse(actionJson); } catch { throw new GatewayError(400, 'Invalid tool JSON.'); }
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new GatewayError(400, 'Invalid tool JSON.');
+      const payload = parseArguments(actionJson, 'Invalid tool JSON.');
       // The same payload rules apply to MCP tool calls as to /execute, before any admission.
       const violation = checkPayload(payload);
       if (violation) throw new GatewayError(422, 'Tool arguments violate the gateway payload rules: ' + violation + '.');
@@ -158,6 +202,7 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
     },
     requestApproval({ id, actionJson, blastRadius, rollbackPlan }) {
       if (!validAttemptId.test(id)) throw new GatewayError(400, 'Invalid attempt.');
+      parseArguments(actionJson, 'Invalid tool JSON.');
       return canary.requestApproval({ id, deployment: scope.deployment, action, actionJson, blastRadius, rollbackPlan });
     },
     approvalStatus: ({ id }) => reviewStatus(id),
@@ -176,10 +221,9 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
         }
         if (request.method === 'GET' && request.url === '/admin/outbox') return send(200, status());
         if (request.method !== 'POST' || request.url !== '/admin/reconcile') throw new GatewayError(404, 'Route not found.');
-        const chunks = [];
-        for await (const chunk of request) chunks.push(chunk);
+        const bytes = await readBody(request, response, 'The reconciliation exceeds the gateway limit.');
         let body;
-        try { body = JSON.parse(Buffer.concat(chunks).toString()); }
+        try { body = JSON.parse(bytes.toString()); }
         catch { throw new GatewayError(400, 'Send a JSON body.'); }
         try { return send(200, resolve(body?.id, body?.outcome, body?.note)); }
         catch (error) { throw new GatewayError(error instanceof TypeError ? 400 : 404, error.message); }
@@ -209,31 +253,23 @@ export function createToolGateway({ canaryUrl, canaryKey, callerKey, targetUrl, 
       }
       if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json' ||
           request.headers['content-encoding']) throw new GatewayError(415, 'Send uncompressed JSON.');
-      const chunks = [];
-      let length = 0;
-      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-        length += chunk.length;
-        if (length > sizeLimit) {
-          response.setHeader('Connection', 'close');
-          request.resume();
-          throw new GatewayError(413, 'Tool arguments exceed the gateway limit.');
-        }
-        chunks.push(chunk);
-      }
-      const actionBytes = Buffer.concat(chunks);
+      const actionBytes = await readBody(request, response, 'Tool arguments exceed the gateway limit.');
       let payload;
       try {
-        payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(actionBytes));
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
-      } catch {
+        // Keep a byte-order mark in the text, where JSON.parse refuses it, rather than dropping it unseen.
+        let text;
+        try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(actionBytes); } catch { text = ''; }
+        payload = parseArguments(text, 'Tool arguments must be a UTF-8 JSON object.');
+      } catch (error) {
         if (mcpPath) return send(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Invalid JSON payload' } });
-        throw new GatewayError(400, 'Tool arguments must be a UTF-8 JSON object.');
+        throw error;
       }
       if (mcpPath) {
         const result = await mcp(payload);
         return send(result.status, result.body);
       }
       if (reviewPath) {
+        parseArguments(typeof payload.actionJson === 'string' ? payload.actionJson : '', 'Review request is invalid.');
         const review = await canary.requestApproval({ id, deployment: scope.deployment, action,
           actionJson: payload.actionJson, blastRadius: payload.blastRadius, rollbackPlan: payload.rollbackPlan });
         return send(202, review);
