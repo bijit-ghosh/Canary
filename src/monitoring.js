@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, asOf = new Date().toISOString() }) {
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
@@ -116,6 +116,10 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
         (files.length > 5 ? ` and ${files.length - 5} more` : ''));
     add('install_modified', 'workspace', 'install', 'critical', `Files Canary runs differ from release ` +
       `${install.version ?? 'unknown'} (${parts.join('; ')}). Treat the server as compromised until it is reinstalled from a verified release.`);
+  }
+  if (changes?.pending > 0) {
+    add('control_change_pending', 'workspace', 'change-control', 'low', `${changes.pending} control change(s) wait for a ` +
+      `second person; the oldest was proposed at ${changes.oldest_at}. Review them, or reject what is no longer wanted.`);
   }
   if (withheld > 0) {
     add('telemetry_withheld', 'workspace', 'telemetry', 'medium', `Canary withheld ${withheld} telemetry or log value(s) ` +

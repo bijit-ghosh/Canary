@@ -1163,6 +1163,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -1220,7 +1223,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       }
     },
     "/api/controls": {
@@ -1247,6 +1251,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -1304,7 +1311,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       }
     },
     "/api/claim-budgets": {
@@ -1331,6 +1339,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -1388,7 +1399,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiClaimBudgets",
@@ -1488,6 +1500,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -1545,7 +1560,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiIntentRules",
@@ -1813,6 +1829,84 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the role or deployment scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts or requests; see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage is unavailable; Canary fails closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-canary-change-control": "two-person"
+      }
+    },
+    "/api/pilots/profiles": {
+      "get": {
+        "operationId": "getApiPilotsProfiles",
+        "tags": [
+          "Policy"
+        ],
+        "summary": "Available pilot profiles.",
+        "x-canary-roles": [
+          "operator"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -1873,16 +1967,102 @@
         }
       }
     },
-    "/api/pilots/profiles": {
+    "/api/changes": {
       "get": {
-        "operationId": "getApiPilotsProfiles",
+        "operationId": "getApiChanges",
         "tags": [
           "Policy"
         ],
-        "summary": "Available pilot profiles.",
+        "summary": "Control changes: mode, routes under review, and the latest 100 with who proposed and decided each.",
+        "x-canary-roles": [
+          "operator",
+          "verifier",
+          "auditor"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credential.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the role or deployment scope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts or requests; see Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Storage is unavailable; Canary fails closed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/changes/decide": {
+      "post": {
+        "operationId": "postApiChangesDecide",
+        "tags": [
+          "Policy"
+        ],
+        "summary": "Approve or reject a pending control change. The approver must be a different named person; approval applies the stored request.",
         "x-canary-roles": [
           "operator"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2463,6 +2643,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -2520,7 +2703,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiAgents",
@@ -3032,6 +3216,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -3089,7 +3276,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiProbes",
@@ -3189,6 +3377,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -3246,7 +3437,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       }
     },
     "/api/probe-readings": {
@@ -3357,6 +3549,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -3414,7 +3609,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       }
     },
     "/api/assurance/coverage": {
@@ -3517,6 +3713,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -3574,7 +3773,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiModelAssurance",
@@ -4574,6 +4774,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -4631,7 +4834,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       }
     },
     "/api/perimeter/probes": {
@@ -6122,6 +6326,9 @@
           "200": {
             "description": "OK"
           },
+          "202": {
+            "description": "Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change."
+          },
           "400": {
             "description": "Invalid request.",
             "content": {
@@ -6179,7 +6386,8 @@
               }
             }
           }
-        }
+        },
+        "x-canary-change-control": "two-person"
       },
       "get": {
         "operationId": "getApiComplianceRequirements",

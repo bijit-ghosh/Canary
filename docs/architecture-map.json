@@ -1,6 +1,6 @@
 {
   "format": "canary-architecture-map.v1",
-  "note": "Every product module sits in exactly one capability. scripts/architecture.js checks this file against the code and regenerates the reference diagram and the capability table in docs/architecture.md. The threats object names the capabilities that defend against each threat in docs/threat-model.md; the checker verifies both, and that the tests cited as evidence exist.",
+  "note": "Every product module sits in exactly one capability. People, enterprise systems and gaps carry no modules: enterprise systems name the capabilities that connect to them in via. scripts/architecture.js checks this file against the code and regenerates the reference diagram and the capability table in docs/architecture.md. The threats object names the capabilities that defend against each threat in docs/threat-model.md; the checker verifies both, and that the tests cited as evidence exist.",
   "layers": [
     {
       "id": "outside",
@@ -48,8 +48,74 @@
       ]
     },
     {
+      "id": "people",
+      "name": "People",
+      "tagline": "Who runs, approves and checks Canary: every role is a named key or an SSO sign-in",
+      "capabilities": [
+        {
+          "name": "Operators",
+          "kind": "actor",
+          "summary": "Run the controls; a second operator approves each change in two-person mode",
+          "modules": [],
+          "guide": "operations.md"
+        },
+        {
+          "name": "Approvers",
+          "kind": "actor",
+          "summary": "Decide held actions on their exact bytes, with quorum",
+          "modules": [],
+          "guide": "human-approval.md"
+        },
+        {
+          "name": "Verifiers",
+          "kind": "actor",
+          "summary": "Validate deployments, run perimeter probes, resolve incidents",
+          "modules": [],
+          "guide": "validation-attestation.md"
+        },
+        {
+          "name": "Auditors",
+          "kind": "actor",
+          "summary": "Read the journal and verify it offline",
+          "modules": [],
+          "guide": "evidence-verification.md"
+        },
+        {
+          "name": "Researchers",
+          "kind": "actor",
+          "summary": "Preregister and report interpretability studies",
+          "modules": [],
+          "guide": "interpretability.md"
+        }
+      ]
+    },
+    {
+      "id": "control",
+      "name": "Control plane",
+      "tagline": "How Canary's own rules change: versioned, journaled, and two-person when enabled",
+      "capabilities": [
+        {
+          "name": "Change control",
+          "summary": "A second named operator approves every change to the controls; containment stays immediate",
+          "modules": [
+            "src/change-control.js"
+          ],
+          "guide": "change-control.md"
+        },
+        {
+          "name": "Profiles and pilots",
+          "summary": "Assurance profiles and sector pilot presets that set many controls at once",
+          "modules": [
+            "src/assurance-profile.js",
+            "src/pilot.js"
+          ],
+          "guide": "assurance-modes.md"
+        }
+      ]
+    },
+    {
       "id": "edge",
-      "name": "1 · Edge",
+      "name": "1 \u00b7 Edge",
       "tagline": "Decides every action that crosses the ring",
       "capabilities": [
         {
@@ -67,8 +133,7 @@
           "name": "Admission engine",
           "summary": "15 ordered checks; first failure decides",
           "modules": [
-            "src/safety.js",
-            "src/assurance-profile.js"
+            "src/safety.js"
           ],
           "guide": "responsible-scaling.md"
         },
@@ -120,7 +185,7 @@
     },
     {
       "id": "inside",
-      "name": "2 · Inside the ring",
+      "name": "2 \u00b7 Inside the ring",
       "tagline": "Every system checks the pass itself",
       "capabilities": [
         {
@@ -170,7 +235,7 @@
     },
     {
       "id": "loop",
-      "name": "3 · Assurance loop",
+      "name": "3 \u00b7 Assurance loop",
       "tagline": "Watches what happens inside and tightens the edge",
       "capabilities": [
         {
@@ -211,11 +276,10 @@
         },
         {
           "name": "Risk and compliance",
-          "summary": "Registers, packs, sector pilots",
+          "summary": "Risk registers and compliance packs",
           "modules": [
             "src/risk.js",
-            "src/compliance.js",
-            "src/pilot.js"
+            "src/compliance.js"
           ],
           "guide": "compliance.md"
         },
@@ -305,6 +369,103 @@
             "src/integrity.js"
           ],
           "guide": "release-verification.md"
+        }
+      ]
+    },
+    {
+      "id": "integrations",
+      "name": "Enterprise systems Canary connects to",
+      "tagline": "Run by you; Canary ships the connector",
+      "capabilities": [
+        {
+          "name": "Identity provider",
+          "kind": "external",
+          "summary": "OIDC workload identity, SSO sign-in and SCIM provisioning",
+          "via": [
+            "Identity"
+          ],
+          "modules": [],
+          "guide": "oidc.md"
+        },
+        {
+          "name": "Security operations",
+          "kind": "external",
+          "summary": "Alert webhooks to SIEM and on-call; OpenTelemetry and Prometheus",
+          "via": [
+            "Monitoring and alerts",
+            "Telemetry"
+          ],
+          "modules": [],
+          "guide": "alert-webhook.md"
+        },
+        {
+          "name": "Key management",
+          "kind": "external",
+          "summary": "The receipt signing key, as a file your secret store provides",
+          "via": [
+            "Single-use pass"
+          ],
+          "modules": [],
+          "guide": "operations.md"
+        },
+        {
+          "name": "Write-once audit storage",
+          "kind": "external",
+          "summary": "Journal checkpoints anchored outside Canary",
+          "via": [
+            "Audit exchange"
+          ],
+          "modules": [],
+          "guide": "audit-exchange.md"
+        },
+        {
+          "name": "CI and release pipeline",
+          "kind": "external",
+          "summary": "Trace replay and policy regressions in CI; verified releases",
+          "via": [
+            "Coverage review",
+            "Release integrity"
+          ],
+          "modules": [],
+          "guide": "trace-replay.md"
+        },
+        {
+          "name": "GRC and risk tools",
+          "kind": "external",
+          "summary": "Risk registers and compliance packs to export",
+          "via": [
+            "Risk and compliance"
+          ],
+          "modules": [],
+          "guide": "compliance.md"
+        }
+      ]
+    },
+    {
+      "id": "gaps",
+      "name": "Not covered yet",
+      "tagline": "Outside what Canary governs today; plan for these separately",
+      "capabilities": [
+        {
+          "name": "What agents read",
+          "kind": "gap",
+          "summary": "Retrieval, memory and prompts are not governed; Canary governs what agents do",
+          "modules": [],
+          "guide": "threat-model.md"
+        },
+        {
+          "name": "Tool results",
+          "kind": "gap",
+          "summary": "Results returned to agents are not screened for secrets or injected instructions",
+          "modules": [],
+          "guide": "tool-boundary.md"
+        },
+        {
+          "name": "Availability across regions",
+          "kind": "gap",
+          "summary": "One database; failover across regions is PostgreSQL replication you run",
+          "modules": [],
+          "guide": "postgres.md"
         }
       ]
     }
@@ -402,6 +563,11 @@
       "Receipt verification",
       "Single-use pass",
       "Journal and export"
+    ],
+    "T18": [
+      "Change control",
+      "Journal and export",
+      "Monitoring and alerts"
     ]
   }
 }

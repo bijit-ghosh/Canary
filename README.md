@@ -53,6 +53,7 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 | 🎯 | **Intent and cumulative limits** | Allowed-purpose rules backed by independent, digest-bound consent attestations. Rolling claim ceilings per deployment and agent across runs. [Intent](docs/intent-guardrails.md) · [Budgets](docs/claim-budgets.md) |
 | 🪪 | **Workload identity** | Route-scoped named keys, plus OIDC workload tokens verified against pinned issuer keys and subject mappings. [Identity](docs/identity.md) · [OIDC](docs/oidc.md) |
 | 🛡️ | **API protection** | Throttles sources that keep failing sign-in, can cap each credential's request rate, and alerts on keys probing outside their scope and on aging receipt keys. Request IDs and an optional access log with no payloads or keys. [Protect Canary's API](docs/identity.md#protect-canarys-own-api) · [Access log](docs/observability.md#request-ids-and-the-access-log) |
+| 👥 | **Two-person control changes** | With `CANARY_CONTROL_CHANGES=two-person`, a change to policies, controls, intent rules, budgets, agent revisions, profiles, probes or the perimeter register waits for a second named operator, and the journal names both. Containment stays immediate. [Guide](docs/change-control.md) |
 | 🏰 | **Enterprise perimeter** | A register of every system inside the ring, with probe evidence that each refuses calls without a pass. It reports systems that are open, unverified or outside, and actions admitted for no known system. [Guide](docs/perimeter.md) |
 | 🧩 | **MCP and provider connectors** | The gateway speaks MCP. Node adapters cover OpenAI-style and Anthropic tool definitions. [Connectors](docs/mcp-connectors.md) |
 | 🔁 | **Counterfactual replay** | Replays bounded trace fixtures through the real policy simulator in CI, with an evidence report. [Replay](docs/trace-replay.md) |
@@ -66,7 +67,7 @@ Advice from models, judges and monitors can **add** a denial, an escalation or a
 
 [Interactive explorer: play an action through the ring, trace a threat, open any part](docs/explorer/index.html) · [Watch one action cross the ring](docs/assets/canary-architecture.gif) · [Capability map: every module in its layer](docs/architecture.md#capability-map)
 
-**Canary sits around the enterprise, not after it.** Agents and models are outside the ring. Every system they can act on is inside it, and every action crosses the ring in three layers:
+**Canary sits around the enterprise, not after it.** People govern it through a control plane, where changes to its own rules can require two people. Agents and models are outside the ring. Every system they can act on is inside it, and every action crosses the ring in three layers:
 1. **The edge decides.** Identity, policy, judges and approval produce a single-use pass bound to the exact bytes, or a denial.
 2. **Every system checks the pass.** Tools verify the receipt themselves, and SaaS and data sit behind the gateway. The [perimeter register](docs/perimeter.md) proves with probes which systems refuse direct calls, and shows any that are open or still outside.
 3. **An assurance loop watches inside.** Outcomes, monitoring, incidents and the journal feed back into the edge.

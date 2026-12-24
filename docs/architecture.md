@@ -28,8 +28,15 @@ Module paths are shortened: `sdk/` is `packages/sdk/src/` and `py/` is `python/s
 | Outside the ring | JavaScript SDK | Gate, claim and report from any Node agent | `sdk/client.js` `sdk/canonical.js` `sdk/index.js` | [sdk](sdk.md) |
 | Outside the ring | Framework adapters | Claude Agent SDK, OpenAI Agents, LangChain | `sdk/adapters/claude-agent-sdk.js` `sdk/adapters/openai-agents.js` `sdk/adapters/langchain.js` `sdk/adapters/shared.js` `sdk/tools.js` | [sdk](sdk.md) |
 | Outside the ring | Python SDK | LangChain, LangGraph, CrewAI, OpenAI Agents | `py/__init__.py` `py/client.py` `py/canonical.py` `py/tools.py` `py/adapters/__init__.py` `py/adapters/_shared.py` `py/adapters/langchain.py` `py/adapters/openai_agents.py` `py/adapters/crewai.py` | [sdk](sdk.md) |
+| People | Operators | Run the controls; a second operator approves each change in two-person mode | A role | [operations](operations.md) |
+| People | Approvers | Decide held actions on their exact bytes, with quorum | A role | [human-approval](human-approval.md) |
+| People | Verifiers | Validate deployments, run perimeter probes, resolve incidents | A role | [validation-attestation](validation-attestation.md) |
+| People | Auditors | Read the journal and verify it offline | A role | [evidence-verification](evidence-verification.md) |
+| People | Researchers | Preregister and report interpretability studies | A role | [interpretability](interpretability.md) |
+| Control plane | Change control | A second named operator approves every change to the controls; containment stays immediate | `src/change-control.js` | [change-control](change-control.md) |
+| Control plane | Profiles and pilots | Assurance profiles and sector pilot presets that set many controls at once | `src/assurance-profile.js` `src/pilot.js` | [assurance-modes](assurance-modes.md) |
 | 1 · Edge | Identity | Named keys, OIDC workloads, SSO, SCIM | `src/identity.js` `src/oidc.js` `src/sso.js` `src/scim.js` | [identity](identity.md) |
-| 1 · Edge | Admission engine | 15 ordered checks; first failure decides | `src/safety.js` `src/assurance-profile.js` | [responsible-scaling](responsible-scaling.md) |
+| 1 · Edge | Admission engine | 15 ordered checks; first failure decides | `src/safety.js` | [responsible-scaling](responsible-scaling.md) |
 | 1 · Edge | Agents and budgets | Revisions, delegation, claim ceilings | `src/agents.js` `src/claim-budgets.js` | [agent-inventory](agent-inventory.md) |
 | 1 · Edge | Intent and consent | Purpose rules with digest-bound attestations | `src/intent.js` | [intent-guardrails](intent-guardrails.md) |
 | 1 · Edge | Human approval | Exact bytes, quorum, revocation | `src/approval-queue.js` | [human-approval](human-approval.md) |
@@ -44,7 +51,7 @@ Module paths are shortened: `sdk/` is `packages/sdk/src/` and `py/` is `python/s
 | 3 · Assurance loop | Incidents and recovery | Holds, containment, verified release | `src/recovery.js` | [emergency-hold](emergency-hold.md) |
 | 3 · Assurance loop | Validation evidence | Signed evaluations, freshness, model assurance | `src/validation-attestation.js` `src/evaluation-evidence.js` `src/model-assurance.js` | [validation-attestation](validation-attestation.md) |
 | 3 · Assurance loop | Interpretability | Preregistered findings, independent review | `src/interpretability.js` | [interpretability](interpretability.md) |
-| 3 · Assurance loop | Risk and compliance | Registers, packs, sector pilots | `src/risk.js` `src/compliance.js` `src/pilot.js` | [compliance](compliance.md) |
+| 3 · Assurance loop | Risk and compliance | Risk registers and compliance packs | `src/risk.js` `src/compliance.js` | [compliance](compliance.md) |
 | 3 · Assurance loop | Coverage review | Reconcile systems of record, policy regressions | `src/coverage.js` | [coverage-review](coverage-review.md) |
 | Evidence spine | Journal and export | Hash chain, checkpoints, offline verifier | `src/evidence.js` | [evidence-verification](evidence-verification.md) |
 | Evidence spine | Audit exchange | Checkpoints to external storage | `src/audit-exchange.js` | [audit-exchange](audit-exchange.md) |
@@ -53,8 +60,32 @@ Module paths are shortened: `sdk/` is `packages/sdk/src/` and `py/` is `python/s
 | Platform | API protection | Sign-in throttling, rate limits, misuse alerts | `src/access-guard.js` | [identity](identity.md) |
 | Platform | Storage | SQLite, or PostgreSQL across processes | `src/storage/index.js` `src/storage/dialect.js` `src/storage/postgres.js` `src/storage/pg-wire.js` `src/storage/pg-worker.js` | [postgres](postgres.md) |
 | Platform | Release integrity | Checksums, SBOMs, signed provenance | `scripts/sbom.js` `scripts/package-release.sh` `.github/workflows/release.yml` `src/integrity.js` | [release-verification](release-verification.md) |
+| Enterprise systems Canary connects to | Identity provider | OIDC workload identity, SSO sign-in and SCIM provisioning | Connects through Identity | [oidc](oidc.md) |
+| Enterprise systems Canary connects to | Security operations | Alert webhooks to SIEM and on-call; OpenTelemetry and Prometheus | Connects through Monitoring and alerts, Telemetry | [alert-webhook](alert-webhook.md) |
+| Enterprise systems Canary connects to | Key management | The receipt signing key, as a file your secret store provides | Connects through Single-use pass | [operations](operations.md) |
+| Enterprise systems Canary connects to | Write-once audit storage | Journal checkpoints anchored outside Canary | Connects through Audit exchange | [audit-exchange](audit-exchange.md) |
+| Enterprise systems Canary connects to | CI and release pipeline | Trace replay and policy regressions in CI; verified releases | Connects through Coverage review, Release integrity | [trace-replay](trace-replay.md) |
+| Enterprise systems Canary connects to | GRC and risk tools | Risk registers and compliance packs to export | Connects through Risk and compliance | [compliance](compliance.md) |
+| Not covered yet | What agents read | Retrieval, memory and prompts are not governed; Canary governs what agents do | Not covered | [threat-model](threat-model.md) |
+| Not covered yet | Tool results | Results returned to agents are not screened for secrets or injected instructions | Not covered | [tool-boundary](tool-boundary.md) |
+| Not covered yet | Availability across regions | One database; failover across regions is PostgreSQL replication you run | Not covered | [postgres](postgres.md) |
 
 <!-- capability-map:end -->
+
+## People and the control plane
+
+**People govern Canary.** Five roles appear on the diagram:
+- **Operators** run the controls.
+- **Approvers** decide held actions on their exact bytes.
+- **Verifiers** validate deployments, probe the perimeter and resolve incidents.
+- **Auditors** read and verify the journal.
+- **Researchers** run interpretability studies.
+
+Each role is a [named key or an SSO sign-in](identity.md), and the journal attributes every action to it.
+
+**The control plane is how Canary's own rules change.** Policies, action controls, intent rules, budgets, agent revisions, probes and the perimeter register are all versioned and journaled. [Assurance profiles and pilot presets](assurance-modes.md) set many of them at once.
+
+With [two-person change control](change-control.md), each change to them waits for a second named operator before it applies, so one stolen key or one mistake cannot loosen them. Containment stays immediate, because an incident must never wait for a colleague. This is threat T18 in the defence matrix.
 
 ## Layer 1: the edge
 
@@ -217,6 +248,26 @@ The loop turns what happened into what is allowed next.
 
 Every layer writes to one hash-chained journal, in the same transaction as the change it records. Auditors export it, and the offline verifier checks it against an independently held checkpoint. Checkpoints can be anchored externally and exchanged through the [audit exchange](audit-exchange.md). See [evidence verification](evidence-verification.md). [Telemetry](observability.md) exposes Prometheus metrics and OpenTelemetry traces without action bytes.
 
+## Enterprise systems Canary connects to
+
+Canary does not replace the systems an enterprise already runs; it connects to them. Each one on the right of the diagram names the capability that ships its connector:
+
+| Your system | What flows | Connector |
+| --- | --- | --- |
+| Identity provider | OIDC workload identity, SSO sign-in, SCIM provisioning and deprovisioning | Identity ([OIDC](oidc.md), [SSO](sso.md)) |
+| Security operations | Prioritized alerts as webhooks to a SIEM or on-call tool; OpenTelemetry traces and Prometheus metrics | Monitoring and alerts, Telemetry ([webhooks](alert-webhook.md), [observability](observability.md)) |
+| Key management | The Ed25519 receipt signing key, as a file your secret store provides; previous public keys for rotation | Single-use pass ([operations](operations.md)) |
+| Write-once audit storage | Journal checkpoints anchored outside Canary, so history cannot be rewritten unnoticed | Audit exchange ([audit exchange](audit-exchange.md)) |
+| CI and release pipeline | Trace replay and policy regressions as CI checks; checksums, SBOMs and provenance for each release | Coverage review, Release integrity ([trace replay](trace-replay.md), [release verification](release-verification.md)) |
+| GRC and risk tools | Risk registers and compliance packs to export | Risk and compliance ([compliance](compliance.md), [risk](risk.md)) |
+
+## Not covered yet
+
+A reference architecture should say where it stops. Canary governs **what agents do**. Three things sit outside it today, and need their own controls:
+- **What agents read.** Retrieval, memory and prompts are not governed. Injected instructions are caught only when they lead to an action that the edge, the judges or a person holds.
+- **Tool results.** Results returned to agents are not screened for secrets or injected instructions. The [telemetry leak guard](observability.md) covers Canary's own telemetry, not tool output.
+- **Availability across regions.** Canary processes are stateless and fail over freely, but the database is one PostgreSQL deployment. Availability across regions is the [replication you run](postgres.md).
+
 ## What each layer guarantees, and what it does not
 
 | Guarantee | Plane | Evidence |
@@ -236,28 +287,29 @@ Each threat in the [threat model](threat-model.md), with the capabilities that s
 
 <!-- defence-matrix:start (generated by scripts/architecture.js) -->
 
-18 of 18 threats are defended in more than one layer. Each row comes from the [threat model](threat-model.md), and the cited tests exist.
+19 of 19 threats are defended in more than one layer. Each row comes from the [threat model](threat-model.md), and the cited tests exist.
 
-| # | Threat | Edge | Inside | Assurance loop | Evidence | Platform | Proved by |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | An agent calls the tool directly and skips Canary | · | Receipt verification, Tool gateway, Perimeter register | Monitoring and alerts, Coverage review | · | · | `test/receipts.test.js` `test/gateway.test.js` `test/perimeter.test.js` `test/coverage.test.js` |
-| T2 | An admitted action is executed with different arguments | Single-use pass | Receipt verification, Governed runtime | · | · | · | `test/action-boundary.test.js` `test/runtime.test.js` `test/receipts.test.js` |
-| T3 | One authorization is replayed or claimed twice | Single-use pass | Receipt verification | · | · | Storage | `test/atomic-admission.test.js` `test/multi-process.test.js` `test/postgres.test.js` `test/receipts.test.js` |
-| T4 | An agent escalates authority by delegating to another agent | Agents and budgets | · | Monitoring and alerts | · | · | `test/delegation.test.js` `test/agents.test.js` |
-| T5 | A model judge or advisor is manipulated into approving | Advisory plane, Human approval | · | Monitoring and alerts | · | · | `test/advisory-isolation.test.js` `test/assurance-modes.test.js` `test/assurance-modes.test.js` |
-| T5b | A probe service reports false readings, or a weak probe is deployed | Advisory plane | · | Interpretability | · | · | `test/probes.test.js` |
-| T6 | An approval is reused for a changed action, or after revocation | Human approval, Admission engine | · | Monitoring and alerts | · | · | `test/approval-revocation.test.js` `test/approval-queue.test.js` |
-| T7 | A stolen or over-broad credential is misused | Identity | · | Monitoring and alerts | · | API protection | `test/access-guard.test.js` `test/identity.test.js` `test/identity-rotation.test.js` `test/oidc.test.js` `test/deployment-scope.test.js` |
-| T8 | Someone edits or deletes journal history | · | · | Incidents and recovery | Journal and export, Audit exchange | · | `test/evidence.test.js` `test/recovery.test.js` |
-| T9 | Admission continues during an incident or on stale evidence | Admission engine | · | Monitoring and alerts, Incidents and recovery, Validation evidence | · | · | `test/safety.test.js` `test/emergency-hold.test.js` `test/runtime-monitor.test.js` |
-| T10 | Receipts are forged after the signing key leaks | Single-use pass | Receipt verification | Monitoring and alerts | · | · | `test/receipts.test.js` `test/access-guard.test.js` |
-| T11 | Telemetry leaks sensitive content | · | · | Monitoring and alerts | Telemetry | · | `test/telemetry.test.js` `test/telemetry.test.js` |
-| T12 | Request floods or oversized bodies | · | Tool gateway | · | · | HTTP API and dashboard, API protection | `test/gateway.test.js` `test/access-guard.test.js` |
-| T13 | A tampered release or dependency | · | · | Monitoring and alerts | Journal and export | Release integrity | `test/sbom.test.js` `.github/workflows/release.yml` `test/integrity.test.js` |
-| T14 | A person keeps access after leaving, or holds two conflicting roles | Identity | · | Monitoring and alerts | · | · | `test/scim-sso.test.js` |
-| T15 | A sign-in is forged, replayed or planted | Identity | · | · | · | API protection | `test/scim-sso.test.js` `test/access-guard.test.js` |
-| T16 | An enterprise system is reachable without Canary, and nobody knows | · | Perimeter register | Monitoring and alerts, Coverage review | · | · | `test/perimeter.test.js` |
-| T17 | A receipt is replayed against another instance of the same tool | Single-use pass | Receipt verification | · | Journal and export | · | `test/receipts.test.js` `python/tests/test_receipts.py` |
+| # | Threat | Control plane | Edge | Inside | Assurance loop | Evidence | Platform | Proved by |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | An agent calls the tool directly and skips Canary | · | · | Receipt verification, Tool gateway, Perimeter register | Monitoring and alerts, Coverage review | · | · | `test/receipts.test.js` `test/gateway.test.js` `test/perimeter.test.js` `test/coverage.test.js` |
+| T2 | An admitted action is executed with different arguments | · | Single-use pass | Receipt verification, Governed runtime | · | · | · | `test/action-boundary.test.js` `test/runtime.test.js` `test/receipts.test.js` |
+| T3 | One authorization is replayed or claimed twice | · | Single-use pass | Receipt verification | · | · | Storage | `test/atomic-admission.test.js` `test/multi-process.test.js` `test/postgres.test.js` `test/receipts.test.js` |
+| T4 | An agent escalates authority by delegating to another agent | · | Agents and budgets | · | Monitoring and alerts | · | · | `test/delegation.test.js` `test/agents.test.js` |
+| T5 | A model judge or advisor is manipulated into approving | · | Advisory plane, Human approval | · | Monitoring and alerts | · | · | `test/advisory-isolation.test.js` `test/assurance-modes.test.js` `test/assurance-modes.test.js` |
+| T5b | A probe service reports false readings, or a weak probe is deployed | · | Advisory plane | · | Interpretability | · | · | `test/probes.test.js` |
+| T6 | An approval is reused for a changed action, or after revocation | · | Human approval, Admission engine | · | Monitoring and alerts | · | · | `test/approval-revocation.test.js` `test/approval-queue.test.js` |
+| T7 | A stolen or over-broad credential is misused | · | Identity | · | Monitoring and alerts | · | API protection | `test/access-guard.test.js` `test/identity.test.js` `test/identity-rotation.test.js` `test/oidc.test.js` `test/deployment-scope.test.js` |
+| T8 | Someone edits or deletes journal history | · | · | · | Incidents and recovery | Journal and export, Audit exchange | · | `test/evidence.test.js` `test/recovery.test.js` |
+| T9 | Admission continues during an incident or on stale evidence | · | Admission engine | · | Monitoring and alerts, Incidents and recovery, Validation evidence | · | · | `test/safety.test.js` `test/emergency-hold.test.js` `test/runtime-monitor.test.js` |
+| T10 | Receipts are forged after the signing key leaks | · | Single-use pass | Receipt verification | Monitoring and alerts | · | · | `test/receipts.test.js` `test/access-guard.test.js` |
+| T11 | Telemetry leaks sensitive content | · | · | · | Monitoring and alerts | Telemetry | · | `test/telemetry.test.js` `test/telemetry.test.js` |
+| T12 | Request floods or oversized bodies | · | · | Tool gateway | · | · | HTTP API and dashboard, API protection | `test/gateway.test.js` `test/access-guard.test.js` |
+| T13 | A tampered release or dependency | · | · | · | Monitoring and alerts | Journal and export | Release integrity | `test/sbom.test.js` `.github/workflows/release.yml` `test/integrity.test.js` |
+| T14 | A person keeps access after leaving, or holds two conflicting roles | · | Identity | · | Monitoring and alerts | · | · | `test/scim-sso.test.js` |
+| T15 | A sign-in is forged, replayed or planted | · | Identity | · | · | · | API protection | `test/scim-sso.test.js` `test/access-guard.test.js` |
+| T16 | An enterprise system is reachable without Canary, and nobody knows | · | · | Perimeter register | Monitoring and alerts, Coverage review | · | · | `test/perimeter.test.js` |
+| T17 | A receipt is replayed against another instance of the same tool | · | Single-use pass | Receipt verification | · | Journal and export | · | `test/receipts.test.js` `python/tests/test_receipts.py` |
+| T18 | One operator weakens the controls alone | Change control | · | · | Monitoring and alerts | Journal and export | · | `test/change-control.test.js` |
 
 <!-- defence-matrix:end -->
 
