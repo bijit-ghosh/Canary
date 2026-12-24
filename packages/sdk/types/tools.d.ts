@@ -48,6 +48,12 @@ export interface GovernedToolsOptions<Tools extends Record<string, GovernedToolD
   /** Runtime interpretability probes, read and reported before admission. */
   probes?: ProbeHook;
   maxActionBytes?: number;
+  /** Screen each result before it is returned: true for the defaults, options, or a screen. */
+  screen?: boolean | import('./result-screen.js').ResultScreenOptions | import('./result-screen.js').ResultScreen;
+  /** Where findings go. Defaults to the client's reportResultScreen when it has one. */
+  reportScreen?(finding: import('./client.js').ResultScreenReport): unknown;
+  /** Called when a finding cannot be reported. The agent still gets only the screened value. */
+  onScreenReportError?(error: unknown, context: { id: string; action: string; verdict: string }): unknown;
 }
 
 export interface ExecuteOptions {

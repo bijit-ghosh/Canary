@@ -11,6 +11,7 @@ from typing import Any, Callable, Mapping
 
 from .canonical import canonical_json
 from .runtime import GovernedRuntime, accepts_keyword
+from .screen import ResultScreen, ScreenResult
 
 _TOOL_NAME = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
 
@@ -56,13 +57,31 @@ class GovernedTools:
                  approval_ref: PerCall = None, run_id: PerCall = None, intent: PerCall = None,
                  attempt_id: Callable[[str, Any], str] | None = None, deliver_outcome: Callable[[dict], Any] | None = None,
                  before_dispatch: Callable[[dict], Any] | None = None, max_action_bytes: int = 65_536,
-                 probes: Any = None):
+                 probes: Any = None, screen: ResultScreen | Mapping[str, Any] | bool | None = None,
+                 report_screen: Callable[[dict], Any] | None = None,
+                 on_screen_report_error: Callable[[BaseException, dict], Any] | None = None):
+        """With ``screen`` (True, ResultScreen options, or a ResultScreen), each result is screened before it is
+        returned. Findings (kinds only) go to ``report_screen``, by default the client's report_result_screen; a
+        failed report goes to ``on_screen_report_error`` and never releases the unscreened result."""
         if not tools:
             raise TypeError("Provide at least one tool.")
         for name, definition in tools.items():
             if not _TOOL_NAME.match(name) or not callable(getattr(definition, "run", None)):
                 raise TypeError(f"Tool {name!r} needs a name of up to 64 letters, digits, _ . : or -, and a run function.")
         self._tools = dict(tools)
+        self._scope = dict(scope)
+        if screen is None or screen is False:
+            self._screen: ResultScreen | None = None
+        elif isinstance(screen, ResultScreen):
+            self._screen = screen
+        else:
+            self._screen = ResultScreen(**({} if screen is True else dict(screen)))
+        if report_screen is None and callable(getattr(client, "report_result_screen", None)):
+            report_screen = lambda finding: client.report_result_screen(  # noqa: E731
+                finding["id"], finding["deployment"], finding["action"], finding["verdict"], finding["findings"],
+                finding["redactions"])
+        self._report_screen = report_screen
+        self._on_screen_report_error = on_screen_report_error or (lambda error, context: None)
         self._approval_ref, self._run_id, self._intent = approval_ref, run_id, intent
         self._attempt_id = attempt_id or (lambda name, tool_input: str(uuid.uuid4()))
         self._pending: dict[str, list[bool]] = {}
@@ -97,7 +116,7 @@ class GovernedTools:
                 raise CanaryBlockedError(name, ValueError(f"Attempt {attempt} is already in progress."))
             self._pending[attempt] = ran
         try:
-            return self._runtime.execute(
+            result = self._runtime.execute(
                 attempt, name, action_bytes,
                 approval_ref=approval_ref or _resolve(self._approval_ref, name, tool_input),
                 run_id=run_id or _resolve(self._run_id, name, tool_input),
@@ -109,6 +128,25 @@ class GovernedTools:
         finally:
             with self._lock:
                 self._pending.pop(attempt, None)
+        return self._screened(attempt, name, result)
+
+    def _screened(self, attempt: str, name: str, result: Any) -> Any:
+        if self._screen is None:
+            return result
+        try:
+            outcome = self._screen.screen(result, tool=name)
+        except Exception:
+            # A screen that fails never releases the unscreened result.
+            outcome = ScreenResult(f"Canary withheld the result of {name}: it could not be screened. "
+                                   "The action ran; ask a person to review the result.", "withheld", ["unreadable"], 0)
+        if outcome.verdict != "clean" and self._report_screen is not None:
+            finding = {"id": attempt, "deployment": self._scope["deployment"], "action": name, "verdict": outcome.verdict,
+                       "findings": outcome.findings, "redactions": outcome.redactions}
+            try:
+                self._report_screen(finding)
+            except Exception as error:
+                self._on_screen_report_error(error, {"id": attempt, "action": name, "verdict": outcome.verdict})
+        return outcome.value
 
     def list(self) -> list[dict[str, Any]]:
         return [{"name": name, "description": tool.description or name, "input_schema": tool.input_schema}

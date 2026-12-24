@@ -30,6 +30,7 @@ import { enterprisePerimeter } from './perimeter.js';
 import { accessGuard, databaseCounterStore, memoryCounterStore } from './access-guard.js';
 import { claimReceipts } from './receipts.js';
 import { changeControl } from './change-control.js';
+import { resultScreens } from './result-screens.js';
 import { createLeakGuard, createTelemetry, routeLabel } from './telemetry.js';
 import { checkInstall, installIntact } from './integrity.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -160,7 +161,7 @@ function requireWriteDeploymentScope(principal, path, body) {
     return;
   }
   if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses' ||
-      path === '/api/probe-readings') {
+      path === '/api/probe-readings' || path === '/api/result-screens') {
     if (!principal.deployments.has(field(body, 'deployment'))) {
       fail(403, 'This credential is not scoped for the deployment.');
     }
@@ -254,6 +255,7 @@ const interpretability = interpretabilityPlane({ db, sql, field, fail, now, reco
 } });
 const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id => interpretability.provenance(id),
   approvedAfterReading: eventId => journaledAfter(eventId, 'probe.reading') });
+const screens = resultScreens({ db, sql, field, fail, now, record });
 const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
 if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
 const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });
@@ -725,6 +727,13 @@ const server = createServer(async (request, response) => {
       if (!deployment) fail(400, 'Choose a deployment.');
       return send(200, probes.list(deployment));
     }
+    if (request.method === 'GET' && path === '/api/result-screens') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      const deployment = url.searchParams.get('deployment');
+      if (!deployment) fail(400, 'Choose a deployment.');
+      if (principal.deployments && !principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+      return send(200, { deployment, windowHours: screens.windowHours, screens: screens.list(deployment) });
+    }
     if (request.method === 'GET' && path === '/api/advisories/performance') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, advisories.performance());
@@ -791,7 +800,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending() }));
+        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent() }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -847,7 +856,7 @@ const server = createServer(async (request, response) => {
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
           perimeter: perimeterView, access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(),
-          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending() }),
+          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent() }),
         perimeter: perimeterView,
         compliance: requirements,
         risks: risk.dashboard(),
@@ -878,6 +887,7 @@ const server = createServer(async (request, response) => {
       '/api/interpretability/results': ['researcher', body => ({ data: interpretability.report(body) })],
       '/api/interpretability/reviews': ['verifier', body => ({ data: interpretability.review(body) })],
       '/api/interpretability/links': ['verifier', body => ({ data: interpretability.link(body) })],
+      '/api/result-screens': ['ingest', body => ({ status: 201, data: screens.submit('ingest', body) })],
       '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
       '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],

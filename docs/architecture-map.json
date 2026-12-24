@@ -230,6 +230,16 @@
             "src/perimeter.js"
           ],
           "guide": "perimeter.md"
+        },
+        {
+          "name": "Result screening",
+          "summary": "Redacts credentials, withholds planted instructions",
+          "modules": [
+            "packages/sdk/src/result-screen.js",
+            "python/src/canary_assurance/screen.py",
+            "src/result-screens.js"
+          ],
+          "guide": "result-screening.md"
         }
       ]
     },
@@ -454,11 +464,11 @@
           "guide": "threat-model.md"
         },
         {
-          "name": "Tool results",
+          "name": "Subtle injected instructions",
           "kind": "gap",
-          "summary": "Results returned to agents are not screened for secrets or injected instructions",
+          "summary": "Result screening catches known credential shapes and plain instructions; reworded or encoded ones still reach the agent",
           "modules": [],
-          "guide": "tool-boundary.md"
+          "guide": "result-screening.md"
         },
         {
           "name": "Availability across regions",
@@ -568,6 +578,11 @@
       "Change control",
       "Journal and export",
       "Monitoring and alerts"
+    ],
+    "T19": [
+      "Result screening",
+      "Monitoring and alerts",
+      "Journal and export"
     ]
   }
 }

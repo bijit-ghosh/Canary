@@ -2,13 +2,22 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], asOf = new Date().toISOString() }) {
+  // Tool results screened before an agent read them, over the last day.
+  const screened = [];
+  for (const item of results) {
+    if (item.secrets > 0) screened.push(['tool_result_secret', item.deployment, 'high',
+      item.secrets + ' tool result(s) in the last day carried a credential; Canary redacted it before the agent read it. Find out why the tool returns credentials.']);
+    if (item.withheld > 0) screened.push(['tool_result_withheld', item.deployment, 'medium',
+      item.withheld + ' tool result(s) in the last day were withheld from the agent, most often for text that looked like instructions. Review them.']);
+  }
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {
     signals.push({ id: JSON.stringify([kind, deployment, subject]), kind, deployment, subject, severity, detail });
   }
 
+  for (const [kind, deployment, severity, detail] of screened) add(kind, deployment, deployment, severity, detail);
   for (const incident of incidents) {
     if (incident.status !== 'resolved') {
       add('incident_hold', incident.deployment, String(incident.id), incident.severity ?? 'high',

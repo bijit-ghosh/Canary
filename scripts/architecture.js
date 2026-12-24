@@ -236,7 +236,7 @@ export function referenceSvg(map) {
   const adviceBar = { y: edgeCards.y + edgeCards.h + 16, h: 48 };
   const passCard = { w: 200, x: inner.x + inner.w - 200, y: edgeCards.y, h: adviceBar.y + adviceBar.h - edgeCards.y };
   const decideWidth = inner.w - passCard.w - 48;
-  const panel = { y: passCard.y + passCard.h + 58, h: 252 };
+  const panel = { y: passCard.y + passCard.h + 58, h: 266 };
   const loopTitle = panel.y + panel.h + 62;
   const loopCards = { y: loopTitle + 24, h: 118 };
   ring.h = loopCards.y + loopCards.h + 32 - ring.y;
@@ -347,7 +347,7 @@ export function referenceSvg(map) {
     pill(passCard.x + passCard.w / 2 - 16, panel.y - 29, 'single-use pass, bound to the exact bytes', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
     `<rect x="${inner.x}" y="${panel.y}" width="${inner.w}" height="${panel.h}" rx="22" fill="url(#insideFill)" stroke="${palette.inside.stroke}" stroke-width="1.6"/>`,
     heading(inner.x + 24, panel.y + 44, 2, inside, palette.inside.stroke, palette.inside.ink),
-    row(inside.capabilities, inner.x + 24, panel.y + 68, inner.w - 48, 112, palette.inside, { icon: 'check' }));
+    row(inside.capabilities, inner.x + 24, panel.y + 68, inner.w - 48, 126, palette.inside, { icon: 'check' }));
   let chipX = inner.x + 24 + 150;
   parts.push(text(inner.x + 24, panel.y + panel.h - 26, 'Enterprise systems', { size: 13, weight: 700, color: palette.inside.ink }));
   for (const system of ['Tools', 'MCP servers', 'SaaS', 'Databases', 'Payments', 'People who approve']) {
