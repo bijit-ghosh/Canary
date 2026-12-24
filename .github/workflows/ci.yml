@@ -139,3 +139,17 @@ jobs:
           pip install ".[langchain,openai-agents,crewai,receipts]" langgraph build
           python -m unittest discover -s tests
           python -m build --outdir "$RUNNER_TEMP/dist"
+
+  browser:
+    # Drives the dashboard in Chromium, with accessibility checks. Its dependencies stay in browser/.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+      - run: npm --prefix browser ci
+      - run: npx --prefix browser playwright install --with-deps chromium
+      - run: npm run test:browser
