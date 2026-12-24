@@ -6629,7 +6629,7 @@
         "tags": [
           "Evidence"
         ],
-        "summary": "The hash-chained journal, by page.",
+        "summary": "The whole hash-chained journal as format 1 JSON, streamed up to the entry that was last when the request arrived.",
         "x-canary-roles": [
           "operator",
           "verifier",

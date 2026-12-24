@@ -31,11 +31,13 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
   }
 
   // Group overdue claims by deployment and include counts and oldest expiry.
+  // EXCEPT finds the unreported claims in one ordered pass over two indexes; CROSS JOIN then looks up only those.
   const overdue = sql(`
     SELECT gates.deployment, COUNT(*) AS count, MIN(execution_claims.expires_at) AS oldest_expiry
-    FROM execution_claims JOIN gates USING (event_id)
-    LEFT JOIN events ON events.id = execution_claims.event_id
-    WHERE events.id IS NULL AND execution_claims.expires_at <= ?
+    FROM (SELECT event_id FROM execution_claims EXCEPT SELECT id FROM events) AS unreported
+    CROSS JOIN execution_claims CROSS JOIN gates
+    WHERE execution_claims.event_id = unreported.event_id AND execution_claims.expires_at <= ?
+      AND gates.event_id = unreported.event_id
     GROUP BY gates.deployment
   `).all(cutoff);
   for (const item of overdue) {
@@ -127,8 +129,11 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
   }
   // Someone tried to act on an approval that was revoked: the gate held, but the attempt itself needs a look.
   const revokedSince = new Date(Date.parse(asOf) - 86_400_000).toISOString();
-  for (const row of sql(`SELECT deployment, COUNT(*) AS count, MAX(at) AS latest FROM gates
-      WHERE decision = 'deny' AND reason = 'Action approval was revoked' AND at >= ? GROUP BY deployment`).all(revokedSince)) {
+  // Canary checks revocation only for a registered deployment, so start from the policies and read one index range each.
+  for (const row of sql(`SELECT scaling_policies.deployment, COUNT(*) AS count, MAX(gates.at) AS latest
+      FROM scaling_policies CROSS JOIN gates
+      WHERE gates.deployment = scaling_policies.deployment AND gates.decision = 'deny' AND gates.at >= ?
+        AND gates.reason = 'Action approval was revoked' GROUP BY scaling_policies.deployment`).all(revokedSince)) {
     add('revoked_approval_use', row.deployment, 'approval', 'high', `${row.count} attempt(s) in the last 24 hours to act on ` +
       `a revoked approval, the latest at ${row.latest}. Find out who still holds it and why.`);
   }

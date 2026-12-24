@@ -31,6 +31,26 @@ export function enterprisePerimeter({ db, sql, field, fail, now, record, probeMa
     CREATE INDEX IF NOT EXISTS perimeter_probes_system ON perimeter_probes(system, system_version);
   `);
 
+  // Actions seen since a time. SQLite steps from one distinct action to the next through an index and counts each
+  // action's range there, so it never reads the gate rows: there are few actions and many gates. PostgreSQL cannot
+  // answer from an index on an expression alone, and one pass over the table is faster there.
+  const stepActions = db.kind !== 'postgres';
+  if (stepActions) {
+    db.exec("CREATE INDEX IF NOT EXISTS gates_action_reporting ON gates(json_extract(request, '$.action'), at)");
+  }
+  const observedActions = stepActions ? `
+    WITH RECURSIVE seen(action) AS (
+      SELECT MIN(json_extract(request, '$.action')) FROM gates
+      UNION ALL SELECT (SELECT MIN(json_extract(request, '$.action')) FROM gates
+        WHERE json_extract(request, '$.action') > seen.action) FROM seen WHERE seen.action IS NOT NULL
+    )
+    SELECT action,
+      (SELECT COUNT(*) FROM gates WHERE json_extract(request, '$.action') = seen.action AND at >= ?) AS gates,
+      (SELECT MAX(at) FROM gates WHERE json_extract(request, '$.action') = seen.action AND at >= ?) AS last_at
+    FROM seen WHERE action IS NOT NULL` : `
+    SELECT json_extract(request, '$.action') AS action, COUNT(*) AS gates, MAX(at) AS last_at
+    FROM gates WHERE at >= ? GROUP BY json_extract(request, '$.action') ORDER BY action`;
+
   const latest = system => sql('SELECT * FROM perimeter_systems WHERE system = ? ORDER BY version DESC LIMIT 1').get(system);
   const current = () => sql(`SELECT * FROM perimeter_systems AS outer_system
     WHERE version = (SELECT MAX(version) FROM perimeter_systems WHERE system = outer_system.system) ORDER BY system`).all();
@@ -144,9 +164,8 @@ export function enterprisePerimeter({ db, sql, field, fail, now, record, probeMa
     const covered = new Map();
     for (const item of systems) for (const action of item.actions) covered.set(action, [...(covered.get(action) ?? []), item]);
     const since = new Date(Date.parse(at) - observedDays * 86_400_000).toISOString();
-    const observed = sql(`SELECT json_extract(request, '$.action') AS action, COUNT(*) AS gates, MAX(at) AS last_at
-      FROM gates WHERE at >= ? GROUP BY json_extract(request, '$.action') ORDER BY action`).all(since)
-      .filter(row => typeof row.action === 'string');
+    const observed = sql(observedActions).all(...(stepActions ? [since, since] : [since]))
+      .filter(row => typeof row.action === 'string' && row.last_at !== null);
     const controlled = sql('SELECT action FROM controls ORDER BY action').all().map(row => row.action);
     const weakest = action => {
       const order = ['open', 'outside', 'unverified', 'enforced'];

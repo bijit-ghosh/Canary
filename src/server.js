@@ -2,13 +2,15 @@ import { createServer } from 'node:http';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, watchFile } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from './storage/index.js';
-import { genesisHash, journalHash } from './evidence.js';
+import { exportEvidence, genesisHash, journalHash } from './evidence.js';
 import { createIdentity } from './identity.js';
 import { monitoringSnapshot } from './monitoring.js';
-import { assuranceMetrics, metricsWindows } from './metrics.js';
+import { assuranceMetrics, metricsWindows, reportingIndexes } from './metrics.js';
 import { pilotInstaller } from './pilot.js';
 import { riskRegister } from './risk.js';
 import { complianceRegister } from './compliance.js';
@@ -328,6 +330,7 @@ function submitValidation(body) {
 const compliance = complianceRegister({ db, sql, field, fail, now, record });
 const risk = riskRegister({ db, sql, field, fail, now, record, compliance });
 const requireGate = !demo;
+db.exec(reportingIndexes);
 
 function configure(body) {
   const action = field(body, 'action');
@@ -747,8 +750,17 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && path === '/api/evidence') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
-      response.setHeader('Content-Disposition', 'attachment; filename="canary-evidence.json"');
-      return send(200, { format: 1, entries: sql('SELECT * FROM journal ORDER BY seq').all() });
+      const pages = exportEvidence(sql);
+      response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="canary-evidence.json"' });
+      // A page is read only when the client has taken the ones before it. If storage fails part way, the
+      // connection is cut rather than completed, so a partial export cannot pass for a whole one.
+      try {
+        await pipeline(Readable.from(pages, { highWaterMark: 1 }), response);
+      } catch (error) {
+        if (error.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+      }
+      return;
     }
     if (request.method === 'GET' && path === '/api/pilots/profiles') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -856,7 +868,7 @@ const server = createServer(async (request, response) => {
         controls: sql('SELECT * FROM controls ORDER BY action').all(),
         events: sql('SELECT * FROM events ORDER BY rowid DESC LIMIT 100').all(),
         findings: sql(`SELECT findings.*, events.workflow, events.action, events.reason
-          FROM findings JOIN events ON events.id = findings.event_id ORDER BY events.rowid DESC`).all(),
+          FROM findings JOIN events ON events.id = findings.event_id ORDER BY +events.rowid DESC`).all(),
       });
     }
     const routes = {

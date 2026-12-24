@@ -23,7 +23,21 @@ npm run verify:evidence -- later-export.json --checkpoint checkpoint-001.json --
 
 `GET /api/evidence/checkpoint` (operator, verifier or auditor) returns the latest `format`, `seq` and `hash`, plus an informational `journal_at` timestamp. The verifier accepts that response unchanged as a checkpoint file. Any other extra field is refused.
 
-The CLI exits with status 0 on success and 1 on invalid input, verification failures, or file errors. It never overwrites an existing checkpoint file. The current verifier loads the export into memory. Audit teams can also import `verifyEvidence` from `canary-assurance/evidence` in the internal Node package.
+The CLI exits with status 0 on success and 1 on invalid input, verification failures, or file errors. It never overwrites an existing checkpoint file. Audit teams can also import `verifyEvidence` (a parsed export) or `verifyEvidenceStream` (a byte stream of any size) from `canary-assurance/evidence` in the internal Node package.
+
+## Large journals
+
+Canary sends the export in pages of 200 entries and answers other requests between pages, so exporting a large journal does not hold up admissions. The export covers the journal up to the entry that was last when the request arrived. Entries recorded during the download appear in the next export. The format is unchanged.
+
+The transfer is chunked, without a `Content-Length`. If storage fails or Canary stops part way, the connection is cut, HTTP clients report an error, and the verifier refuses the partial file as incomplete. Retry the export. A restart waits for requests in flight only up to `CANARY_SHUTDOWN_GRACE_MS`, so allow more time than an export takes, or export outside restarts.
+
+The verifier reads one entry at a time, so an export can be larger than Node.js can hold in one string (about 512 MB). It refuses unexpected or repeated keys around the entries. Save large exports with a client that writes to disk:
+
+```sh
+curl --fail --silent --show-error -H "Authorization: Bearer $CANARY_AUDITOR_KEY" -o canary-evidence.json "$CANARY_URL/api/evidence"
+```
+
+The dashboard's export button builds the file in browser memory, so use the API for journals of hundreds of megabytes.
 
 ## Format 1
 

@@ -1,6 +1,8 @@
+import { createReadStream } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { evidenceMapping, exchangeAnchor } from '../src/audit-exchange.js';
+import { readEvidence } from '../src/evidence.js';
 
 const usage = `Usage:
   node scripts/audit-exchange.js map EXPORT.json --framework eu-ai-act|iso-42001|soc2 [--checkpoint TRUSTED.json] [--output NEW.json]
@@ -37,7 +39,7 @@ try {
     if (values.sequence !== undefined && !/^[1-9][0-9]*$/.test(values.sequence)) {
       throw new Error('Choose a positive integer sequence.');
     }
-    const evidence = JSON.parse(await readFile(source, 'utf8'));
+    const evidence = { format: 1, entries: await Array.fromAsync(readEvidence(createReadStream(source))) };
     const checkpoint = values.checkpoint === undefined ? undefined
       : JSON.parse(await readFile(values.checkpoint, 'utf8'));
     const result = command === 'map' ? evidenceMapping(evidence, values.framework, checkpoint)
