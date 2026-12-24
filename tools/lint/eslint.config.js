@@ -17,5 +17,6 @@ export default [
       'preserve-caught-error': 'off'
     }
   },
-  { files: ['public/**/*.js'], languageOptions: { globals: globals.browser } }
+  // Browser tests run in Node.js but pass functions that run in the page.
+  { files: ['public/**/*.js', 'browser/**/*.js'], languageOptions: { globals: globals.browser } }
 ]
