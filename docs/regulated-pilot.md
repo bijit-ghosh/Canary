@@ -13,7 +13,7 @@ The baselines are operational starting points. Control owners define the specifi
 
 ## Install
 
-1. Start Canary from the [deployment package](../releases/v1.0.0/README.md). Sign in with the operator key and use **Start a sector pilot**. Choose a new deployment ID, exact model revision, infrastructure, harness, workflow, and accountable owner.
+1. Start Canary from the [deployment package](../releases/v1.0.0/README.md). Sign in with the operator key and use **Start a sector pilot** under **Deployments**. Choose a new deployment ID, exact model revision, infrastructure, harness, workflow, and accountable owner.
 2. Review the returned action IDs. The workflow must use the exact namespaced actions, such as `bank-pilot:release-payment`. Canary installs a paused sandbox policy, the approval-required action controls, and matching unassessed compliance requirements in one transaction. Repeating the same request returns the original manifest without rewriting its configuration. A conflicting existing deployment or action control blocks installation.
 3. Publish a resumed sandbox policy after owner review. The verifier records fresh capability evidence for that policy version. Verify that Canary blocks actions without approval and that the trusted adapter obtains the single-use claim before dispatch.
 4. Run controlled positive and negative scenarios. Report each outcome and record an independent assessment against the appropriate mapped requirement. Export the journal and [verify it offline](evidence-verification.md).

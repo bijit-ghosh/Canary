@@ -1,0 +1,16 @@
+{
+  "name": "canary-dashboard-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser and accessibility tests for the operator dashboard. Kept apart so the service stays free of npm dependencies.",
+  "scripts": {
+    "test": "node --test dashboard.spec.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "playwright": "1.63.0"
+  }
+}

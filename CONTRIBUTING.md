@@ -8,7 +8,15 @@ npm run quickstart
 node --check public/app.js
 ```
 
-The quickstart is an isolated end-to-end run with synthetic data. For dashboard work, run `npm run demo` and sign in at [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary.
+The quickstart is an isolated end-to-end run with synthetic data. For dashboard work, run `npm run demo` and sign in at [127.0.0.1:3000](http://127.0.0.1:3000) on the machine running Canary. Then run the browser and accessibility tests, which keep their two development dependencies in [`browser/`](browser/) so the service has none:
+
+```sh
+npm --prefix browser ci
+npx --prefix browser playwright install chromium
+npm run test:browser
+```
+
+The dashboard is one page with a view for each entry in its navigation. The **Urgent** view lists what the signed-in role can act on now; add new kinds of work to `workItems` in [`public/app.js`](public/app.js).
 
 ## Find the right place
 
@@ -19,7 +27,7 @@ The quickstart is an isolated end-to-end run with synthetic data. For dashboard 
 | Agent SDKs and framework adapters | [`packages/sdk/`](packages/sdk/README.md), [`python/`](python/README.md), [SDK guide](docs/sdk.md) |
 | Operator interface | [`public/`](public/) and [operations](docs/operations.md) |
 | Evidence, recovery, or release packaging | [`scripts/`](scripts/) and [deployment options](docs/packaging.md) |
-| Regression coverage | [`test/`](test/) and [`examples/`](examples/) |
+| Regression coverage | [`test/`](test/), [`browser/`](browser/) and [`examples/`](examples/) |
 
 Use the GitHub forms for bugs and feature requests. Include a minimal synthetic reproduction or a measurable acceptance case. For changes that affect execution, cover approval, expiry, replay, and scope mismatch where relevant. For changes to persisted data or API contracts, explain how existing installations and callers upgrade.
 

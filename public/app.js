@@ -1,6 +1,10 @@
 const byId = id => document.getElementById(id);
 let key = '';
 let report;
+// Pending human reviews, soonest expiry first. Null when they have not been read.
+let reviews = null;
+let reviewsRefused = false;
+const expandedLists = new Set();
 
 async function api(path, body) {
   const headers = { Authorization: 'Bearer ' + key };
@@ -9,7 +13,7 @@ async function api(path, body) {
     headers, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data);
+  if (!response.ok) throw Object.assign(new Error(data), { status: response.status });
   return data;
 }
 
@@ -29,35 +33,91 @@ function action(run) {
   return async event => {
     event.preventDefault();
     const button = event.submitter ?? event.currentTarget;
+    const cardId = button.closest('.finding')?.id;
     button.disabled = true;
     show('');
     try { await run(event); }
     catch (error) { show(error.message, true); }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      restoreFocus(button, cardId);
+    }
   };
 }
 
-function table(target, columns, rows, empty) {
+// Disabling or replacing the pressed button drops keyboard focus. Put it back on the button, on the
+// card that replaced it, or on the page title.
+function restoreFocus(button, cardId) {
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const card = cardId ? byId(cardId) : null;
+  const target = [button, card].find(node => node?.isConnected && node.checkVisibility()) ?? byId('title');
+  if (target === card) card.tabIndex = -1;
+  target.focus({ preventScroll: target === button });
+}
+
+/** Hide everything past the first `limit` items behind a button that says how many there are. */
+function limitList(target, items, limit) {
+  if (items.length <= limit) return;
+  const toggle = element('button', null, 'secondary show-all');
+  toggle.type = 'button';
+  const apply = () => {
+    const expanded = expandedLists.has(target);
+    items.forEach((item, index) => { item.hidden = !expanded && index >= limit; });
+    toggle.textContent = expanded ? 'Show first ' + limit : 'Show all ' + items.length;
+    toggle.setAttribute('aria-expanded', String(expanded));
+  };
+  toggle.addEventListener('click', () => {
+    if (!expandedLists.delete(target)) expandedLists.add(target);
+    apply();
+  });
+  apply();
+  byId(target).append(toggle);
+}
+
+function cards(target, nodes, empty) {
+  byId(target).replaceChildren(...(nodes.length ? nodes : [element('p', empty, 'muted')]));
+  limitList(target, nodes, 10);
+}
+
+/** Stable sort by rank: lower ranks first, original order within a rank. */
+function ranked(items, rank) {
+  return items.toSorted((a, b) => rank(a) - rank(b));
+}
+
+// On phones each row is laid out as a card (style.css). Changing how a table is displayed makes some
+// browsers drop its semantics, so the roles are explicit and each cell carries its column name.
+function table(target, columns, rows, empty, limit = 10) {
   if (!rows.length) return byId(target).replaceChildren(element('p', empty, 'muted'));
   const container = element('div', null, 'table-wrap');
   const grid = element('table');
+  grid.setAttribute('role', 'table');
+  const heading = byId(target).closest('section')?.querySelector('h2');
+  if (heading) grid.setAttribute('aria-label', heading.textContent);
   const header = grid.createTHead().insertRow();
+  header.parentElement.setAttribute('role', 'rowgroup');
+  header.setAttribute('role', 'row');
   for (const column of columns) {
     const title = element('th', column);
     title.scope = 'col';
+    title.setAttribute('role', 'columnheader');
     header.append(title);
   }
   const body = grid.createTBody();
+  body.setAttribute('role', 'rowgroup');
   for (const values of rows) {
     const row = body.insertRow();
-    for (const value of values) {
+    row.setAttribute('role', 'row');
+    for (const [index, value] of values.entries()) {
       const cell = row.insertCell();
+      cell.setAttribute('role', 'cell');
+      cell.dataset.label = columns[index];
       if (value instanceof Node) cell.append(value);
       else cell.textContent = value ?? '—';
     }
   }
   container.append(grid);
   byId(target).replaceChildren(container);
+  limitList(target, [...body.rows], limit);
 }
 
 function input(form, name, label, long = false, required = true) {
@@ -72,6 +132,7 @@ function input(form, name, label, long = false, required = true) {
 
 function findingCard(finding) {
   const card = element('article', null, 'finding');
+  card.id = 'finding-' + finding.event_id;
   const heading = element('div', null, 'finding-heading');
   heading.append(element('h3', finding.action), element('span', finding.status, 'badge ' + finding.status));
   card.append(heading, element('p', finding.workflow + ' · ' + finding.event_id, 'muted'),
@@ -79,8 +140,8 @@ function findingCard(finding) {
   if (finding.owner) card.append(element('p', finding.owner + ' · ' + finding.remediation));
   if (finding.verification) card.append(element('p', finding.verification));
   if (finding.retest_id) card.append(element('p', 'Retest ' + finding.retest_id, 'muted'));
-  const operator = report.role === 'operator' && finding.status === 'open';
-  const verifier = report.role === 'verifier' && finding.status === 'pending';
+  const operator = report.role === 'operator' && isMine.finding(finding);
+  const verifier = report.role === 'verifier' && isMine.finding(finding);
   if (!operator && !verifier) return card;
   const form = element('form', null, 'finding-form');
   if (operator) input(form, 'owner', 'Remediation owner');
@@ -102,7 +163,9 @@ function findingCard(finding) {
     await load();
     show('Finding updated.');
   }));
-  card.append(form);
+  const details = element('details', null, 'incident-tools');
+  details.append(element('summary', operator ? 'Record remediation' : 'Review remediation'), form);
+  card.append(details);
   return card;
 }
 
@@ -192,8 +255,8 @@ function incidentCard(incident) {
   if (report.role === 'operator' && incident.status !== 'resolved') card.append(triageForm(incident));
   if (incident.response) card.append(element('p', JSON.parse(incident.response).note));
   if (incident.resolution) card.append(element('p', incident.resolution));
-  const contain = report.role === 'operator' && incident.status === 'open';
-  const resolve = report.role === 'verifier' && incident.status === 'contained';
+  const contain = report.role === 'operator' && isMine.incident(incident);
+  const resolve = report.role === 'verifier' && isMine.incident(incident);
   if (!contain && !resolve) return card;
   const form = element('form');
   input(form, 'note', contain ? 'Containment and remediation performed' : 'Independent resolution notes', true);
@@ -211,7 +274,7 @@ function incidentCard(incident) {
 
 function renderSafety() {
   table('policies', ['Deployment', 'Model', 'Tier / version', 'Validation checks', 'Next expiry', 'Readiness'],
-    report.policies.map(policy => {
+    ranked(report.policies, policy => policy.blockers.length ? 0 : 1).map(policy => {
       const checks = element('ul', null, 'compact-list');
       for (const check of policy.validation_checks) {
         checks.append(element('li', check.check + ' · ' + check.status.replaceAll('_', ' '), check.status));
@@ -236,15 +299,15 @@ function renderSafety() {
     report.validations.map(validation => [
       validation.deployment, validation.version, validation.check_name, validation.verdict,
       validation.evidence, new Date(validation.at).toLocaleString(),
-    ]), 'No validations recorded.');
+    ]), 'No validations recorded.', 5);
   table('gates', ['Event', 'Deployment', 'Decision', 'Reason', 'Recorded', 'Claimed'], report.gates.map(gate => [
     gate.event_id, gate.deployment, gate.decision, gate.reason, new Date(gate.at).toLocaleString(),
     gate.claimed_at ? new Date(gate.claimed_at).toLocaleString() : null,
-  ]), 'No gate decisions.');
-  byId('incidents').replaceChildren(...(report.incidents.length
-    ? report.incidents.map(incidentCard) : [element('p', 'No safety incidents.', 'muted')]));
-  byId('policy').hidden = report.role !== 'operator';
-  byId('validation').hidden = report.role !== 'verifier';
+  ]), 'No gate decisions.', 5);
+  cards('incidents', ranked(report.incidents, incident => isMine.incident(incident) ? 0 : incident.status === 'resolved' ? 2 : 1)
+    .map(incidentCard), 'No safety incidents.');
+  byId('policy-editor').hidden = report.role !== 'operator';
+  byId('validation-editor').hidden = report.role !== 'verifier';
 }
 
 function complianceCard(requirement) {
@@ -336,10 +399,11 @@ function riskAction(risk, canTreat) {
 
 function riskCard(risk) {
   const article = element('article', null, 'finding');
+  article.id = 'risk-' + risk.id;
   const heading = element('div', null, 'finding-heading');
   const status = { open: 'Open', in_review: 'In review', resolved: 'Resolved' };
   heading.append(element('h3', risk.title), element('span', status[risk.status], 'badge'),
-    element('span', risk.severity, 'badge'));
+    element('span', risk.severity, 'badge ' + risk.severity));
   article.append(heading,
     element('p', '#' + risk.id + ' · ' + risk.deployment + ' · ' + risk.owner, 'muted'),
     element('p', (risk.overdue ? 'Overdue · ' : 'Due ') + risk.due_at + ' UTC', risk.overdue ? 'error' : 'muted'),
@@ -369,8 +433,8 @@ function renderRisks(risks) {
   byId('risk-register').hidden = !risks;
   if (!risks) return;
   byId('risk-editor').hidden = report.role !== 'operator';
-  byId('risks').replaceChildren(...(risks.length
-    ? risks.map(riskCard) : [element('p', 'No risks recorded.', 'muted')]));
+  cards('risks', ranked(risks, risk => risk.overdue || risk.follow_up_required ? 0 : isMine.risk(risk) ? 1
+    : risk.status === 'resolved' ? 3 : 2).map(riskCard), 'No risks recorded.');
 }
 
 function renderAssurance(metrics) {
@@ -413,19 +477,119 @@ function renderPerimeter(perimeter) {
     : []));
 }
 
+/** What the signed-in role can act on now. The other role, or nobody, holds everything else. */
+const isMine = {
+  incident: incident => incident.status === (report.role === 'operator' ? 'open' : 'contained'),
+  finding: finding => finding.status === (report.role === 'operator' ? 'open' : 'pending'),
+  risk: risk => report.role === 'operator' ? risk.status === 'open' : risk.status === 'in_review' || risk.follow_up_required,
+  requirement: requirement => report.role === 'verifier' && requirement.status !== 'pass',
+};
+
+const severities = ['critical', 'high', 'medium', 'low'];
+const plural = (count, noun) => count + ' ' + noun + (count === 1 ? '' : 's');
+
+/** Everything waiting for this role, most urgent first. Each entry links to the place to do it. */
+function workItems() {
+  const operator = report.role === 'operator';
+  const items = [];
+  // `severity` is shown and ranks the entry; `rank` places entries that Canary gives no severity.
+  // `count` is how many records an entry stands for.
+  const add = (view, href, title, detail, { severity, rank = severities.indexOf(severity), count = 1 } = {}) =>
+    items.push({ view, href, title, detail, severity, rank, count });
+  // Reviews expire within minutes and an agent is waiting on each one, so they come before all else.
+  for (const review of operator ? reviews ?? [] : []) {
+    add('approvals', 'review-' + review.id, 'Approve or deny ' + review.action,
+      review.deployment + ' · expires ' + new Date(review.expires_at).toLocaleTimeString(), { severity: review.risk_tier, rank: -1 });
+  }
+  for (const incident of report.incidents.filter(isMine.incident)) {
+    // An untriaged incident ranks as high, as it does in the monitoring signals.
+    add('incidents', 'incident-' + incident.id, (operator ? 'Contain' : 'Verify and resolve') + ' incident #' + incident.id,
+      incident.deployment + ' · ' + incident.reason, { severity: incident.severity ?? 'high' });
+  }
+  // One faulty integration can open many identical findings. Listed one by one they would bury everything below.
+  const causes = Map.groupBy(report.findings.filter(isMine.finding), finding =>
+    JSON.stringify([finding.workflow, finding.action, finding.reason]));
+  for (const [finding, ...others] of causes.values()) {
+    add('actions', 'finding-' + finding.event_id, (operator ? 'Remediate ' : 'Verify the remediation of ') + finding.action +
+      (others.length ? ' (' + (others.length + 1) + ' findings)' : ''),
+    finding.workflow + ' · ' + finding.reason, { rank: 1.5, count: others.length + 1 });
+  }
+  for (const risk of (report.risks ?? []).filter(isMine.risk)) {
+    add('risk', 'risk-' + risk.id, (operator ? 'Treat risk: ' : 'Review risk: ') + risk.title,
+      risk.deployment + ' · ' + (risk.follow_up_required ? 'linked control evidence changed'
+        : (risk.overdue ? 'overdue since ' : 'due ') + risk.due_at),
+      { severity: risk.severity, rank: severities.indexOf(risk.severity) - (risk.overdue ? 1 : 0) });
+  }
+  if (!operator) {
+    for (const policy of report.policies) {
+      for (const check of policy.validation_checks.filter(entry => entry.status !== 'current')) {
+        add('deployments', 'validation-editor', 'Validate ' + policy.deployment + ': ' + check.check,
+          'Policy v' + policy.version + ' · validation is ' + check.status.replaceAll('_', ' '),
+          { severity: check.status === 'expiring' ? 'medium' : 'high' });
+      }
+    }
+  }
+  for (const requirement of (report.compliance ?? []).filter(isMine.requirement)) {
+    add('risk', 'requirement-' + requirement.id, 'Assess ' + requirement.title,
+      requirement.deployment + ' · ' + requirement.reference + ' · ' + requirement.status,
+      { severity: requirement.status === 'fail' ? 'high' : 'medium' });
+  }
+  return ranked(items, item => item.rank);
+}
+
+function renderWork() {
+  const items = workItems();
+  cards('worklist', items.map(item => {
+    const card = element('div', null, 'work-item');
+    const link = element('a', item.title);
+    link.href = '#' + encodeURIComponent(item.href);
+    card.append(link);
+    if (item.severity) card.append(element('span', item.severity, 'badge ' + item.severity));
+    card.append(element('p', item.detail, 'muted'));
+    return card;
+  }), 'Nothing is waiting for you.');
+  const unread = report.role === 'operator' && !reviews;
+  byId('worklist-note').hidden = !unread;
+  byId('worklist-note').textContent = !unread ? '' : reviewsRefused
+    ? 'Human approval requests are not listed: this credential cannot read them.'
+    : 'Human approval requests could not be loaded. Refresh to try again.';
+  for (const link of byId('views').children) {
+    const view = link.hash.slice('#view-'.length);
+    const count = items.filter(item => view === 'urgent' || item.view === view).reduce((sum, item) => sum + item.count, 0);
+    const badge = link.querySelector('.count');
+    badge.hidden = !count;
+    badge.replaceChildren(String(count), element('span', ' waiting for you', 'visually-hidden'));
+  }
+}
+
+// Where to look into a monitoring signal, for the kinds the dashboard shows more about.
+function signalSubject(signal) {
+  const text = signal.kind.replaceAll('_', ' ') + ' · ' + signal.subject;
+  const target = signal.kind === 'incident_hold' ? 'incident-' + signal.subject
+    : signal.kind === 'compliance' ? 'requirement-' + signal.subject
+    : signal.kind === 'validation' ? 'scaling'
+    : signal.kind.startsWith('perimeter_') ? 'perimeter-overview'
+    : signal.kind === 'outcome_overdue' ? 'execution-gates' : null;
+  if (!target) return text;
+  const link = element('a', text);
+  link.href = '#' + target;
+  return link;
+}
+
 async function load() {
   report = await api('dashboard');
+  if (report.role === 'operator') await readReviews().catch(() => {});
   renderSafety();
   renderAssurance(report.assurance_metrics);
   renderPerimeter(report.perimeter);
   const monitoring = report.monitoring;
   byId('monitoring-overview').hidden = !monitoring;
   if (monitoring) {
-    byId('monitoring-caption').textContent = monitoring.signals.length + ' of ' + monitoring.total +
-      ' signals as of ' + new Date(monitoring.as_of).toLocaleString();
+    byId('monitoring-caption').textContent = (monitoring.truncated ? 'The ' + monitoring.signals.length + ' most urgent of ' : '') +
+      plural(monitoring.total, 'signal') + ' as of ' + new Date(monitoring.as_of).toLocaleString();
     table('monitoring-results', ['Priority', 'Deployment', 'Signal', 'Details'],
-      monitoring.signals.map(signal => [signal.severity, signal.deployment,
-        signal.kind.replaceAll('_', ' ') + ' · ' + signal.subject, signal.detail]),
+      monitoring.signals.map(signal => [element('span', signal.severity, 'badge ' + signal.severity), signal.deployment,
+        signalSubject(signal), signal.detail]),
       'No active signals in this snapshot.');
   }
   renderRisks(report.risks);
@@ -441,17 +605,17 @@ async function load() {
   if (report.pilot_profiles?.some(profile => profile.id === selected)) profileSelect.value = selected;
   byId('compliance-editor').hidden = report.role !== 'operator';
   const requirements = report.compliance ?? [];
-  byId('compliance').replaceChildren(...(requirements.length
-    ? requirements.map(complianceCard) : [element('p', 'No compliance requirements mapped.', 'muted')]));
-  byId('role').textContent = report.role === 'verifier' ? 'Independent verifier' : 'Operator';
+  cards('compliance', ranked(requirements, requirement => ({ fail: 0, pass: 2 })[requirement.status] ?? 1).map(complianceCard), 'No compliance requirements mapped.');
+  byId('role').textContent = (report.role === 'verifier' ? 'Independent verifier' : 'Operator') +
+    ' · updated ' + new Date().toLocaleTimeString();
   byId('metrics').replaceChildren(...['open', 'pending', 'verified'].map((status, index) => {
     const item = element('div', null, 'metric');
     item.append(element('span', ['Open findings', 'Awaiting verification', 'Verified remediations'][index]),
       element('strong', report.findings.filter(finding => finding.status === status).length));
     return item;
   }));
-  byId('findings').replaceChildren(...(report.findings.length
-    ? report.findings.map(findingCard) : [element('p', 'No findings yet.', 'muted')]));
+  cards('findings', ranked(report.findings, finding => isMine.finding(finding) ? 0 : finding.status === 'verified' ? 2 : 1)
+    .map(findingCard), 'No findings yet.');
   table('controls', ['Action', 'Version', 'Verified approval'], report.controls.map(control =>
     [control.action, control.version, control.require_approval ? 'Required' : 'Optional']), 'No controls configured.');
   table('events', ['Action / event', 'Workflow / agent', 'Assessment', 'Received'],
@@ -459,16 +623,64 @@ async function load() {
       const payload = JSON.parse(event.payload);
       return [event.action + ' · ' + event.id, event.workflow + ' · ' + payload.agent,
         event.result + ' · ' + event.reason, new Date(event.received_at).toLocaleString()];
-    }), 'No actions received.');
-  for (const id of ['human-review', 'control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
+    }), 'No actions received.', 5);
+  for (const id of ['human-review', 'control-editor', 'manual-approvals', 'emergency-hold', 'hold-shortcut']) {
+    byId(id).hidden = report.role !== 'operator';
+  }
+  renderReviews();
+  renderWork();
 }
+
+/** Show the view that holds the element named in the URL fragment, and move there. */
+function navigate() {
+  let id = '';
+  try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
+  const target = byId(id)?.closest('.view') ? byId(id) : byId('view-urgent');
+  const view = target.closest('.view');
+  for (const node of document.querySelectorAll('.view')) node.hidden = node !== view;
+  for (const link of byId('views').children) {
+    if (link.hash === '#' + view.id) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  byId('title').textContent = view.dataset.title;
+  document.title = view.dataset.title + ' · Canary';
+  show('');
+  if (target === view || target.hidden && !target.matches('.finding')) {
+    byId('title').focus({ preventScroll: true });
+    return scrollTo(0, 0);
+  }
+  if (target.matches('details')) target.open = true;
+  // The card may sit past the end of a shortened list.
+  if (target.hidden) target.parentElement.querySelector('.show-all').click();
+  const focusable = target.matches('details') ? target.querySelector('summary') : target;
+  if (focusable === target) target.tabIndex = -1;
+  focusable.focus({ preventScroll: true });
+  target.scrollIntoView();
+}
+addEventListener('hashchange', () => { if (report) navigate(); });
+document.addEventListener('click', event => {
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link) return;
+  if (link.matches('.skip-link')) {
+    event.preventDefault();
+    byId('title').focus();
+  } else if (link.hash === location.hash) {
+    // Following the same link twice does not change the fragment, so no hashchange arrives.
+    event.preventDefault();
+    navigate();
+  }
+});
 
 async function signIn(credential) {
   key = credential;
   try { await load(); }
   catch (error) { key = ''; throw error; }
-  byId('dashboard').hidden = byId('logout').hidden = false;
-  byId('login').hidden = true;
+  byId('dashboard').hidden = byId('logout').hidden = byId('views').hidden = false;
+  byId('login').hidden = byId('intro').hidden = true;
+  document.body.classList.add('signed-in');
+  // The credential lives in this page only, so a link that reloads it would sign the person out.
+  document.querySelector('.brand').href = '#view-urgent';
+  navigate();
 }
 byId('login').addEventListener('submit', action(async event => {
   const credential = new FormData(event.currentTarget).get('key');
@@ -616,11 +828,25 @@ byId('incident-hold').addEventListener('submit', action(async event => {
   await load();
 }));
 
-async function loadReviews() {
-  const { requests } = await api('approval-requests');
-  const content = requests.map(review => {
+async function readReviews(retry = false) {
+  // A refusal counts toward the access-denial signal, so a credential without this route asks only once.
+  if (reviewsRefused && !retry) return;
+  try {
+    ({ requests: reviews } = await api('approval-requests'));
+    reviewsRefused = false;
+  } catch (error) {
+    reviews = null;
+    reviewsRefused = error.status === 403;
+    throw error;
+  }
+}
+
+function renderReviews() {
+  if (!reviews) return byId('review-requests').replaceChildren(element('p', 'Pending requests are not loaded.', 'muted'));
+  cards('review-requests', reviews.map(review => {
     const card = element('article', null, 'finding');
-    card.append(element('h4', review.action + ' · ' + review.id),
+    card.id = 'review-' + review.id;
+    card.append(element('h3', review.action + ' · ' + review.id),
       element('p', review.deployment + ' · ' + review.risk_tier + ' · expires ' + new Date(review.expires_at).toLocaleString()),
       element('p', 'Blast radius: ' + review.blast_radius), element('p', 'Rollback: ' + review.rollback_plan),
       element('pre', review.action_json, 'review-payload'));
@@ -633,7 +859,7 @@ async function loadReviews() {
     note.append(box);
     form.append(note);
     for (const [value, label] of [['approved', 'Approve'], ['denied', 'Deny']]) {
-      const button = element('button', label);
+      const button = element('button', label, value === 'denied' ? 'secondary' : '');
       button.type = 'submit';
       button.value = value;
       form.append(button);
@@ -641,12 +867,18 @@ async function loadReviews() {
     form.addEventListener('submit', action(async event => {
       if (!event.submitter) throw new Error('Choose Approve or Deny.');
       await api('approval-requests/decide', { id: review.id, decision: event.submitter.value, note: box.value });
-      await loadReviews();
+      await load();
+      show(event.submitter.value === 'approved' ? 'Request approved.' : 'Request denied.');
     }));
     card.append(form);
     return card;
-  });
-  byId('review-requests').replaceChildren(...(content.length ? content : [element('p', 'No pending reviews.')]));
+  }), 'No pending reviews.');
 }
 
-byId('review-refresh').addEventListener('click', action(loadReviews));
+byId('review-refresh').addEventListener('click', action(async () => {
+  try { await readReviews(true); }
+  finally {
+    renderReviews();
+    renderWork();
+  }
+}));
