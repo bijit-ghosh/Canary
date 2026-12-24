@@ -1,6 +1,6 @@
 # Human approval for sensitive actions
 
-Set a control’s `reviewTier` to `high` or `critical` with `requireApproval: true`. High-risk requests expire in 15 minutes. Critical requests expire in five. A human operator reviews the exact JSON, blast radius, and rollback plan and records an approval or denial with a rationale. Operators can load pending requests from the dashboard’s **Human approval queue** or query the API.
+Set a control’s `reviewTier` to `high` or `critical` with `requireApproval: true`. High-risk requests expire in 15 minutes. Critical requests expire in five. A human operator reviews the exact JSON, blast radius, and rollback plan and records an approval or denial with a rationale. Operators see pending requests at the top of the dashboard’s **Urgent** view and decide them under **Approvals**, or query the API. A named operator needs `GET /api/approval-requests` to see them.
 
 Canary binds the reviewed bytes and the decision to an attempt ID, deployment, action, and current policy and control versions. A manual pre-approval cannot replace review for a risk-tiered action. Before dispatch, both gate and claim check the approval’s scope and expiry. Changes to the policy or control require a new review. Existing single-attempt approval revocation and deployment holds remain available.
 

@@ -1,6 +1,6 @@
 # Monitoring and alignment signals
 
-Canary combines operational signals for operators and verifiers. Open **Monitoring and alignment signals** in the dashboard or poll `GET /api/monitoring` with an operator or verifier credential. For a named principal, allow `GET /api/monitoring`.
+Canary combines operational signals for operators and verifiers. Open **Monitoring and alignment signals** in the dashboard’s **Urgent** view or poll `GET /api/monitoring` with an operator or verifier credential. For a named principal, allow `GET /api/monitoring`.
 
 | Signal | Meaning |
 | --- | --- |

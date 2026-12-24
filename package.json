@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
+    "test:browser": "npm --prefix browser test",
     "demo": "node src/server.js --demo",
     "quickstart": "node examples/quickstart.js",
     "verify:evidence": "node scripts/verify-evidence.js",

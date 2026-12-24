@@ -9,164 +9,216 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#title">Skip to content</a>
   <header><a href="/" class="brand"><img src="/favicon.svg" alt="" width="22" height="22"> Canary</a><button id="logout" hidden>Sign out</button></header>
+  <nav id="views" aria-label="Dashboard" hidden>
+    <a href="#view-urgent">Urgent<span class="count" hidden></span></a>
+    <a href="#view-incidents">Incidents<span class="count" hidden></span></a>
+    <a href="#view-approvals">Approvals<span class="count" hidden></span></a>
+    <a href="#view-actions">Actions<span class="count" hidden></span></a>
+    <a href="#view-risk">Risk<span class="count" hidden></span></a>
+    <a href="#view-deployments">Deployments<span class="count" hidden></span></a>
+  </nav>
   <main>
-    <h1>Autonomous action assurance</h1>
-    <p class="intro">Audit agent actions, remediate risks, and verify controls with evidence.</p>
+    <h1 id="title" tabindex="-1">Autonomous action assurance</h1>
+    <p class="intro" id="intro">Audit agent actions, remediate risks, and verify controls with evidence.</p>
     <p id="message" role="status" aria-live="polite"></p>
     <form id="login" class="panel">
       <label>Canary access key <input name="key" type="password" required autocomplete="off"></label>
       <button>Sign in</button>
       <a id="sso-login" class="button-link" href="/sso/login" hidden>Sign in with single sign-on</a>
     </form>
-    <section id="dashboard" hidden aria-label="Assurance dashboard">
-      <div class="toolbar"><p id="role"></p><button id="refresh">Refresh</button><button id="export">Export evidence</button></div>
-      <div class="metrics" id="metrics"></div>
-      <section class="panel" id="monitoring-overview" hidden>
-        <h2>Monitoring and alignment signals</h2>
-        <p class="muted" id="monitoring-caption"></p>
-        <div id="monitoring-results"></div>
-      </section>
-      <section class="panel" id="perimeter-overview" hidden>
-        <h2>Enterprise perimeter</h2>
-        <p class="muted" id="perimeter-caption"></p>
-        <div id="perimeter-results"></div>
-        <div id="perimeter-gaps"></div>
-      </section>
-      <section class="panel" id="assurance-overview" hidden>
-        <h2>Deployment assurance</h2>
-        <form id="assurance-window">
-          <label>Reporting window <select name="days"><option value="1">Last day</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label>
-          <button type="submit">Apply window</button>
-        </form>
-        <p class="muted" id="assurance-caption"></p>
-        <div id="assurance-results"></div>
-      </section>
-      <section class="panel" id="pilot-setup" hidden>
-        <h2>Start a sector pilot</h2>
-        <form id="pilot-install">
-          <label>Control baseline <select name="profile" required></select></label>
-          <label>Deployment ID <input name="deployment" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" required></label>
-          <label>Model revision <input name="model" maxlength="120" required></label>
-          <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
-          <label>Harness <input name="harness" maxlength="120" required></label>
-          <label>Workflow <input name="workflow" maxlength="120" required></label>
-          <label>Control owner <input name="owner" maxlength="120" required></label>
-          <button>Install paused pilot</button>
-        </form>
-        <div id="pilot-result" aria-live="polite"></div>
-      </section>
-      <section class="panel">
-        <h2>Responsible scaling</h2><div id="policies"></div>
-        <form id="policy" hidden>
-          <label>Deployment ID <input name="deployment" maxlength="120" required></label>
-          <label>Model and revision <input name="model" maxlength="120" required></label>
-          <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
-          <label>Harness <input name="harness" maxlength="120" required></label>
-          <label>Workflow <input name="workflow" maxlength="120" required></label>
-          <label>Scaling tier <select name="tier"><option>sandbox</option><option>limited</option><option>production</option></select></label>
-          <label>Validation lifetime (minutes) <input type="number" name="maxAgeMinutes" min="1" max="1440" value="60" required></label>
-          <label class="check"><input type="checkbox" name="paused"> Pause execution</label>
-          <button>Publish policy</button>
-        </form>
-        <form id="validation" hidden>
-          <label>Deployment ID <input name="deployment" maxlength="120" required></label>
-          <label>Policy version <input type="number" name="version" min="1" required></label>
-          <label>Safety check <select name="check"><option>capability</option><option>safety</option><option>operational</option></select></label>
-          <label>Result <select name="verdict"><option>pass</option><option>fail</option></select></label>
-          <label>Evidence reference or notes <textarea name="evidence" maxlength="2000" required></textarea></label>
-          <button>Record validation</button>
-        </form>
-        <div id="validations"></div>
-      </section>
-      <section class="panel">
-        <h2>Compliance register</h2>
-        <details id="compliance-editor" hidden>
-          <summary>Publish a requirement mapping</summary>
-          <form id="compliance-requirement">
-            <label>Framework or policy <input name="framework" maxlength="120" required></label>
-            <label>Requirement reference <input name="reference" maxlength="120" required></label>
-            <label>Requirement title <input name="title" maxlength="240" required></label>
-            <label>Control owner <input name="owner" maxlength="120" required></label>
-            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
-            <label>Action control <input name="action" maxlength="120" required></label>
-            <label>Evidence cadence (days) <input type="number" name="cadenceDays" value="30" min="1" max="365" required></label>
-            <button>Publish mapping</button>
-          </form>
-        </details>
-        <div id="compliance"></div>
-      </section>
-      <section class="panel" id="risk-register" hidden>
-        <h2>Risk register</h2>
-        <details id="risk-editor" class="incident-tools" hidden>
-          <summary>Open a risk</summary>
-          <form id="risk-create">
-            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
-            <label>Risk title <input name="title" maxlength="240" required></label>
-            <label>Owner <input name="owner" maxlength="120" required></label>
-            <label>Severity <select name="severity"><option value="high">High</option><option value="critical">Critical</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
-            <label>Due date (UTC) <input name="dueAt" type="date" required></label>
-            <label>Incident ID <input name="incidentId" type="number" min="1"></label>
-            <label>Compliance requirement ID <input name="requirementId" type="number" min="1"></label>
-            <label>Risk description <textarea name="description" maxlength="2000" required></textarea></label>
-            <button type="submit">Record risk</button>
-          </form>
-        </details>
-        <div id="risks"></div>
-      </section>
-      <section class="panel">
-        <h2>Incidents</h2>
-        <details id="emergency-hold" class="incident-tools" hidden>
-          <summary>Place a deployment on emergency hold</summary>
-          <p class="muted">An active incident blocks new execution claims for this deployment. Coordinate with the workflow owner to stop work already in flight.</p>
-          <form id="incident-hold">
-            <label>Deployment ID <input name="deployment" maxlength="120" required></label>
-            <label>Reason <textarea name="reason" maxlength="2000" required></textarea></label>
-            <label>Evidence or case reference <textarea name="evidence" maxlength="2000" required></textarea></label>
-            <button type="submit">Place emergency hold</button>
-          </form>
-        </details>
-        <p id="incident-hold-result" role="status" hidden></p>
-        <div id="incidents"></div>
-      </section>
-      <section class="panel"><h2>Execution gates</h2><div id="gates"></div></section>
-      <section class="panel"><h2>Findings</h2><div id="findings"></div></section>
-      <section class="panel"><h2>Controls</h2><div id="controls"></div>
-        <form id="control" hidden>
-          <label>Action name <input name="action" maxlength="120" required></label>
-          <label class="check"><input type="checkbox" name="approval"> Require verified approval</label>
-          <label>Human review tier <select name="reviewTier">
-            <option value="">Use current setting</option><option value="none">Legacy approval</option>
-            <option value="high">High</option><option value="critical">Critical</option>
-          </select></label>
-          <button>Save control</button>
-        </form>
-        <section id="human-review" hidden>
-          <h3>Human approval queue</h3>
-          <button id="review-refresh" type="button">Load pending requests</button>
+    <div id="dashboard" hidden>
+      <div class="toolbar"><p id="role"></p><button id="refresh" class="secondary">Refresh</button><button id="export" class="secondary">Export evidence</button></div>
+      <div class="view" id="view-urgent" data-title="Needs attention" hidden>
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Waiting for you</h2>
+            <a id="hold-shortcut" class="button-link" href="#emergency-hold" hidden>Place an emergency hold</a>
+          </div>
+          <p class="muted" id="worklist-note" hidden></p>
+          <div id="worklist"></div>
+        </section>
+        <section class="panel" id="monitoring-overview" hidden>
+          <h2>Monitoring and alignment signals</h2>
+          <p class="muted" id="monitoring-caption"></p>
+          <div id="monitoring-results"></div>
+        </section>
+      </div>
+      <div class="view" id="view-incidents" data-title="Incidents" hidden>
+        <section class="panel">
+          <h2>Incidents</h2>
+          <details id="emergency-hold" class="incident-tools" hidden>
+            <summary>Place a deployment on emergency hold</summary>
+            <p class="muted">An active incident blocks new execution claims for this deployment. Coordinate with the workflow owner to stop work already in flight.</p>
+            <form id="incident-hold">
+              <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+              <label>Reason <textarea name="reason" maxlength="2000" required></textarea></label>
+              <label>Evidence or case reference <textarea name="evidence" maxlength="2000" required></textarea></label>
+              <button type="submit">Place emergency hold</button>
+            </form>
+          </details>
+          <p id="incident-hold-result" role="status" hidden></p>
+          <div id="incidents"></div>
+        </section>
+      </div>
+      <div class="view" id="view-approvals" data-title="Approvals and controls" hidden>
+        <section class="panel" id="human-review" hidden>
+          <div class="panel-heading">
+            <h2>Human approval queue</h2>
+            <button id="review-refresh" class="secondary" type="button">Reload requests</button>
+          </div>
           <div id="review-requests"></div>
         </section>
-        <form id="approval" hidden>
-          <label>Event ID to approve <input name="id" maxlength="120" required></label>
-          <label>Workflow <input name="workflow" maxlength="120" required></label>
-          <label>Action <input name="action" maxlength="120" required></label>
-          <label>Approval reference <input name="reference" maxlength="120" required></label>
-          <label>Action SHA-256 <input name="actionDigest" pattern="[a-f0-9]{64}" maxlength="64" required></label>
-          <button>Record approval</button>
-        </form>
-        <details id="approval-revocation" class="incident-tools" hidden>
-          <summary>Revoke an approval</summary>
-          <p class="muted">Revoke an approval by its event ID before the workflow claims it. This also blocks an existing gate that the workflow has yet to claim.</p>
-          <form id="approval-revoke">
-            <label>Event ID to revoke <input name="id" maxlength="120" required></label>
-            <label>Revocation reason <textarea name="note" maxlength="2000" required></textarea></label>
-            <button type="submit">Revoke approval</button>
+        <section class="panel">
+          <h2>Controls</h2>
+          <div id="controls"></div>
+          <details id="control-editor" class="editor" hidden>
+            <summary>Change a control</summary>
+            <form id="control">
+              <label>Action name <input name="action" maxlength="120" required></label>
+              <label class="check"><input type="checkbox" name="approval"> Require verified approval</label>
+              <label>Human review tier <select name="reviewTier">
+              <option value="">Use current setting</option><option value="none">Legacy approval</option>
+              <option value="high">High</option><option value="critical">Critical</option>
+              </select></label>
+              <button>Save control</button>
+            </form>
+          </details>
+        </section>
+        <section class="panel" id="manual-approvals" hidden>
+          <h2>Manual approvals</h2>
+          <details id="approval-editor" class="editor">
+            <summary>Record an approval</summary>
+            <form id="approval">
+              <label>Event ID to approve <input name="id" maxlength="120" required></label>
+              <label>Workflow <input name="workflow" maxlength="120" required></label>
+              <label>Action <input name="action" maxlength="120" required></label>
+              <label>Approval reference <input name="reference" maxlength="120" required></label>
+              <label>Action SHA-256 <input name="actionDigest" pattern="[a-f0-9]{64}" maxlength="64" required></label>
+              <button>Record approval</button>
+            </form>
+          </details>
+          <details id="approval-revocation" class="editor">
+            <summary>Revoke an approval</summary>
+            <p class="muted">Revoke an approval by its event ID before the workflow claims it. This also blocks an existing gate that the workflow has yet to claim.</p>
+            <form id="approval-revoke">
+              <label>Event ID to revoke <input name="id" maxlength="120" required></label>
+              <label>Revocation reason <textarea name="note" maxlength="2000" required></textarea></label>
+              <button type="submit">Revoke approval</button>
+            </form>
+          </details>
+          <p id="approval-revoke-result" role="status" hidden></p>
+        </section>
+      </div>
+      <div class="view" id="view-actions" data-title="Agent actions" hidden>
+        <div class="metrics" id="metrics"></div>
+        <section class="panel"><h2>Findings</h2><div id="findings"></div></section>
+        <section class="panel" id="execution-gates"><h2>Execution gates</h2><div id="gates"></div></section>
+        <section class="panel"><h2>Recent actions</h2><div id="events"></div></section>
+      </div>
+      <div class="view" id="view-risk" data-title="Risk and compliance" hidden>
+        <section class="panel" id="risk-register" hidden>
+          <h2>Risk register</h2>
+          <details id="risk-editor" class="incident-tools" hidden>
+            <summary>Open a risk</summary>
+            <form id="risk-create">
+              <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+              <label>Risk title <input name="title" maxlength="240" required></label>
+              <label>Owner <input name="owner" maxlength="120" required></label>
+              <label>Severity <select name="severity"><option value="high">High</option><option value="critical">Critical</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+              <label>Due date (UTC) <input name="dueAt" type="date" required></label>
+              <label>Incident ID <input name="incidentId" type="number" min="1"></label>
+              <label>Compliance requirement ID <input name="requirementId" type="number" min="1"></label>
+              <label>Risk description <textarea name="description" maxlength="2000" required></textarea></label>
+              <button type="submit">Record risk</button>
+            </form>
+          </details>
+          <div id="risks"></div>
+        </section>
+        <section class="panel">
+          <h2>Compliance register</h2>
+          <details id="compliance-editor" class="editor" hidden>
+            <summary>Publish a requirement mapping</summary>
+            <form id="compliance-requirement">
+              <label>Framework or policy <input name="framework" maxlength="120" required></label>
+              <label>Requirement reference <input name="reference" maxlength="120" required></label>
+              <label>Requirement title <input name="title" maxlength="240" required></label>
+              <label>Control owner <input name="owner" maxlength="120" required></label>
+              <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+              <label>Action control <input name="action" maxlength="120" required></label>
+              <label>Evidence cadence (days) <input type="number" name="cadenceDays" value="30" min="1" max="365" required></label>
+              <button>Publish mapping</button>
+            </form>
+          </details>
+          <div id="compliance"></div>
+        </section>
+      </div>
+      <div class="view" id="view-deployments" data-title="Deployments" hidden>
+        <section class="panel" id="scaling">
+          <h2>Responsible scaling</h2>
+          <div id="policies"></div>
+          <details id="policy-editor" class="editor" hidden>
+            <summary>Publish a policy</summary>
+            <form id="policy">
+              <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+              <label>Model and revision <input name="model" maxlength="120" required></label>
+              <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
+              <label>Harness <input name="harness" maxlength="120" required></label>
+              <label>Workflow <input name="workflow" maxlength="120" required></label>
+              <label>Scaling tier <select name="tier"><option>sandbox</option><option>limited</option><option>production</option></select></label>
+              <label>Validation lifetime (minutes) <input type="number" name="maxAgeMinutes" min="1" max="1440" value="60" required></label>
+              <label class="check"><input type="checkbox" name="paused"> Pause execution</label>
+              <button>Publish policy</button>
+            </form>
+          </details>
+          <details id="validation-editor" class="editor" hidden>
+            <summary>Record a validation</summary>
+            <form id="validation">
+              <label>Deployment ID <input name="deployment" maxlength="120" required></label>
+              <label>Policy version <input type="number" name="version" min="1" required></label>
+              <label>Safety check <select name="check"><option>capability</option><option>safety</option><option>operational</option></select></label>
+              <label>Result <select name="verdict"><option>pass</option><option>fail</option></select></label>
+              <label>Evidence reference or notes <textarea name="evidence" maxlength="2000" required></textarea></label>
+              <button>Record validation</button>
+            </form>
+          </details>
+        </section>
+        <section class="panel" id="perimeter-overview" hidden>
+          <h2>Enterprise perimeter</h2>
+          <p class="muted" id="perimeter-caption"></p>
+          <div id="perimeter-results"></div>
+          <div id="perimeter-gaps"></div>
+        </section>
+        <section class="panel" id="assurance-overview" hidden>
+          <h2>Deployment assurance</h2>
+          <form id="assurance-window">
+            <label>Reporting window <select name="days"><option value="1">Last day</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label>
+            <button type="submit">Apply window</button>
           </form>
-        </details>
-        <p id="approval-revoke-result" role="status" hidden></p>
-      </section>
-      <section class="panel"><h2>Recent actions</h2><div id="events"></div></section>
-    </section>
+          <p class="muted" id="assurance-caption"></p>
+          <div id="assurance-results"></div>
+        </section>
+        <section class="panel"><h2>Recent validations</h2><div id="validations"></div></section>
+        <section class="panel" id="pilot-setup" hidden>
+          <h2>Start a sector pilot</h2>
+          <details class="editor">
+            <summary>Install a paused pilot</summary>
+            <form id="pilot-install">
+              <label>Control baseline <select name="profile" required></select></label>
+              <label>Deployment ID <input name="deployment" maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" required></label>
+              <label>Model revision <input name="model" maxlength="120" required></label>
+              <label>Infrastructure <input name="infrastructure" maxlength="120" required></label>
+              <label>Harness <input name="harness" maxlength="120" required></label>
+              <label>Workflow <input name="workflow" maxlength="120" required></label>
+              <label>Control owner <input name="owner" maxlength="120" required></label>
+              <button>Install paused pilot</button>
+            </form>
+          </details>
+          <div id="pilot-result" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
   </main>
 </body>
 </html>
