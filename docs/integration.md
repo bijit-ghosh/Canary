@@ -50,7 +50,7 @@ Send bearer credentials as `Authorization: Bearer <key>`. Send JSON POST bodies 
 | `POST /api/compliance/requirements` | Operator | [Compliance mapping fields](compliance.md#api) |
 | `POST /api/compliance/assessments` | Verifier | [Versioned review and evidence fields](compliance.md#api) |
 | `GET /api/dashboard` | Operator or verifier | Policies, recent validations and gates, incidents, controls, findings, and recent actions |
-| `GET /api/evidence` | Operator, verifier, or optional auditor | Full journal export |
+| `GET /api/evidence` | Operator, verifier, or optional auditor | Full journal export, [streamed](evidence-verification.md#large-journals) |
 
 ## Admission and delivery
 

@@ -22,6 +22,22 @@ All 2,000 concurrent admissions succeeded in every run. Each admission is one se
 
 The reference run includes a bounded cache of prepared statements. Before it, the same container measured 583 admissions per second and a 1.85 ms sequential p50 on one process.
 
+## Large databases
+
+Measured on 2026-12-24 with 100,000 synthetic actions (279,000 journal entries, a 1 GB SQLite file) on a 4 vCPU container with Node.js 22, one process, and one client that sends admission requests back to back during the export:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Slowest admission request during an evidence export (about 500 MB) | 5,962 ms | 11 to 97 ms over six runs |
+| Peak server memory, with the export and dashboard | 1,740 MB | 134 to 152 MB |
+| `GET /api/dashboard`, median | 1,741 ms | 114 ms |
+| `GET /api/monitoring`, median | 851 ms | 32 ms |
+| `GET /api/metrics?days=30`, median | 949 ms | 82 ms |
+
+The admission requests in this run named an unregistered deployment, so each was a recorded denial. The [export](evidence-verification.md#large-journals) is read in pages, with other requests answered in between. The dashboard is still one uninterrupted read that grows with the number of recorded actions. It uses reporting indexes that an existing database builds once, at its first start on a new version; building them for this database took about a second. They add writes to each admission. In three alternating `npm run bench` runs, sequential p50 went from 2.26–2.37 ms to 2.32–2.41 ms, and concurrent throughput averaged 6% lower, within the spread between runs.
+
+On PostgreSQL 16 with a similar 100,000 actions, the dashboard median went from 1,673 ms to 693 ms.
+
 ## Several processes
 
 Several processes can share one database file on one host. Writes serialize through SQLite's single writer, each admission runs in a `BEGIN IMMEDIATE` transaction, and the journal keeps one hash chain. [`test/multi-process.test.js`](../test/multi-process.test.js) races three processes on the same attempts. It checks that each attempt is claimed exactly once and that the exported chain verifies.

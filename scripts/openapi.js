@@ -111,7 +111,7 @@ const operations = [
   ['POST', '/api/compliance/assessments', R.ver, 'Governance', 'Assess a requirement.'],
   ['GET', '/api/access/review', read, 'Governance', 'Who holds which access, from SCIM groups and sessions.'],
 
-  ['GET', '/api/evidence', read, 'Evidence', 'The hash-chained journal, by page.'],
+  ['GET', '/api/evidence', read, 'Evidence', 'The whole hash-chained journal as format 1 JSON, streamed up to the entry that was last when the request arrived.'],
   ['GET', '/api/evidence/checkpoint', read, 'Evidence', 'Signed checkpoint of the journal head.'],
   ['POST', '/api/evidence/anchors', R.op, 'Evidence', 'Anchor a checkpoint in an external system.'],
   ['GET', '/api/evidence/anchors', read, 'Evidence', 'Recorded anchors.'],
