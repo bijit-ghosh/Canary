@@ -57,6 +57,18 @@ export function checkMap(map = JSON.parse(readFileSync(mapPath, 'utf8'))) {
     if (!placed.has(module)) problems.push(module + ' is not placed in docs/architecture-map.json');
   }
   const capabilities = new Set(map.layers.flatMap(layer => layer.capabilities.map(capability => capability.name)));
+  for (const layer of map.layers) {
+    for (const capability of layer.capabilities) {
+      const kind = capability.kind ?? 'built';
+      if (!['built', 'advice', 'actor', 'external', 'gap'].includes(kind)) problems.push(capability.name + ': unknown kind ' + kind);
+      if (['actor', 'external', 'gap'].includes(kind) && capability.modules.length) problems.push(capability.name + ' is ' + kind + ' and cannot hold modules');
+      if (['built', 'advice'].includes(kind) && !capability.modules.length) problems.push(capability.name + ' holds no modules; mark it actor, external or gap');
+      if (kind === 'external') {
+        if (!capability.via?.length) problems.push(capability.name + ' names no capability that connects to it');
+        for (const name of capability.via ?? []) if (!capabilities.has(name)) problems.push(capability.name + ' connects via an unknown capability: ' + name);
+      }
+    }
+  }
   const threats = threatModel();
   for (const threat of threats) {
     const defenders = map.threats?.[threat.id];
@@ -83,7 +95,7 @@ export function threatModel() {
 
 export function defenceTable(map) {
   const layerOf = new Map(map.layers.flatMap(layer => layer.capabilities.map(capability => [capability.name, layer.id])));
-  const columns = [['edge', 'Edge'], ['inside', 'Inside'], ['loop', 'Assurance loop'], ['evidence', 'Evidence'], ['platform', 'Platform']];
+  const columns = [['control', 'Control plane'], ['edge', 'Edge'], ['inside', 'Inside'], ['loop', 'Assurance loop'], ['evidence', 'Evidence'], ['platform', 'Platform']];
   const rows = ['| # | Threat | ' + columns.map(([, title]) => title).join(' | ') + ' | Proved by |',
     '| --- | --- | ' + columns.map(() => '---').join(' | ') + ' | --- |'];
   for (const threat of threatModel()) {
@@ -104,6 +116,11 @@ export function capabilityTable(map) {
   const rows = ['| Layer | Capability | What it does | Code | Guide |', '| --- | --- | --- | --- | --- |'];
   for (const layer of map.layers) {
     for (const capability of layer.capabilities) {
+      if (['actor', 'external', 'gap'].includes(capability.kind)) {
+        const note = capability.kind === 'external' ? 'Connects through ' + capability.via.join(', ') : capability.kind === 'gap' ? 'Not covered' : 'A role';
+        rows.push(`| ${layer.name} | ${capability.name} | ${capability.summary} | ${note} | [${capability.guide.replace(/\.md$/, '')}](${capability.guide}) |`);
+        continue;
+      }
       const code = capability.modules.map(module => '`' + module.replace(/^packages\/sdk\/src\//, 'sdk/').replace(/^python\/src\/canary_assurance\//, 'py/') + '`').join(' ');
       rows.push(`| ${layer.name} | ${capability.name}${capability.kind === 'advice' ? ' (advice only)' : ''} | ${capability.summary} | ${code} | [${capability.guide.replace(/\.md$/, '')}](${capability.guide}) |`);
     }
@@ -123,6 +140,10 @@ const palette = {
   loop: { card: '#ffffff', stroke: '#d9ae2b', ink: '#5a4200' },
   evidence: { fill: '#e8f0fb', stroke: '#4a78b8', ink: '#163a6b' },
   platform: { fill: '#eef1f4', stroke: '#8796a5', ink: '#2c3a47' },
+  people: { fill: '#fdf0f6', card: '#ffffff', stroke: '#b4457a', ink: '#6b1d45' },
+  control: { fill: '#e9edff', card: '#ffffff', stroke: '#4256c7', ink: '#1f2d80' },
+  external: { card: '#ffffff', stroke: '#6b7a8a', ink: '#2c3a47' },
+  gap: { fill: '#fff1ee', stroke: '#c8371d', ink: '#8a2412' },
 };
 const font = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif";
 const escape = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -199,14 +220,19 @@ function heading(x, y, number, item, color, ink) {
 
 export function referenceSvg(map) {
   const layer = id => map.layers.find(item => item.id === id);
-  const [outside, edge, inside, loop, evidence, platform] = ['outside', 'edge', 'inside', 'loop', 'evidence', 'platform'].map(layer);
-  const W = 1660;
-  const ring = { x: 400, y: 176, w: 1160 };
+  const [outside, people, control, edge, inside, loop, evidence, platform, integrations, gaps] =
+    ['outside', 'people', 'control', 'edge', 'inside', 'loop', 'evidence', 'platform', 'integrations', 'gaps'].map(layer);
+  const W = 1920;
+  const peopleBand = { y: 168, h: 128 };
+  const ring = { x: 380, y: peopleBand.y + peopleBand.h + 56, w: 1130 };
+  const side = { x: ring.x + ring.w + 100, w: W - 40 - (ring.x + ring.w + 100) };
   const inner = { x: ring.x + 32, w: ring.w - 64 };
+  const ctrl = { y: ring.y + 28, h: 172 };
+  const edgeTitle = ctrl.y + ctrl.h + 70;
   const advisory = edge.capabilities.find(capability => capability.kind === 'advice');
   const pass = edge.capabilities[edge.capabilities.length - 1];
   const decides = edge.capabilities.filter(capability => capability !== advisory && capability !== pass);
-  const edgeCards = { y: ring.y + 70, h: 122 };
+  const edgeCards = { y: edgeTitle + 24, h: 122 };
   const adviceBar = { y: edgeCards.y + edgeCards.h + 16, h: 48 };
   const passCard = { w: 200, x: inner.x + inner.w - 200, y: edgeCards.y, h: adviceBar.y + adviceBar.h - edgeCards.y };
   const decideWidth = inner.w - passCard.w - 48;
@@ -216,13 +242,15 @@ export function referenceSvg(map) {
   ring.h = loopCards.y + loopCards.h + 32 - ring.y;
   const spine = { y: ring.y + ring.h + 28, h: 72 };
   const base = { y: spine.y + spine.h + 14, h: 72 };
-  const H = base.y + base.h + 36;
-  const colors = [palette.ring.stroke, palette.inside.stroke, palette.outside.stroke, palette.evidence.stroke, palette.advice.stroke];
+  const gapBand = { y: base.y + base.h + 28, h: 96 };
+  const H = gapBand.y + gapBand.h + 40;
+  const colors = [palette.ring.stroke, palette.inside.stroke, palette.outside.stroke, palette.evidence.stroke, palette.advice.stroke,
+    palette.control.stroke, palette.people.stroke];
   const parts = [];
 
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${font}" role="img" aria-labelledby="title desc">`,
     '<title id="title">Canary reference architecture</title>',
-    '<desc id="desc">Agents sit outside a ring. Every action crosses the edge, where deterministic checks decide and an advisory plane can only add caution; the result is a single-use pass bound to the exact bytes. Inside the ring every enterprise system checks that pass itself. An assurance loop watches outcomes and tightens the edge. An evidence spine records every layer, on a common platform.</desc>',
+    '<desc id="desc">People who run Canary sit above the ring and agents sit outside it. Inside the ring, a control plane governs how the rules change, with two-person change control. Every action crosses the edge, where deterministic checks decide and an advisory plane can only add caution; the result is a single-use pass bound to the exact bytes. Inside, every enterprise system checks that pass itself, and an assurance loop tightens the edge. An evidence spine records every layer on a common platform. Enterprise systems Canary connects to sit on the right, and what Canary does not yet govern is listed at the bottom.</desc>',
     '<defs>',
     colors.map(color => `<marker id="head-${color.slice(1)}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${color}"/></marker>`).join(''),
     '<filter id="lift" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1b2b3a" flood-opacity="0.10"/></filter>',
@@ -236,13 +264,13 @@ export function referenceSvg(map) {
     `<rect width="${W}" height="${H}" rx="20" fill="url(#dots)"/>`,
     text(40, 54, 'CANARY  ·  REFERENCE ARCHITECTURE', { size: 13, weight: 800, color: palette.ring.stroke, spacing: 1.6 }),
     text(40, 98, 'Canary around the enterprise', { size: 36, weight: 800 }),
-    text(40, 132, 'Agents stay outside. Every action crosses the edge, every system checks the pass, and the loop tightens the edge.', { size: 16, color: palette.muted }));
+    text(40, 132, 'People govern it, agents stay outside, every action crosses the edge, every system checks the pass, and the loop tightens the edge.', { size: 16, color: palette.muted }));
 
-  // Legend: what each colour means for authority.
-  const legend = [[palette.edge.stroke, palette.ring.fill, false, 'Decides'],
-    [palette.advice.stroke, palette.advice.card, true, 'Advises only'],
-    [palette.inside.stroke, palette.inside.fill, false, 'Enforces'],
-    [palette.evidence.stroke, palette.evidence.fill, false, 'Records']];
+  // Legend: what each colour means.
+  const legend = [[palette.control.stroke, palette.control.fill, false, 'Governs'], [palette.edge.stroke, palette.ring.fill, false, 'Decides'],
+    [palette.advice.stroke, palette.advice.card, true, 'Advises only'], [palette.inside.stroke, palette.inside.fill, false, 'Enforces'],
+    [palette.evidence.stroke, palette.evidence.fill, false, 'Records'], [palette.external.stroke, '#ffffff', true, 'Your systems'],
+    [palette.gap.stroke, palette.gap.fill, true, 'Not covered']];
   let legendX = W - 40 - legend.reduce((sum, [, , , label]) => sum + label.length * 7.4 + 52, 0);
   for (const [stroke, fill, dashed, label] of legend) {
     const width = label.length * 7.4 + 40;
@@ -252,24 +280,44 @@ export function referenceSvg(map) {
     legendX += width + 12;
   }
 
+  // People: every role is a named key or an SSO sign-in.
+  parts.push(`<rect x="40" y="${peopleBand.y}" width="${W - 80}" height="${peopleBand.h}" rx="18" fill="${palette.people.fill}" stroke="${palette.people.stroke}" stroke-width="1.5"/>`,
+    person(64, peopleBand.y + 40, palette.people.stroke),
+    text(92, peopleBand.y + 46, people.name.toUpperCase(), { size: 15, weight: 800, color: palette.people.ink, spacing: 1.1 }),
+    ...wrap(people.tagline, 250, 12.5).map((piece, index) => text(64, peopleBand.y + 70 + index * 16, piece, { size: 12.5, color: palette.muted })),
+    row(people.capabilities, ring.x, peopleBand.y + 16, W - 64 - ring.x, peopleBand.h - 32, palette.people));
+  parts.push(arrow(ring.x + 260, peopleBand.y + peopleBand.h + 2, ring.x + 260, ring.y - 4, palette.people.stroke, { width: 2.5 }),
+    pill(ring.x + 276, peopleBand.y + peopleBand.h + 28, 'change controls, decide held actions, verify, audit', palette.people.stroke, { anchor: 'start', fill: '#ffffff', ink: palette.people.ink }));
+
   // Outside the ring.
-  parts.push(`<rect x="40" y="${ring.y}" width="310" height="${ring.h}" rx="22" fill="${palette.outside.fill}" stroke="${palette.outside.stroke}" stroke-width="1.5" stroke-dasharray="7 5"/>`,
+  parts.push(`<rect x="40" y="${ring.y}" width="300" height="${ring.h}" rx="22" fill="${palette.outside.fill}" stroke="${palette.outside.stroke}" stroke-width="1.5" stroke-dasharray="7 5"/>`,
     text(62, ring.y + 40, outside.name.toUpperCase(), { size: 15, weight: 800, color: palette.outside.ink, spacing: 1.1 }),
-    ...wrap(outside.tagline, 270, 13.5).map((piece, index) => text(62, ring.y + 62 + index * 18, piece, { size: 13.5, color: palette.muted })));
+    ...wrap(outside.tagline, 260, 13.5).map((piece, index) => text(62, ring.y + 62 + index * 18, piece, { size: 13.5, color: palette.muted })));
   const agentY = index => ring.y + 104 + index * 150;
-  outside.capabilities.forEach((capability, index) => parts.push(card(60, agentY(index), 270, 128, capability, palette.outside)));
+  outside.capabilities.forEach((capability, index) => parts.push(card(60, agentY(index), 260, 128, capability, palette.outside)));
   const modelsY = agentY(outside.capabilities.length);
-  parts.push(`<rect x="60" y="${modelsY}" width="270" height="${ring.y + ring.h - 22 - modelsY}" rx="12" fill="none" stroke="${palette.outside.stroke}" stroke-width="1.2" stroke-dasharray="4 4"/>`,
+  parts.push(`<rect x="60" y="${modelsY}" width="260" height="${ring.y + ring.h - 22 - modelsY}" rx="12" fill="none" stroke="${palette.outside.stroke}" stroke-width="1.2" stroke-dasharray="4 4"/>`,
     text(76, modelsY + 28, 'Any model, any harness', { size: 14.5, weight: 700, color: palette.outside.ink }),
-    ...wrap('Anthropic, OpenAI, Google, open-weight and self-hosted models. Canary never trusts their output: only the edge grants authority.', 240, 12.5)
+    ...wrap('Anthropic, OpenAI, Google, open-weight and self-hosted models. Canary never trusts their output: only the edge grants authority.', 230, 12.5)
       .map((piece, index) => text(76, modelsY + 52 + index * 17, piece, { size: 12.5, color: palette.muted })));
 
   // The ring.
   parts.push(`<rect x="${ring.x}" y="${ring.y}" width="${ring.w}" height="${ring.h}" rx="34" fill="url(#ringFill)" stroke="${palette.ring.stroke}" stroke-width="4" filter="url(#glow)"/>`);
 
-  // 1. The edge: deterministic checks decide, the advisory plane only adds caution, and a single-use pass results.
-  parts.push(heading(inner.x, ring.y + 46, 1, edge, palette.ring.stroke, palette.ring.ink),
-    pill(inner.x + decideWidth, ring.y + 41, 'deterministic: first failure decides', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
+  // Control plane: how the rules change.
+  const ctrlCards = (inner.w - 48) * 0.64;
+  parts.push(`<rect x="${inner.x}" y="${ctrl.y}" width="${inner.w}" height="${ctrl.h}" rx="20" fill="${palette.control.fill}" stroke="${palette.control.stroke}" stroke-width="1.6"/>`,
+    gear(inner.x + 38, ctrl.y + 33, palette.control.stroke),
+    heading(inner.x + 62, ctrl.y + 38, 0, control, palette.control.stroke, palette.control.ink),
+    row(control.capabilities, inner.x + 24, ctrl.y + 58, ctrlCards, 94, palette.control),
+    ...wrap('Policies, action controls, intent rules, budgets, agent revisions, probes and the perimeter register are versioned and journaled. Simulate a change before approving it.', inner.w - 48 - ctrlCards - 24, 12.5)
+      .map((piece, index) => text(inner.x + 24 + ctrlCards + 24, ctrl.y + 76 + index * 17, piece, { size: 12.5, color: palette.control.ink })));
+  parts.push(arrow(inner.x + 120, ctrl.y + ctrl.h + 2, inner.x + 120, edgeTitle - 26, palette.control.stroke, { width: 2.5 }),
+    pill(inner.x + 136, ctrl.y + ctrl.h + 25, 'versioned rules, changed by two people', palette.control.stroke, { anchor: 'start', fill: '#ffffff', ink: palette.control.ink }));
+
+  // 1. The edge.
+  parts.push(heading(inner.x, edgeTitle, 1, edge, palette.ring.stroke, palette.ring.ink),
+    pill(inner.x + decideWidth, edgeTitle - 5, 'deterministic: first failure decides', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
     row(decides, inner.x, edgeCards.y, decideWidth, edgeCards.h, palette.edge));
   parts.push(`<rect x="${inner.x}" y="${adviceBar.y}" width="${decideWidth}" height="${adviceBar.h}" rx="12" fill="${palette.advice.card}" stroke="${palette.advice.stroke}" stroke-width="1.4" stroke-dasharray="6 4"/>`,
     text(inner.x + 18, adviceBar.y + 30, advisory.name, { size: 14.5, weight: 700, color: palette.advice.ink }),
@@ -290,20 +338,19 @@ export function referenceSvg(map) {
 
   // Agents to the edge.
   const entryY = edgeCards.y + edgeCards.h / 2;
-  parts.push(arrow(352, entryY, ring.x - 4, entryY, palette.outside.stroke, { width: 3 }),
-    text(375, entryY - 26, 'every', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }),
-    text(375, entryY - 11, 'action', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }));
+  parts.push(arrow(342, entryY, ring.x - 4, entryY, palette.outside.stroke, { width: 3 }),
+    text(361, entryY - 26, 'every', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }),
+    text(361, entryY - 11, 'action', { size: 12, weight: 800, color: palette.outside.stroke, anchor: 'middle' }));
 
-  // 2. Inside the ring: every system checks the pass.
+  // 2. Inside the ring.
   parts.push(arrow(passCard.x + passCard.w / 2, passCard.y + passCard.h + 2, passCard.x + passCard.w / 2, panel.y - 3, palette.ring.stroke, { width: 3 }),
     pill(passCard.x + passCard.w / 2 - 16, panel.y - 29, 'single-use pass, bound to the exact bytes', palette.ring.stroke, { anchor: 'end', fill: '#fffaf0', ink: palette.ring.ink }),
     `<rect x="${inner.x}" y="${panel.y}" width="${inner.w}" height="${panel.h}" rx="22" fill="url(#insideFill)" stroke="${palette.inside.stroke}" stroke-width="1.6"/>`,
     heading(inner.x + 24, panel.y + 44, 2, inside, palette.inside.stroke, palette.inside.ink),
     row(inside.capabilities, inner.x + 24, panel.y + 68, inner.w - 48, 112, palette.inside, { icon: 'check' }));
-  const systems = ['Tools', 'MCP servers', 'SaaS', 'Databases', 'Payments', 'People who approve'];
   let chipX = inner.x + 24 + 150;
   parts.push(text(inner.x + 24, panel.y + panel.h - 26, 'Enterprise systems', { size: 13, weight: 700, color: palette.inside.ink }));
-  for (const system of systems) {
+  for (const system of ['Tools', 'MCP servers', 'SaaS', 'Databases', 'Payments', 'People who approve']) {
     const width = system.length * 7.1 + 28;
     parts.push(`<rect x="${chipX}" y="${panel.y + panel.h - 44}" width="${width}" height="28" rx="14" fill="#ffffff" stroke="${palette.inside.stroke}" stroke-opacity="0.6"/>`,
       text(chipX + width / 2, panel.y + panel.h - 25, system, { size: 12.5, weight: 600, color: palette.inside.ink, anchor: 'middle' }));
@@ -317,8 +364,6 @@ export function referenceSvg(map) {
     pill(middle + 16, panel.y + panel.h + 26, 'outcomes, runtime signals, probe results', palette.inside.stroke, { anchor: 'start', fill: '#f2fbf8', ink: palette.inside.ink }),
     heading(inner.x, loopTitle, 3, loop, palette.ring.stroke, palette.ring.ink),
     row(loop.capabilities, inner.x, loopCards.y, inner.w, loopCards.h, palette.loop));
-
-  // The loop feeds back to the edge.
   const backX = ring.x + ring.w;
   const fromY = loopCards.y + loopCards.h / 2;
   parts.push(`<path d="M ${backX + 4} ${fromY} C ${backX + 74} ${fromY}, ${backX + 74} ${entryY}, ${backX + 6} ${entryY}" fill="none" stroke="${palette.ring.stroke}" stroke-width="3" marker-end="url(#head-${palette.ring.stroke.slice(1)})"/>`,
@@ -326,27 +371,64 @@ export function referenceSvg(map) {
     `<rect x="-128" y="-14" width="256" height="28" rx="14" fill="#fffaf0" stroke="${palette.ring.stroke}" stroke-width="1.4"/>`,
     text(0, 5, 'holds, revocations, tighter policy', { size: 12.5, weight: 700, color: palette.ring.ink, anchor: 'middle' }), '</g>');
 
+  // Enterprise systems Canary connects to.
+  parts.push(`<rect x="${side.x}" y="${ring.y}" width="${side.w}" height="${ring.h}" rx="22" fill="#ffffff" fill-opacity="0.6" stroke="${palette.external.stroke}" stroke-width="1.5" stroke-dasharray="7 5"/>`,
+    ...wrap(integrations.name.toUpperCase(), side.w - 90, 15, true).map((piece, index) => text(side.x + 22, ring.y + 40 + index * 20, piece, { size: 15, weight: 800, color: palette.external.ink, spacing: 1.1 })),
+    ...wrap(integrations.tagline, side.w - 44, 13).map((piece, index) => text(side.x + 22, ring.y + 84 + index * 17, piece, { size: 13, color: palette.muted })));
+  const sideStep = (ring.h - 136) / integrations.capabilities.length;
+  integrations.capabilities.forEach((capability, index) => {
+    const y = ring.y + 120 + index * sideStep;
+    const via = wrap('via ' + capability.via.join(', '), side.w - 72, 12, true);
+    parts.push(card(side.x + 18, y, side.w - 36, sideStep - 16, capability, palette.external),
+      ...via.map((piece, line) => text(side.x + 34, y + sideStep - 30 - (via.length - 1 - line) * 15, piece, { size: 12, weight: 700, color: palette.ring.stroke })));
+  });
+
   // Evidence spine and platform.
   const strip = (box, item, style, glyph) => {
-    const out = [`<rect x="40" y="${box.y}" width="${ring.x + ring.w - 40}" height="${box.h}" rx="16" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.5"/>`,
+    const out = [`<rect x="40" y="${box.y}" width="${W - 80}" height="${box.h}" rx="16" fill="${style.fill}" stroke="${style.stroke}" stroke-width="1.5"/>`,
       glyph(62, box.y + box.h / 2),
       text(92, box.y + 32, item.name.toUpperCase(), { size: 14, weight: 800, color: style.ink, spacing: 1.1 }),
       ...wrap(item.tagline, 300, 12.5).map((piece, index) => text(92, box.y + 52 + index * 16, piece, { size: 12.5, color: palette.muted }))];
-    const width = (ring.x + ring.w - 40 - ring.x) / item.capabilities.length;
+    const width = (W - 80 - ring.x - 40) / item.capabilities.length;
     item.capabilities.forEach((capability, index) => {
       const x = ring.x + 40 + index * width;
       if (index) out.push(`<line x1="${x - 16}" y1="${box.y + 18}" x2="${x - 16}" y2="${box.y + box.h - 18}" stroke="${style.stroke}" stroke-opacity="0.35"/>`);
       out.push(text(x, box.y + 32, capability.name, { size: 14, weight: 700, color: style.ink }),
-        text(x, box.y + 52, capability.summary, { size: 12.5, color: palette.muted }));
+        ...wrap(capability.summary, width - 30, 12.5).slice(0, 2).map((piece, line) => text(x, box.y + 52 + line * 15, piece, { size: 12.5, color: palette.muted })));
     });
     return out.join('');
   };
   const chain = (x, y) => `<g fill="none" stroke="${palette.evidence.stroke}" stroke-width="2.2"><rect x="${x - 12}" y="${y - 6}" width="14" height="12" rx="6"/><rect x="${x - 2}" y="${y - 6}" width="14" height="12" rx="6"/></g>`;
   const stack = (x, y) => `<g fill="none" stroke="${palette.platform.stroke}" stroke-width="2"><path d="M${x - 11} ${y - 5}l11 -6l11 6l-11 6z"/><path d="M${x - 11} ${y + 1}l11 6l11 -6"/><path d="M${x - 11} ${y + 7}l11 6l11 -6"/></g>`;
   parts.push(strip(spine, evidence, palette.evidence, chain), strip(base, platform, palette.platform, stack));
-  parts.push(text(40, H - 14, 'Generated from docs/architecture-map.json by scripts/architecture.js; every product module is placed in one capability.', { size: 11.5, color: '#8795a3' }));
+
+  // Not covered yet: stated plainly so nobody assumes it.
+  parts.push(`<rect x="40" y="${gapBand.y}" width="${W - 80}" height="${gapBand.h}" rx="16" fill="${palette.gap.fill}" stroke="${palette.gap.stroke}" stroke-width="1.5" stroke-dasharray="7 5"/>`,
+    `<circle cx="62" cy="${gapBand.y + 40}" r="10" fill="none" stroke="${palette.gap.stroke}" stroke-width="2"/>`,
+    `<line x1="62" y1="${gapBand.y + 34}" x2="62" y2="${gapBand.y + 41}" stroke="${palette.gap.stroke}" stroke-width="2.2" stroke-linecap="round"/><circle cx="62" cy="${gapBand.y + 45.5}" r="1.4" fill="${palette.gap.stroke}"/>`,
+    text(92, gapBand.y + 45, gaps.name.toUpperCase(), { size: 14, weight: 800, color: palette.gap.ink, spacing: 1.1 }),
+    ...wrap(gaps.tagline, 270, 12.5).map((piece, index) => text(64, gapBand.y + 68 + index * 16, piece, { size: 12.5, color: palette.muted })));
+  const gapWidth = (W - 80 - ring.x) / gaps.capabilities.length;
+  gaps.capabilities.forEach((capability, index) => {
+    const x = ring.x + index * gapWidth;
+    parts.push(text(x, gapBand.y + 36, capability.name, { size: 14, weight: 700, color: palette.gap.ink }),
+      ...wrap(capability.summary, gapWidth - 36, 12.5).map((piece, line) => text(x, gapBand.y + 57 + line * 16, piece, { size: 12.5, color: palette.muted })));
+  });
+  parts.push(text(40, H - 14, 'Generated from docs/architecture-map.json by scripts/architecture.js; every product module is placed in one capability, and every connector and threat defender is checked.', { size: 11.5, color: '#8795a3' }));
   parts.push('</svg>');
   return parts.join('\n') + '\n';
+}
+
+// Small glyphs: a person for the people band, a gear for the control plane.
+function person(x, y, color) {
+  return `<g fill="none" stroke="${color}" stroke-width="2"><circle cx="${x}" cy="${y - 6}" r="5"/><path d="M${x - 9} ${y + 9}c1-7 5-9 9-9s8 2 9 9"/></g>`;
+}
+function gear(x, y, color) {
+  const teeth = Array.from({ length: 8 }, (_, index) => {
+    const angle = index * Math.PI / 4;
+    return `<line x1="${(x + Math.cos(angle) * 8).toFixed(1)}" y1="${(y + Math.sin(angle) * 8).toFixed(1)}" x2="${(x + Math.cos(angle) * 11).toFixed(1)}" y2="${(y + Math.sin(angle) * 11).toFixed(1)}"/>`;
+  }).join('');
+  return `<g fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="7"/>${teeth}<circle cx="${x}" cy="${y}" r="2.2" fill="${color}"/></g>`;
 }
 
 /** The interactive explorer: the template with the map and threat model embedded as data. */

@@ -12,10 +12,16 @@ test('the architecture map places every product module, and its diagram and tabl
 
 test('the map catches a module that is not placed', () => {
   const map = JSON.parse(readFileSync(new URL('../docs/architecture-map.json', import.meta.url), 'utf8'));
-  map.layers[1].capabilities = map.layers[1].capabilities.filter(item => item.name !== 'Intent and consent');
+  const edge = map.layers.find(layer => layer.id === 'edge');
+  edge.capabilities = edge.capabilities.filter(item => item.name !== 'Intent and consent');
   assert.ok(checkMap(map).some(problem => problem.startsWith('src/intent.js is not placed')));
   map.layers[0].capabilities[0].modules.push('src/does-not-exist.js');
   assert.ok(checkMap(map).some(problem => problem.includes('does-not-exist.js does not exist')));
+  const external = map.layers.find(layer => layer.id === 'integrations').capabilities[0];
+  external.via = ['A connector that does not exist'];
+  assert.ok(checkMap(map).some(problem => problem.includes('connects via an unknown capability')));
+  external.modules = ['src/intent.js'];
+  assert.ok(checkMap(map).some(problem => problem.includes('is external and cannot hold modules')));
 });
 
 test('every threat in the threat model has a defending capability, and its cited tests exist', () => {

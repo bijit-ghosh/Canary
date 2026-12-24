@@ -29,6 +29,7 @@ import { runtimeProbes } from './probes.js';
 import { enterprisePerimeter } from './perimeter.js';
 import { accessGuard, databaseCounterStore, memoryCounterStore } from './access-guard.js';
 import { claimReceipts } from './receipts.js';
+import { changeControl } from './change-control.js';
 import { createLeakGuard, createTelemetry, routeLabel } from './telemetry.js';
 import { checkInstall, installIntact } from './integrity.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -264,6 +265,7 @@ const assurance = modelAssurance({ db, sql, field, fail, now, record });
 const claimBudget = claimBudgets({ db, sql, field, fail, now, record, agents });
 const intent = intentGuardrails({ db, sql, field, fail, now, record, actionDigest });
 const receipts = transaction(() => claimReceipts({ db, sql, now }));
+const changes = transaction(() => changeControl({ db, sql, now, fail, record }));
 // A last check that no credential or receipt leaves in spans, request IDs or the access log.
 const leakGuard = createLeakGuard({ env: process.env, isKey: value => identity.isKey(value) });
 const telemetry = createTelemetry({ sql, guard: leakGuard });
@@ -765,6 +767,10 @@ const server = createServer(async (request, response) => {
       if (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after))) fail(400, 'Invalid trace cursor.');
       return send(200, agents.trace(field({ id }, 'id'), Number(after)));
     }
+    if (request.method === 'GET' && path === '/api/changes') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      return send(200, transaction(() => changes.list()));
+    }
     if (request.method === 'GET' && path === '/api/agents') {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       return send(200, agents.dashboard());
@@ -785,7 +791,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }));
+        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending() }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -841,7 +847,7 @@ const server = createServer(async (request, response) => {
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
           perimeter: perimeterView, access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(),
-          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays } }),
+          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending() }),
         perimeter: perimeterView,
         compliance: requirements,
         risks: risk.dashboard(),
@@ -888,6 +894,10 @@ const server = createServer(async (request, response) => {
       '/api/compliance/assessments': ['verifier', body => ({ data: compliance.assess(body) })],
       '/api/pilots/install': ['operator', body => ({ data: pilot.install(body) })],
       '/api/policies': ['operator', body => ({ data: safety.policy(body) })],
+      '/api/changes/decide': ['operator', body => ({ data: changes.decide(principal, body, (route, stored) => {
+        requireWriteDeploymentScope(principal, route, stored);
+        return routes[route][1](stored);
+      }) })],
       '/api/validations': ['verifier', body => ({ data: submitValidation(body) })],
       '/api/gates': ['ingest', body => ({ data: safety.gate(body) })],
       '/api/claims': ['ingest', body => receipts.attach(safety.claim(body))],
@@ -915,6 +925,8 @@ const server = createServer(async (request, response) => {
     try {
       result = requestIdentity.run(principal, () => transaction(() => {
         requireWriteDeploymentScope(principal, path, body);
+        // Two-person control changes: hold the change for a second named operator.
+        if (changes.reviews(path)) return { status: 202, data: { change: changes.propose(principal, path, body) } };
         return operation(body);
       }));
     } catch (error) {

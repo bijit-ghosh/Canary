@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reviewedRoutes } from '../src/change-control.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const specPath = join(root, 'docs/openapi.json');
@@ -45,6 +46,8 @@ const operations = [
   ['POST', '/api/policies/regressions', R.op, 'Policy', 'Record a policy regression set.'],
   ['POST', '/api/pilots/install', R.op, 'Policy', 'Install a pilot profile.'],
   ['GET', '/api/pilots/profiles', R.op, 'Policy', 'Available pilot profiles.'],
+  ['GET', '/api/changes', read, 'Policy', 'Control changes: mode, routes under review, and the latest 100 with who proposed and decided each.'],
+  ['POST', '/api/changes/decide', R.op, 'Policy', 'Approve or reject a pending control change. The approver must be a different named person; approval applies the stored request.'],
 
   ['POST', '/api/approvals', R.op, 'Approvals', 'Approve a reserved action.'],
   ['POST', '/api/approvals/revoke', R.op, 'Approvals', 'Revoke an approval before it is used.'],
@@ -181,7 +184,9 @@ export function buildSpec() {
       ...(method === 'POST' ? { requestBody: { required: true, content: { 'application/json': {
         schema: body ? { $ref: '#/components/schemas/' + body } : { type: 'object' } } } } } : {}),
       responses: { [path === '/api/admissions' || path === '/api/claims' ? '201' : '200']: success,
+        ...(method === 'POST' && reviewedRoutes.includes(path) ? { 202: { description: 'Held for a second person: CANARY_CONTROL_CHANGES is two-person. The body carries the pending change.' } } : {}),
         ...(roles === 'public' ? {} : standardErrors) },
+      ...(method === 'POST' && reviewedRoutes.includes(path) ? { 'x-canary-change-control': 'two-person' } : {}),
     };
     (paths[path] ??= {})[method.toLowerCase()] = op;
   }
