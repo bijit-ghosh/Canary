@@ -131,7 +131,7 @@
         },
         {
           "name": "Admission engine",
-          "summary": "15 ordered checks; first failure decides",
+          "summary": "16 ordered checks; first failure decides",
           "modules": [
             "src/safety.js"
           ],
@@ -153,6 +153,14 @@
             "src/intent.js"
           ],
           "guide": "intent-guardrails.md"
+        },
+        {
+          "name": "Context governance",
+          "summary": "Untrusted reads hold risky actions for a person",
+          "modules": [
+            "src/context.js"
+          ],
+          "guide": "context-governance.md"
         },
         {
           "name": "Human approval",
@@ -457,16 +465,16 @@
       "tagline": "Outside what Canary governs today; plan for these separately",
       "capabilities": [
         {
-          "name": "What agents read",
+          "name": "Model identity",
           "kind": "gap",
-          "summary": "Retrieval, memory and prompts are not governed; Canary governs what agents do",
+          "summary": "Open weights are not fingerprinted; a provider can change the model behind a name",
           "modules": [],
-          "guide": "threat-model.md"
+          "guide": "model-assurance.md"
         },
         {
           "name": "Plain-request injections",
           "kind": "gap",
-          "summary": "A planted request that reads like real mail passes the screen (0% measured); the edge must stop the action",
+          "summary": "A planted request that reads like real mail passes the screen (0% measured); context governance holds the action for a person",
           "modules": [],
           "guide": "result-screening.md"
         },
@@ -581,6 +589,12 @@
     ],
     "T19": [
       "Result screening",
+      "Monitoring and alerts",
+      "Journal and export"
+    ],
+    "T20": [
+      "Context governance",
+      "Human approval",
       "Monitoring and alerts",
       "Journal and export"
     ]

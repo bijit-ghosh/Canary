@@ -24,6 +24,7 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Rate limited (medium) | A credential exceeded `CANARY_RATE_LIMIT_PER_MINUTE`. |
 | Tool result secret (high) | In the last day, a governed tool returned a credential to an agent; [result screening](result-screening.md) redacted it. Find out why the tool returns credentials, and rotate the credential. |
 | Tool result withheld (medium) | In the last day, result screening withheld one or more tool results from an agent, most often for text that looked like instructions. Review them with `GET /api/result-screens`. |
+| Context unregistered source (medium) | In the last day, agents read from sources nobody registered; [context governance](context-governance.md) treated them as untrusted. Register each source as trusted or untrusted. |
 | Control change pending (low) | A [control change](change-control.md) is waiting for a second operator. |
 | Receipt key age (medium) | The receipt signing key is older than `CANARY_RECEIPT_KEY_MAX_AGE_DAYS`. Rotate it as described in [keys](tool-boundary.md#keys). |
 

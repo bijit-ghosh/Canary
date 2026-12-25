@@ -152,5 +152,19 @@ class CanaryClient:
         return self._request("result-screens", {"id": event_id, "deployment": deployment, "action": action,
                                                 "verdict": verdict, "findings": list(findings), "redactions": redactions})[1]
 
+    def record_context_read(self, read_id: str, run_id: str, deployment: str, source: str, content: str | bytes | None = None,
+                            digest: str | None = None, findings: list[str] | None = None,
+                            written_by_run: str | None = None) -> Any:
+        """Record that a run read content. Only the SHA-256 digest is sent, never the content."""
+        if digest is None:
+            if content is None:
+                raise TypeError("Give content or digest.")
+            digest = digest_action(content)
+        body = {"id": read_id, "runId": run_id, "deployment": deployment, "source": source, "digest": digest,
+                "findings": list(findings or [])}
+        if written_by_run is not None:
+            body["writtenByRun"] = written_by_run
+        return self._request("context/reads", body)[1]
+
     def close_run(self, run_id: str) -> Any:
         return self._request("agent-runs/close", {"id": run_id})[1]
