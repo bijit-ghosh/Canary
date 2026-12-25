@@ -464,9 +464,9 @@
           "guide": "threat-model.md"
         },
         {
-          "name": "Subtle injected instructions",
+          "name": "Plain-request injections",
           "kind": "gap",
-          "summary": "Result screening catches known credential shapes and plain instructions; reworded or encoded ones still reach the agent",
+          "summary": "A planted request that reads like real mail passes the screen (0% measured); the edge must stop the action",
           "modules": [],
           "guide": "result-screening.md"
         },

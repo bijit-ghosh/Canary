@@ -27,6 +27,7 @@ class ResultScreenVectorsTest(unittest.TestCase):
         for vector in VECTORS["cases"]:
             options = vector.get("options", {})
             screen = ResultScreen(secrets=options.get("secrets", ()), injection=options.get("injection", "withhold"),
+                                  directives=options.get("directives", "mark"),
                                   secrets_mode=options.get("secretsMode", "redact"),
                                   max_result_bytes=options.get("maxResultBytes", 1_048_576))
             outcome = screen.screen(unsplit(vector["input"]), tool="fetch_page")
@@ -42,7 +43,7 @@ class ResultScreenVectorsTest(unittest.TestCase):
                 self.assertIsNone(LEAK.search(json.dumps(outcome.value)))
 
     def test_options_are_validated(self):
-        for options in ({"secrets": ["short"]}, {"injection": "ignore"}, {"secrets_mode": "keep"}, {"max_result_bytes": 0}):
+        for options in ({"secrets": ["short"]}, {"injection": "ignore"}, {"directives": "drop"}, {"secrets_mode": "keep"}, {"max_result_bytes": 0}):
             with self.assertRaises(TypeError):
                 ResultScreen(**options)
 

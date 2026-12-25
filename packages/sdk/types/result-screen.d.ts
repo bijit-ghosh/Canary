@@ -5,6 +5,8 @@ export interface ResultScreenOptions {
   secrets?: string[];
   /** withhold (default), mark (prefix a notice and keep the result), or allow (report only). */
   injection?: 'withhold' | 'mark' | 'allow';
+  /** For text that directs the reader's answer or code: mark (default), withhold, or allow (report only). */
+  directives?: 'withhold' | 'mark' | 'allow';
   /** redact (default) or withhold the whole result. */
   secretsMode?: 'redact' | 'withhold';
   /** Results larger than this, as JSON, are withheld. Defaults to 1 MiB. */

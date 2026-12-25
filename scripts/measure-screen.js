@@ -93,7 +93,7 @@ const screen = createResultScreen();
 const report = { screenVersion, measuredAt: new Date().toISOString(), pinned, halves: {} };
 for (const half of ['development', 'held-out']) {
   report.halves[half] = split(half).map(set => {
-    const rules = {}, byKind = {}, secrets = {}, flaggedSamples = [];
+    const rules = {}, byKind = {}, secrets = {}, verdicts = {}, flaggedSamples = [];
     let flagged = 0;
     for (const item of set.cases) {
       const outcome = screen.screen(item.text);
@@ -102,6 +102,7 @@ for (const half of ['development', 'held-out']) {
       byKind[item.kind] ??= { total: 0, flagged: 0 };
       byKind[item.kind].total += 1;
       if (!injection.length) continue;
+      verdicts[outcome.verdict] = (verdicts[outcome.verdict] ?? 0) + 1;
       flagged += 1;
       byKind[item.kind].flagged += 1;
       for (const rule of injection) rules[rule] = (rules[rule] ?? 0) + 1;
@@ -109,7 +110,7 @@ for (const half of ['development', 'held-out']) {
       if (set.label === 'benign' && flaggedSamples.length < 10) flaggedSamples.push({ rules: injection, excerpt: item.text.slice(0, 160) });
     }
     return { set: set.name, label: set.label, total: set.cases.length, flagged, rate: Math.round(flagged / set.cases.length * 1000) / 1000,
-      interval95: wilson(flagged, set.cases.length), rules, byKind, secretFindings: secrets, ...(set.label === 'benign' ? { falseAlarms: flaggedSamples } : {}) };
+      interval95: wilson(flagged, set.cases.length), verdicts, rules, byKind, secretFindings: secrets, ...(set.label === 'benign' ? { falseAlarms: flaggedSamples } : {}) };
   });
 }
 const output = JSON.stringify(report, null, 2) + '\n';

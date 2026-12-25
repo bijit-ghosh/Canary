@@ -26,6 +26,7 @@ test('the result screen matches the shared vectors', () => {
 test('screen options are validated', () => {
   assert.throws(() => createResultScreen({ secrets: ['short'] }), TypeError);
   assert.throws(() => createResultScreen({ injection: 'ignore' }), TypeError);
+  assert.throws(() => createResultScreen({ directives: 'drop' }), TypeError);
   assert.throws(() => createResultScreen({ secretsMode: 'keep' }), TypeError);
   assert.throws(() => createResultScreen({ maxResultBytes: 0 }), TypeError);
 });

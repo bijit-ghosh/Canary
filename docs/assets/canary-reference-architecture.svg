@@ -149,9 +149,9 @@
 <text x="380" y="1642" font-size="14" font-weight="700" fill="#8a2412" text-anchor="start">What agents read</text>
 <text x="380" y="1663" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">Retrieval, memory and prompts are not governed; Canary governs</text>
 <text x="380" y="1679" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">what agents do</text>
-<text x="866.6666666666667" y="1642" font-size="14" font-weight="700" fill="#8a2412" text-anchor="start">Subtle injected instructions</text>
-<text x="866.6666666666667" y="1663" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">Result screening catches known credential shapes and plain</text>
-<text x="866.6666666666667" y="1679" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">instructions; reworded or encoded ones still reach the agent</text>
+<text x="866.6666666666667" y="1642" font-size="14" font-weight="700" fill="#8a2412" text-anchor="start">Plain-request injections</text>
+<text x="866.6666666666667" y="1663" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">A planted request that reads like real mail passes the screen (0%</text>
+<text x="866.6666666666667" y="1679" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">measured); the edge must stop the action</text>
 <text x="1353.3333333333335" y="1642" font-size="14" font-weight="700" fill="#8a2412" text-anchor="start">Availability across regions</text>
 <text x="1353.3333333333335" y="1663" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">One database; failover across regions is PostgreSQL replication</text>
 <text x="1353.3333333333335" y="1679" font-size="12.5" font-weight="400" fill="#52606d" text-anchor="start">you run</text>
