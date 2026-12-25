@@ -74,6 +74,28 @@ export interface ResultScreenReport {
   redactions?: number;
 }
 
+export interface ContextRead {
+  id: string;
+  runId: string;
+  deployment: string;
+  /** A source registered with POST /api/context/sources; an unregistered one counts as untrusted. */
+  source: string;
+  /** The content read. Only its SHA-256 digest is sent. Give content or digest. */
+  content?: string | Uint8Array;
+  digest?: string;
+  /** Finding kinds from a result screen, if the content was screened. */
+  findings?: string[];
+  /** For memory: the run that wrote this entry. A tainted writer taints the reader. */
+  writtenByRun?: string;
+}
+
+export interface ContextReadRecord {
+  id: string; runId: string; deployment: string; source: string; digest: string;
+  trust: 'trusted' | 'untrusted';
+  basis: 'trusted source' | 'untrusted source' | 'unregistered source' | 'screen findings' | 'written by a tainted run';
+  writtenByRun: string | null; findings: string[]; readAt: string;
+}
+
 export interface ProbeReadingRequest {
   id: string;
   deployment: string;
@@ -100,6 +122,8 @@ export interface CanaryClient {
   advise(advice: AdviceRequest): Promise<unknown>;
   /** Report what a result screen found for an attempt: kinds only, never the result (ingest credential). */
   reportResultScreen(report: ResultScreenReport): Promise<unknown>;
+  /** Record that a run read content; only its digest is sent. Needs the ingest credential. */
+  recordContextRead(read: ContextRead): Promise<ContextReadRecord>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;

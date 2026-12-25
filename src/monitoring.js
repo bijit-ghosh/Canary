@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], context = [], asOf = new Date().toISOString() }) {
   // Tool results screened before an agent read them, over the last day.
   const screened = [];
   for (const item of results) {
@@ -10,6 +10,11 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
       item.secrets + ' tool result(s) in the last day carried a credential; Canary redacted it before the agent read it. Find out why the tool returns credentials.']);
     if (item.withheld > 0) screened.push(['tool_result_withheld', item.deployment, 'medium',
       item.withheld + ' tool result(s) in the last day were withheld from the agent, most often for text that looked like instructions. Review them.']);
+  }
+  // Agents reading from sources nobody registered, over the last day.
+  for (const item of context) {
+    screened.push(['context_unregistered_source', item.deployment, 'medium',
+      item.count + ' read(s) in the last day came from ' + item.sources + ' source(s) nobody registered; Canary treated them as untrusted. Register each source as trusted or untrusted.']);
   }
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];

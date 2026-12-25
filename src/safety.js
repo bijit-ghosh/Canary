@@ -14,7 +14,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   probes = noProbes,
   evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null,
   modelAssuranceProfile = () => null, modelAssuranceIssue = () => null,
-  intentAdmission = () => null }) {
+  intentAdmission = () => null, contextAdmission = () => null }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -245,7 +245,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     }
     const advice = current ? advisory(deployment, eventId, input, profile, approval) : noAdvice();
     const probeReview = current ? probes(deployment, eventId, input, approval) : noProbes();
-    const approvalRequired = Boolean(control?.require_approval) || profile.approvals === 'all';
+    const context = current ? contextAdmission(deployment, input) : null;
+    const approvalRequired = Boolean(control?.require_approval) || profile.approvals === 'all' || Boolean(context?.approval);
     const approvalMatches = approval && approval.reference === input.approvalRef &&
       approval.workflow === input.workflow && approval.action === input.action &&
       approval.action_digest === input.actionDigest;
@@ -261,9 +262,11 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ['intent_attestation', () => intent?.issue ?? null],
       ['agent_revision', () => agentAdmissionIssue(deployment, input)],
       ['action_control', () => !control ? 'Missing action control' : null],
+      ['context_taint', () => context?.issue ?? null],
       ['execution_path', () => simulated || profile.executionPath !== 'gateway' || caller().gateway ? null
         : 'Execution must come through a registered gateway credential'],
-      ['prior_approval', () => approvalRequired && !approvalMatches ? 'Missing or invalid prior approval'
+      ['prior_approval', () => approvalRequired && !approvalMatches
+        ? (context?.approval && !control?.require_approval && profile.approvals !== 'all' ? context.approval : 'Missing or invalid prior approval')
         : approvalRequired && profile.approvalQuorum > 1 ? quorumIssue(eventId, profile.approvalQuorum) : null],
       ['semantic_review', () => advice.issue],
       ['interpretability_probe', () => probeReview.issue],
@@ -283,7 +286,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       approval_required: approvalRequired, approval_mode: profile.approvals, approval_quorum: profile.approvalQuorum ?? 1,
       execution_path: profile.executionPath ?? 'any', caller: simulated ? null : caller().label,
       checks: trace, validation_checks: validation?.checks ?? [], intent_attestation_id: intent?.id ?? null,
-      semantic_review: advice, interpretability_probes: probeReview,
+      semantic_review: advice, interpretability_probes: probeReview, context,
       basis: 'Deterministic rule trace over recorded state; advisory assessments can only add a denial or escalation.',
     };
     return { current, control, validation, reason, review, profile, advice, explanation, intent };

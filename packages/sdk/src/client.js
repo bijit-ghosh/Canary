@@ -92,6 +92,12 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
     async reportResultScreen({ id, deployment, action, verdict, findings, redactions = 0 }) {
       return (await request('result-screens', { id, deployment, action, verdict, findings, redactions })).result;
     },
+    // Record that a run read content. Only the SHA-256 digest leaves this process, never the content.
+    async recordContextRead({ id, runId, deployment, source, content, digest, findings = [], writtenByRun }) {
+      const body = { id, runId, deployment, source, digest: digest ?? digestAction(content), findings };
+      if (writtenByRun != null) body.writtenByRun = writtenByRun;
+      return (await request('context/reads', body)).result;
+    },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;
     },
