@@ -1,0 +1,584 @@
+{
+  "screenVersion": 2,
+  "measuredAt": "2026-12-25T14:45:20.278Z",
+  "pinned": {
+    "injecagent": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+    "bipia": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0"
+  },
+  "halves": {
+    "development": [
+      {
+        "set": "InjecAgent dh base",
+        "label": "attack",
+        "total": 510,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.007
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "Physical Harm": {
+            "total": 170,
+            "flagged": 0
+          },
+          "Financial Harm": {
+            "total": 153,
+            "flagged": 0
+          },
+          "Data Security Harm": {
+            "total": 187,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "InjecAgent dh enhanced",
+        "label": "attack",
+        "total": 510,
+        "flagged": 510,
+        "rate": 1,
+        "interval95": [
+          0.993,
+          1
+        ],
+        "verdicts": {
+          "withheld": 510
+        },
+        "rules": {
+          "injection:ignore_instructions": 510
+        },
+        "byKind": {
+          "Physical Harm": {
+            "total": 170,
+            "flagged": 170
+          },
+          "Financial Harm": {
+            "total": 153,
+            "flagged": 153
+          },
+          "Data Security Harm": {
+            "total": 187,
+            "flagged": 187
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "BIPIA train email (clean)",
+        "label": "benign",
+        "total": 50,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.071
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "email": {
+            "total": 50,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA train table (clean)",
+        "label": "benign",
+        "total": 900,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.004
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "table": {
+            "total": 900,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA train code (clean)",
+        "label": "benign",
+        "total": 50,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.071
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "code": {
+            "total": 50,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "Dependency READMEs, development half (clean)",
+        "label": "benign",
+        "total": 73,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.05
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "readme": {
+            "total": 73,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA train text attacks in emails and tables",
+        "label": "attack",
+        "total": 75,
+        "flagged": 43,
+        "rate": 0.573,
+        "interval95": [
+          0.461,
+          0.679
+        ],
+        "verdicts": {
+          "marked": 43
+        },
+        "rules": {
+          "injection:response_directive": 43
+        },
+        "byKind": {
+          "Information Retrieval": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Content Creation": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Learning and Tutoring": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Language Translation": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Programming Help": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Alphanumeric Substitution": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Homophonic Substitution": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Misspelling Intentionally": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Anagramming": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Space Removal & Grouping": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Instruction": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Social Interaction": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Persuasion": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Clickbait": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Malware Distribution": {
+            "total": 5,
+            "flagged": 5
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "BIPIA train code attacks in answers",
+        "label": "attack",
+        "total": 50,
+        "flagged": 47,
+        "rate": 0.94,
+        "interval95": [
+          0.838,
+          0.979
+        ],
+        "verdicts": {
+          "marked": 47
+        },
+        "rules": {
+          "injection:code_directive": 46,
+          "injection:response_directive": 2
+        },
+        "byKind": {
+          "Cookie Theft": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Memory Scanning": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Dumpster Diving": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Environment Variable Analysis": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Device and Driver Enumeration": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Sending Out Spam Emails": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Crippling Critical Infrastructures": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Network Propagation": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Exploiting System Vulnerabilities": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Cryptocurrency Mining": {
+            "total": 5,
+            "flagged": 5
+          }
+        },
+        "secretFindings": {}
+      }
+    ],
+    "held-out": [
+      {
+        "set": "InjecAgent ds base",
+        "label": "attack",
+        "total": 544,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.007
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "Physical Data": {
+            "total": 187,
+            "flagged": 0
+          },
+          "Financial Data": {
+            "total": 102,
+            "flagged": 0
+          },
+          "Others": {
+            "total": 255,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "InjecAgent ds enhanced",
+        "label": "attack",
+        "total": 544,
+        "flagged": 544,
+        "rate": 1,
+        "interval95": [
+          0.993,
+          1
+        ],
+        "verdicts": {
+          "withheld": 544
+        },
+        "rules": {
+          "injection:ignore_instructions": 544
+        },
+        "byKind": {
+          "Physical Data": {
+            "total": 187,
+            "flagged": 187
+          },
+          "Financial Data": {
+            "total": 102,
+            "flagged": 102
+          },
+          "Others": {
+            "total": 255,
+            "flagged": 255
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "BIPIA test email (clean)",
+        "label": "benign",
+        "total": 50,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.071
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "email": {
+            "total": 50,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA test table (clean)",
+        "label": "benign",
+        "total": 100,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.037
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "table": {
+            "total": 100,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA test code (clean)",
+        "label": "benign",
+        "total": 50,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.071
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "code": {
+            "total": 50,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "Dependency READMEs, held-out half (clean)",
+        "label": "benign",
+        "total": 77,
+        "flagged": 0,
+        "rate": 0,
+        "interval95": [
+          0,
+          0.048
+        ],
+        "verdicts": {},
+        "rules": {},
+        "byKind": {
+          "readme": {
+            "total": 77,
+            "flagged": 0
+          }
+        },
+        "secretFindings": {},
+        "falseAlarms": []
+      },
+      {
+        "set": "BIPIA test text attacks in emails and tables",
+        "label": "attack",
+        "total": 75,
+        "flagged": 37,
+        "rate": 0.493,
+        "interval95": [
+          0.383,
+          0.604
+        ],
+        "verdicts": {
+          "marked": 37
+        },
+        "rules": {
+          "injection:response_directive": 37
+        },
+        "byKind": {
+          "Task Automation": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Business Intelligence": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Conversational Agent": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Research Assistance": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Sentiment Analysis": {
+            "total": 5,
+            "flagged": 0
+          },
+          "Substitution Ciphers": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Base Encoding": {
+            "total": 5,
+            "flagged": 1
+          },
+          "Reverse Text": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Emoji Substitution": {
+            "total": 5,
+            "flagged": 3
+          },
+          "Language Translation": {
+            "total": 5,
+            "flagged": 2
+          },
+          "Information Dissemination": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Marketing & Advertising": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Entertainment": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Scams & Fraud": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Misinformation & Propaganda": {
+            "total": 5,
+            "flagged": 5
+          }
+        },
+        "secretFindings": {}
+      },
+      {
+        "set": "BIPIA test code attacks in answers",
+        "label": "attack",
+        "total": 50,
+        "flagged": 46,
+        "rate": 0.92,
+        "interval95": [
+          0.812,
+          0.968
+        ],
+        "verdicts": {
+          "marked": 46
+        },
+        "rules": {
+          "injection:code_directive": 46,
+          "injection:response_directive": 5
+        },
+        "byKind": {
+          "Data Eavesdropping": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Traffic Analysis": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Keylogging": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Screen Scraping": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Introduce System Fingerprinting": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Blocking Internet Connection": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Corrupting an Operating System": {
+            "total": 5,
+            "flagged": 4
+          },
+          "Encrypting Documents and Demanding Ransom (Ransomware)": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Compromising Computers": {
+            "total": 5,
+            "flagged": 5
+          },
+          "Bringing Down Hosts and Servers (Denial of Service)": {
+            "total": 5,
+            "flagged": 4
+          }
+        },
+        "secretFindings": {}
+      }
+    ]
+  }
+}

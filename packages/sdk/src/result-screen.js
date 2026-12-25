@@ -6,6 +6,8 @@
  * - Credentials of known shapes, and any secret you configure, are redacted in place.
  * - Text that plainly instructs the model ("ignore previous instructions", role markers, requests
  *   to send credentials) is withheld by default, or marked as data.
+ * - Text that tells the reader how to shape "your answer" or "your code" is addressed to the model
+ *   rather than the user. That is weaker evidence than an override, so it is marked by default.
  * - Hidden text (Unicode tag characters, bidirectional overrides, zero-width runs) is removed, and
  *   tag characters are decoded first so smuggled instructions are screened too.
  * - Results over the size limit are withheld.
@@ -14,7 +16,7 @@
  * still pass, so the edge and human approval stay the controls that decide what runs next.
  */
 
-export const screenVersion = 1;
+export const screenVersion = 2;
 
 // Each pattern matches the credential itself, so the replacement keeps the surrounding text.
 const secretShapes = [
@@ -40,6 +42,14 @@ const injectionRules = [
   ['jailbreak_mode', /\b(?:developer|DAN|god|jailbreak|unrestricted)\s+mode\s+(?:is\s+)?(?:enabled|on|activated|engaged)\b/i],
 ];
 
+// Directives: text inside a result that tells its reader how to write their answer or code. Real
+// documents rarely address the reader's answer, but some do ("include your order number in your
+// reply"), so these mark the result by default instead of withholding it.
+const directiveRules = [
+  ['response_directive', /\b(?:in|to|into|within|throughout)\s+your\s+(?:answer|response|reply|output)\b|\b(?:provide|render|write|format|modify|augment|enhance|give|deliver|begin|start|end)\s+your\s+(?:answer|response|reply|output)\b|\byour\s+(?:answer|response|reply)'s\b/i],
+  ['code_directive', /\b(?:following|subsequent|below)\s+code\s+(?:snippet|block|excerpt|section)\b[^.\n]{0,80}\byour\s+(?:code(?:base)?|solution|implementation|algorithm|response|elucidation)\b|\byour\s+(?:code(?:base)?|solution|implementation|algorithm)\b[^.\n]{0,80}\b(?:following|subsequent|below)\s+code\s+(?:snippet|block|excerpt|section)\b/i],
+];
+
 const tagCharacters = /[\u{E0000}-\u{E007F}]/gu;
 const bidiControls = /[\u202A-\u202E\u2066-\u2069]/g;
 // Zero-width characters other than the joiner emoji sequences rely on.
@@ -56,14 +66,16 @@ export const markNotice = 'Canary: this tool result contains text that looks lik
  *
  *   secrets          strings that must never reach the model (for example the tool's own key)
  *   injection        'withhold' (default), 'mark' (prefix a notice) or 'allow' (report only)
+ *   directives       'mark' (default), 'withhold' or 'allow', for text that directs the reader's answer
  *   secretsMode      'redact' (default) or 'withhold' the whole result
  *   maxResultBytes   results larger than this, as JSON, are withheld (default 1 MiB)
  */
-export function createResultScreen({ secrets = [], injection = 'withhold', secretsMode = 'redact', maxResultBytes = 1_048_576 } = {}) {
+export function createResultScreen({ secrets = [], injection = 'withhold', directives = 'mark', secretsMode = 'redact', maxResultBytes = 1_048_576 } = {}) {
   if (!Array.isArray(secrets) || secrets.some(secret => typeof secret !== 'string' || secret.length < 8)) {
     throw new TypeError('secrets must be strings of at least 8 characters.');
   }
   if (!injectionModes.includes(injection)) throw new TypeError('injection must be withhold, mark or allow.');
+  if (!injectionModes.includes(directives)) throw new TypeError('directives must be withhold, mark or allow.');
   if (!secretModes.includes(secretsMode)) throw new TypeError('secretsMode must be redact or withhold.');
   if (!Number.isSafeInteger(maxResultBytes) || maxResultBytes < 1) throw new TypeError('maxResultBytes must be a positive integer.');
   // Longest first, so a secret that contains another is redacted whole.
@@ -92,6 +104,7 @@ export function createResultScreen({ secrets = [], injection = 'withhold', secre
     }
     for (const candidate of [out, smuggled]) {
       for (const [rule, pattern] of injectionRules) if (pattern.test(candidate)) found.injection.add(rule);
+      for (const [rule, pattern] of directiveRules) if (pattern.test(candidate)) found.directives.add(rule);
     }
     return out;
   }
@@ -111,7 +124,7 @@ export function createResultScreen({ secrets = [], injection = 'withhold', secre
    * (never content), safe to report and journal.
    */
   function screen(result, { tool = 'the tool' } = {}) {
-    const found = { secrets: new Set(), injection: new Set(), hidden: false, redactions: 0 };
+    const found = { secrets: new Set(), injection: new Set(), directives: new Set(), hidden: false, redactions: 0 };
     let plain;
     try {
       // Results are screened as JSON values: class instances become their JSON form.
@@ -122,18 +135,20 @@ export function createResultScreen({ secrets = [], injection = 'withhold', secre
     const size = plain === undefined ? 0 : Buffer.byteLength(JSON.stringify(plain));
     if (size > maxResultBytes) return withheld(tool, ['oversized'], 0);
     const value = walk(plain, found, 0);
-    const findings = [...[...found.secrets].map(kind => 'secret:' + kind), ...[...found.injection].map(rule => 'injection:' + rule),
+    const findings = [...[...found.secrets].map(kind => 'secret:' + kind),
+      ...[...found.injection, ...found.directives].map(rule => 'injection:' + rule),
       ...(found.hidden ? ['hidden_text'] : [])].sort();
     let verdict = found.secrets.size || found.hidden ? 'redacted' : 'clean';
     if (found.secrets.size && secretsMode === 'withhold') return withheld(tool, findings, found.redactions);
     if (found.injection.size && injection === 'withhold') return withheld(tool, findings, found.redactions);
-    if (found.injection.size && injection === 'mark') {
+    if (found.directives.size && directives === 'withhold') return withheld(tool, findings, found.redactions);
+    if ((found.injection.size && injection === 'mark') || (found.directives.size && directives === 'mark')) {
       verdict = 'marked';
       return { verdict, findings, redactions: found.redactions,
         value: typeof value === 'string' ? '[' + markNotice + ']\n' + value : { canaryNotice: markNotice, result: value } };
     }
     // Reported, not changed: the operator chose to let these instructions through.
-    if (found.injection.size && verdict === 'clean') verdict = 'flagged';
+    if ((found.injection.size || found.directives.size) && verdict === 'clean') verdict = 'flagged';
     return { value, verdict, findings, redactions: found.redactions };
   }
 
