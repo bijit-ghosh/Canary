@@ -161,6 +161,7 @@ class TraceparentTest(unittest.TestCase):
 
         server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         origin = f"http://127.0.0.1:{server.server_port}"
         parent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"

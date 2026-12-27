@@ -62,6 +62,7 @@ class ReceiptTest(CanaryServerTest):
 
     def test_shared_store_makes_a_receipt_single_use_across_instances(self):
         import os
+        import shutil
         import sqlite3
         import tempfile
         import time
@@ -71,11 +72,17 @@ class ReceiptTest(CanaryServerTest):
         keys = fetch_receipt_keys(self.base_url)
         body = b'{"order":"B-2"}'
         claim = CanaryClient(self.base_url, "demo-ingest").admit_atomic({**scope, "id": "py-shared-1", "action": "refund"}, body)
-        path = os.path.join(tempfile.mkdtemp(), "replay.db")
-        sqlite3.connect(path).execute("CREATE TABLE used (key TEXT PRIMARY KEY, expires_at REAL NOT NULL)")
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
+        path = os.path.join(directory, "replay.db")
+        setup = sqlite3.connect(path)
+        setup.execute("CREATE TABLE used (key TEXT PRIMARY KEY, expires_at REAL NOT NULL)")
+        setup.commit()
+        setup.close()
 
         def instance():
             db = sqlite3.connect(path, isolation_level=None, timeout=2)
+            self.addCleanup(db.close)
             def set_if_absent(key, ttl_ms):
                 db.execute("DELETE FROM used WHERE expires_at <= ?", (time.time() * 1000,))
                 return db.execute("INSERT OR IGNORE INTO used VALUES (?, ?)", (key, time.time() * 1000 + ttl_ms)).rowcount == 1
