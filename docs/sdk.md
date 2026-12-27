@@ -45,6 +45,10 @@ Pass `screen: true` (or options) to `createGovernedTools` to screen each result 
 
 Call `recordContextRead` (`record_context_read` in Python) for each document, page, email or memory entry an agent reads, with its run ID and source. Only the SHA-256 digest is sent. With a context policy, a run that read untrusted content needs a person to approve its next risky action. See [context governance](context-governance.md).
 
+## Model identity
+
+`fingerprintWeights(directory)` (`fingerprint_weights` in Python) returns the digest of a directory of open weights. Both SDKs compute the same value. Report what is running with `attestModel` (`attest_model`): the loaded weights digest, or the model ID a hosted API reported. See [model identity](model-identity.md).
+
 ## Interpretability probes
 
 Pass `probes` with an advisor-credential client and a `read` function. Probe scores for the exact action bytes are then reported before each admission, and a failing read blocks the call. See [runtime probes](interpretability.md#runtime-probes).

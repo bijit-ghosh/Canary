@@ -75,6 +75,10 @@
     "./swarm": {
       "types": "./types/swarm.d.ts",
       "default": "./src/swarm.js"
+    },
+    "./model-fingerprint": {
+      "types": "./types/model-fingerprint.d.ts",
+      "default": "./src/model-fingerprint.js"
     }
   },
   "publishConfig": {

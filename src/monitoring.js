@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], context = [], asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], context = [], identity = [], asOf = new Date().toISOString() }) {
   // Tool results screened before an agent read them, over the last day.
   const screened = [];
   for (const item of results) {
@@ -16,6 +16,13 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
     screened.push(['context_unregistered_source', item.deployment, 'medium',
       item.count + ' read(s) in the last day came from ' + item.sources + ' source(s) nobody registered; Canary treated them as untrusted. Register each source as trusted or untrusted.']);
   }
+  // Whether each deployment still runs the model it was approved for.
+  const identityDetail = {
+    model_identity_mismatch: 'The latest model identity attestation does not match the approved model: the weights or the served model changed. Find out what is running before you approve anything else.',
+    model_identity_stale: 'The model identity is required, but there is no current matching attestation, so admission is denying actions. Check that the serving stack still attests.',
+    model_fingerprint_changed: 'The provider reported more than one build fingerprint for this model in the last day. The model ID is unchanged, so this may be routine; re-run behaviour reviews if it persists.',
+  };
+  for (const item of identity) screened.push([item.kind, item.deployment, item.severity, identityDetail[item.kind]]);
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];
   function add(kind, deployment, subject, severity, detail) {

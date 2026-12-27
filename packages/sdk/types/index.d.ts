@@ -3,6 +3,7 @@ export * from './runtime.js';
 export * from './tool-connectors.js';
 export * from './canonical.js';
 export * from './result-screen.js';
+export * from './model-fingerprint.js';
 export * from './tools.js';
 export * from './receipts.js';
 export * from './swarm.js';

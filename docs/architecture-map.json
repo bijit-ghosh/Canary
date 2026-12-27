@@ -131,7 +131,7 @@
         },
         {
           "name": "Admission engine",
-          "summary": "16 ordered checks; first failure decides",
+          "summary": "17 ordered checks; first failure decides",
           "modules": [
             "src/safety.js"
           ],
@@ -155,8 +155,18 @@
           "guide": "intent-guardrails.md"
         },
         {
+          "name": "Model identity",
+          "summary": "Only the approved weights or model act",
+          "modules": [
+            "src/model-identity.js",
+            "packages/sdk/src/model-fingerprint.js",
+            "python/src/canary_assurance/fingerprint.py"
+          ],
+          "guide": "model-identity.md"
+        },
+        {
           "name": "Context governance",
-          "summary": "Untrusted reads hold risky actions for a person",
+          "summary": "Untrusted reads need a person next",
           "modules": [
             "src/context.js"
           ],
@@ -465,11 +475,11 @@
       "tagline": "Outside what Canary governs today; plan for these separately",
       "capabilities": [
         {
-          "name": "Model identity",
+          "name": "Hardware-rooted attestation",
           "kind": "gap",
-          "summary": "Open weights are not fingerprinted; a provider can change the model behind a name",
+          "summary": "Model and read attestations come from your own stack; no enclave quote yet",
           "modules": [],
-          "guide": "model-assurance.md"
+          "guide": "model-identity.md"
         },
         {
           "name": "Plain-request injections",
@@ -595,6 +605,11 @@
     "T20": [
       "Context governance",
       "Human approval",
+      "Monitoring and alerts",
+      "Journal and export"
+    ],
+    "T21": [
+      "Model identity",
       "Monitoring and alerts",
       "Journal and export"
     ]

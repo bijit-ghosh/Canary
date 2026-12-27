@@ -166,5 +166,18 @@ class CanaryClient:
             body["writtenByRun"] = written_by_run
         return self._request("context/reads", body)[1]
 
+    def attest_model(self, attestation_id: str, deployment: str, digest: str | None = None, model: str | None = None,
+                     provider_fingerprint: str | None = None) -> Any:
+        """Report what model is actually running: the loaded weights digest, or the model ID (and build
+        fingerprint) a hosted API reported. Needs the ingest credential."""
+        body: dict[str, Any] = {"id": attestation_id, "deployment": deployment}
+        if digest is not None:
+            body["digest"] = digest
+        if model is not None:
+            body["model"] = model
+        if provider_fingerprint is not None:
+            body["providerFingerprint"] = provider_fingerprint
+        return self._request("model-identity/attestations", body)[1]
+
     def close_run(self, run_id: str) -> Any:
         return self._request("agent-runs/close", {"id": run_id})[1]

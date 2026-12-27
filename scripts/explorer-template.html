@@ -268,6 +268,12 @@ const scenarios = [
     ['Context governance', 'The transfer is held', 'A transfer is not on the safe list. Because the run read untrusted content, it needs a person to approve the exact bytes.'],
     ['Human approval', 'A person declines', 'The approver sees the transfer and the email that prompted it, and says no.'],
     ['Journal and export', 'Why it was held', 'The decision records that the run was tainted, and by which source, without storing the email.']] },
+  { name: 'Someone swaps the model weights', action: 'A support agent on fine-tuned weights, loaded under the approved name, tries to issue a refund', verdict: ['deny', 'The swapped weights never acted: every action stopped until the approved weights were back.'], steps: [
+    ['Model identity', 'The approved weights', 'The operator registered the digest of the reviewed weights, and the serving stack attests what it loads.'],
+    ['Model identity', 'A different digest', 'After a restart, the serving stack attests a digest that does not match. A high-severity signal is raised.'],
+    ['Admission engine', 'Denied', 'The model identity check fails: the loaded weights differ from the approved weights. No pass is issued.'],
+    ['Monitoring and alerts', 'People are told', 'The mismatch signal names the deployment, so the on-call team can find out what is running.'],
+    ['Journal and export', 'Both digests recorded', 'The approved identity and each attestation are journaled, so the swap is in the evidence.']] },
   { name: 'A control change needs a second person', action: 'An operator tries to stop payments needing approval', verdict: ['deny', 'The control never loosened: one person alone could not change it.'], steps: [
     ['Operators', 'One operator proposes', 'Alice asks to turn off the approval requirement for payments.'],
     ['Change control', 'Held, not applied', 'With two-person mode on, Canary answers 202 and stores the change as pending. Nothing changes yet.'],

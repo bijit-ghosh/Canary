@@ -140,6 +140,30 @@ class ReceiptAndDelegationTest(CanaryServerTest):
         with self.assertRaises(TypeError):
             self.client.record_context_read("py-read-2", "py-ctx", deployment, "inbox")
 
+    def test_a_governed_tool_runs_only_while_the_approved_weights_are_attested(self):
+        import tempfile, shutil, os
+        from canary_assurance import fingerprint_weights
+        scope = self.register({"summarize": False})
+        deployment = scope["deployment"]
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        with open(os.path.join(root, "model.safetensors"), "w") as handle:
+            handle.write("approved")
+        approved = fingerprint_weights(root)
+        self.api("model-identity", "operator", {"deployment": deployment, "kind": "open_weights", "digest": approved.digest,
+                                                "mode": "required", "reference": "MR-1", "expectedVersion": 0})
+        client = CanaryClient(self.base_url, "demo-ingest")
+        governed = GovernedTools(client, scope, "summarizer", tools={"summarize": GovernedTool(run=lambda data, key: "ok")})
+        with self.assertRaisesRegex(CanaryBlockedError, "No model identity attestation"):
+            governed.execute("summarize", {})
+        self.assertTrue(client.attest_model("py-boot-1", deployment, digest=approved.digest)["matches"])
+        self.assertEqual(governed.execute("summarize", {}), "ok")
+        with open(os.path.join(root, "model.safetensors"), "w") as handle:
+            handle.write("swapped")
+        self.assertFalse(client.attest_model("py-boot-2", deployment, digest=fingerprint_weights(root).digest)["matches"])
+        with self.assertRaisesRegex(CanaryBlockedError, "loaded weights differ"):
+            governed.execute("summarize", {})
+
 
 class TraceparentTest(unittest.TestCase):
     def test_a_valid_traceparent_is_forwarded_and_an_invalid_one_dropped(self):
@@ -161,6 +185,7 @@ class TraceparentTest(unittest.TestCase):
 
         server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         origin = f"http://127.0.0.1:{server.server_port}"
         parent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"

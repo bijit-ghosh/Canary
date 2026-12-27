@@ -98,6 +98,15 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
       if (writtenByRun != null) body.writtenByRun = writtenByRun;
       return (await request('context/reads', body)).result;
     },
+    // Report what is actually running: the weights digest (open weights) or the model ID a hosted API
+    // reported in its response, with its build fingerprint where the API returns one.
+    async attestModel({ id, deployment, digest, model, providerFingerprint }) {
+      const body = { id, deployment };
+      if (digest != null) body.digest = digest;
+      if (model != null) body.model = model;
+      if (providerFingerprint != null) body.providerFingerprint = providerFingerprint;
+      return (await request('model-identity/attestations', body)).result;
+    },
     async closeRun(id) {
       return (await request('agent-runs/close', { id })).result;
     },
