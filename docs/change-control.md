@@ -23,6 +23,7 @@ These operator routes are held for a second person:
 - `POST /api/model-assurance`;
 - `POST /api/compliance/requirements`.
 - `POST /api/context/sources` and `POST /api/context/policies`.
+- `POST /api/model-identity`.
 
 The OpenAPI description marks each of them with `x-canary-change-control`.
 

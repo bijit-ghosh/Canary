@@ -96,6 +96,22 @@ export interface ContextReadRecord {
   writtenByRun: string | null; findings: string[]; readAt: string;
 }
 
+export interface ModelAttestation {
+  id: string;
+  deployment: string;
+  /** For open_weights: the digest fingerprintWeights returns for the loaded weights. */
+  digest?: string;
+  /** For hosted_api: the model ID the provider reported in its response. */
+  model?: string;
+  /** For hosted_api: the provider's build fingerprint, where its API returns one. */
+  providerFingerprint?: string;
+}
+
+export interface ModelAttestationRecord {
+  id: string; deployment: string; identityVersion: number; observed: string;
+  providerFingerprint: string | null; matches: boolean; attestedAt: string;
+}
+
 export interface ProbeReadingRequest {
   id: string;
   deployment: string;
@@ -124,6 +140,8 @@ export interface CanaryClient {
   reportResultScreen(report: ResultScreenReport): Promise<unknown>;
   /** Record that a run read content; only its digest is sent. Needs the ingest credential. */
   recordContextRead(read: ContextRead): Promise<ContextReadRecord>;
+  /** Report what model is actually running. Needs the ingest credential. */
+  attestModel(attestation: ModelAttestation): Promise<ModelAttestationRecord>;
   closeRun(id: string): Promise<unknown>;
   report(event: OutcomeEvent | Record<string, unknown>): Promise<unknown>;
   submitValidation(evidence: Record<string, unknown>): Promise<unknown>;

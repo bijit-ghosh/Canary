@@ -1,0 +1,13 @@
+{
+  "note": "Shared by the JavaScript and Python SDKs. The digest was computed independently with sha256sum over the sorted \"<sha256>  <path>\" lines.",
+  "files": {
+    "model.safetensors": "weights-a",
+    "config.json": "{\"arch\":\"x\"}\n",
+    "sub/b.bin": "b",
+    "sub/deeper/empty": "",
+    "Ünï/ü.txt": "u",
+    "Z.txt": "Z"
+  },
+  "digest": "badab8d13c9c02d8171a29b2df68c5af856f21e03c2fcb8752507c52e3109ffa",
+  "fileCount": 6
+}

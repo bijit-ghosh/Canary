@@ -232,9 +232,9 @@ export function referenceSvg(map) {
   const advisory = edge.capabilities.find(capability => capability.kind === 'advice');
   const pass = edge.capabilities[edge.capabilities.length - 1];
   const decides = edge.capabilities.filter(capability => capability !== advisory && capability !== pass);
-  const edgeCards = { y: edgeTitle + 24, h: 140 };
+  const edgeCards = { y: edgeTitle + 24, h: 170 };
   const adviceBar = { y: edgeCards.y + edgeCards.h + 16, h: 48 };
-  const passCard = { w: 200, x: inner.x + inner.w - 200, y: edgeCards.y, h: adviceBar.y + adviceBar.h - edgeCards.y };
+  const passCard = { w: 192, x: inner.x + inner.w - 192, y: edgeCards.y, h: adviceBar.y + adviceBar.h - edgeCards.y };
   const decideWidth = inner.w - passCard.w - 48;
   const panel = { y: passCard.y + passCard.h + 58, h: 266 };
   const loopTitle = panel.y + panel.h + 62;

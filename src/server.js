@@ -32,6 +32,7 @@ import { claimReceipts } from './receipts.js';
 import { changeControl } from './change-control.js';
 import { resultScreens } from './result-screens.js';
 import { contextGovernance } from './context.js';
+import { modelIdentity } from './model-identity.js';
 import { createLeakGuard, createTelemetry, routeLabel } from './telemetry.js';
 import { checkInstall, installIntact } from './integrity.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -163,7 +164,8 @@ function requireWriteDeploymentScope(principal, path, body) {
   }
   if (path === '/api/monitor/signals' || path === '/api/advisories' || path === '/api/monitor/responses' ||
       path === '/api/probe-readings' || path === '/api/result-screens' || path === '/api/context/reads' ||
-      path === '/api/context/sources' || path === '/api/context/policies') {
+      path === '/api/context/sources' || path === '/api/context/policies' || path === '/api/model-identity' ||
+      path === '/api/model-identity/attestations') {
     if (!principal.deployments.has(field(body, 'deployment'))) {
       fail(403, 'This credential is not scoped for the deployment.');
     }
@@ -226,6 +228,7 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   evaluationIssue: (deployment, id) => evaluations.issue(id, profiles.current(deployment).evaluationEvidence === 'required'),
   intentAdmission: (...args) => intent.evaluate(...args),
   contextAdmission: (...args) => context.assess(...args),
+  identityAdmission: (...args) => modelIdentities.assess(...args),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
     claimBudget.admissionIssue(deployment, input) ?? assurance.admissionIssue(deployment, input),
   modelAssuranceIssue: (deployment, input) => assurance.admissionIssue(deployment, input),
@@ -260,6 +263,7 @@ const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id
   approvedAfterReading: eventId => journaledAfter(eventId, 'probe.reading') });
 const screens = resultScreens({ db, sql, field, fail, now, record });
 const context = contextGovernance({ db, sql, field, fail, now, record });
+const modelIdentities = modelIdentity({ db, sql, field, fail, now, record });
 const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
 if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
 const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });
@@ -731,6 +735,13 @@ const server = createServer(async (request, response) => {
       if (!deployment) fail(400, 'Choose a deployment.');
       return send(200, probes.list(deployment));
     }
+    if (request.method === 'GET' && path === '/api/model-identity') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      const deployment = url.searchParams.get('deployment');
+      if (!deployment) fail(400, 'Choose a deployment.');
+      if (principal.deployments && !principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+      return send(200, modelIdentities.view(deployment));
+    }
     if (request.method === 'GET' && path === '/api/context') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       const deployment = url.searchParams.get('deployment');
@@ -820,7 +831,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent() }));
+        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals() }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -876,7 +887,7 @@ const server = createServer(async (request, response) => {
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
           perimeter: perimeterView, access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(),
-          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent() }),
+          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals() }),
         perimeter: perimeterView,
         compliance: requirements,
         risks: risk.dashboard(),
@@ -911,6 +922,8 @@ const server = createServer(async (request, response) => {
       '/api/context/sources': ['operator', body => ({ data: context.registerSource(body) })],
       '/api/context/policies': ['operator', body => ({ data: context.publishPolicy(body) })],
       '/api/context/reads': ['ingest', body => ({ status: 201, data: context.recordRead('ingest', body) })],
+      '/api/model-identity': ['operator', body => ({ data: modelIdentities.publish(body) })],
+      '/api/model-identity/attestations': ['ingest', body => ({ status: 201, data: modelIdentities.attest('ingest', body) })],
       '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
       '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
       '/api/approval-requests/decide': ['operator', body => ({ data: reviews.decide(body) })],

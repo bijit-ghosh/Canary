@@ -11,7 +11,7 @@ export const reviewedRoutes = [
   '/api/policies', '/api/controls', '/api/intent/rules', '/api/claim-budgets', '/api/agents',
   '/api/assurance/profiles', '/api/probes', '/api/probes/retire', '/api/perimeter/systems',
   '/api/pilots/install', '/api/model-assurance', '/api/compliance/requirements', '/api/context/sources',
-  '/api/context/policies',
+  '/api/context/policies', '/api/model-identity',
 ];
 
 export function changeControl({ db, sql, now, fail, record, env = process.env }) {
