@@ -76,6 +76,8 @@ const operations = [
   ['GET', '/api/context', read, 'Assurance', 'Context sources, policy and recent reads for a deployment (query: deployment).'],
   ['POST', '/api/model-identity', R.op, 'Assurance', 'Register the approved model identity for a deployment: the weights digest (open_weights) or exact model ID (hosted_api), with mode observe or required.'],
   ['POST', '/api/model-identity/attestations', R.ing, 'Assurance', 'Attest what is actually running: the loaded weights digest, or the model ID (and provider fingerprint) a hosted API reported.'],
+  ['POST', '/api/vetoes', R.op, 'Safety', 'Veto an admitted action during its cooling-off window, before it is claimed. Final for that attempt.'],
+  ['GET', '/api/cooling-off', read, 'Safety', 'Admitted actions still inside their cooling-off window, with when each can run (query: deployment; required for deployment-scoped keys).'],
   ['GET', '/api/model-identity', read, 'Assurance', 'The approved model identity, its current status and recent attestations for a deployment (query: deployment).'],
   ['GET', '/api/context/runs', read, 'Assurance', 'Whether a run is tainted, through its delegation tree, and by which untrusted reads (query: runId).'],
   ['POST', '/api/assurance/profiles', R.op, 'Assurance', 'Configure which judges and probes a deployment requires.'],

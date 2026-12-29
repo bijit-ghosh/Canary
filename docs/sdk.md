@@ -49,6 +49,10 @@ Call `recordContextRead` (`record_context_read` in Python) for each document, pa
 
 `fingerprintWeights(directory)` (`fingerprint_weights` in Python) returns the digest of a directory of open weights. Both SDKs compute the same value. Report what is running with `attestModel` (`attest_model`): the loaded weights digest, or the model ID a hosted API reported. See [model identity](model-identity.md).
 
+## Cooling-off windows
+
+When an action's control has a [cooling-off window](cooling-off.md), admission is refused with the time it can be claimed. Wait, then call `claim(id, actionBytes)` (`claim(attempt_id, action_bytes)` in Python) with the same ID and bytes. Claiming early never shortens the wait.
+
 ## Interpretability probes
 
 Pass `probes` with an advisor-credential client and a `read` function. Probe scores for the exact action bytes are then reported before each admission, and a failing read blocks the call. See [runtime probes](interpretability.md#runtime-probes).

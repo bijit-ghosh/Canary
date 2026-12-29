@@ -25,6 +25,7 @@ Canary combines operational signals for operators and verifiers. Open **Monitori
 | Tool result secret (high) | In the last day, a governed tool returned a credential to an agent; [result screening](result-screening.md) redacted it. Find out why the tool returns credentials, and rotate the credential. |
 | Tool result withheld (medium) | In the last day, result screening withheld one or more tool results from an agent, most often for text that looked like instructions. Review them with `GET /api/result-screens`. |
 | Context unregistered source (medium) | In the last day, agents read from sources nobody registered; [context governance](context-governance.md) treated them as untrusted. Register each source as trusted or untrusted. |
+| Actions cooling off (medium) | Admitted irreversible actions are waiting out their [cooling-off window](cooling-off.md). Review them and veto any that should not run. |
 | Model identity mismatch (high) | The latest [model identity](model-identity.md) attestation does not match the approved weights or served model. |
 | Model identity stale (medium) | The model identity is required, but there is no current matching attestation, so actions are being denied. |
 | Model fingerprint changed (low) | A hosted model reported more than one build fingerprint in the last day under the same model ID. |

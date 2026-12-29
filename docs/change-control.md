@@ -27,7 +27,7 @@ These operator routes are held for a second person:
 
 The OpenAPI description marks each of them with `x-canary-change-control`.
 
-**Containment is never held.** Emergency holds, incident triage and containment, and approval revocation stay immediate for one person, because they only tighten and an incident must not wait for a colleague. Lifting containment already needs a verifier, a separate role.
+**Containment is never held.** Emergency holds, incident triage and containment, approval revocation and [cooling-off vetoes](cooling-off.md) stay immediate for one person, because they only tighten and an incident must not wait for a colleague. Lifting containment already needs a verifier, a separate role.
 
 ## How a change flows
 

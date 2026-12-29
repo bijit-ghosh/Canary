@@ -452,15 +452,16 @@ async function load() {
   }));
   byId('findings').replaceChildren(...(report.findings.length
     ? report.findings.map(findingCard) : [element('p', 'No findings yet.', 'muted')]));
-  table('controls', ['Action', 'Version', 'Verified approval'], report.controls.map(control =>
-    [control.action, control.version, control.require_approval ? 'Required' : 'Optional']), 'No controls configured.');
+  table('controls', ['Action', 'Version', 'Verified approval', 'Cooling off'], report.controls.map(control =>
+    [control.action, control.version, control.require_approval ? 'Required' : 'Optional',
+      control.cooling_off_minutes ? control.cooling_off_minutes + ' min' : 'None']), 'No controls configured.');
   table('events', ['Action / event', 'Workflow / agent', 'Assessment', 'Received'],
     report.events.map(event => {
       const payload = JSON.parse(event.payload);
       return [event.action + ' · ' + event.id, event.workflow + ' · ' + payload.agent,
         event.result + ' · ' + event.reason, new Date(event.received_at).toLocaleString()];
     }), 'No actions received.');
-  for (const id of ['human-review', 'control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
+  for (const id of ['human-review', 'cooling-off', 'control', 'approval', 'approval-revocation', 'emergency-hold']) byId(id).hidden = report.role !== 'operator';
 }
 
 async function signIn(credential) {
@@ -505,6 +506,9 @@ for (const [formId, route] of [['control', 'controls'], ['approval', 'approvals'
     const body = formId === 'control'
       ? { action: fields.get('action'), requireApproval: fields.has('approval') }
       : Object.fromEntries(fields);
+    if (formId === 'control' && fields.get('coolingOffMinutes') !== '') {
+      body.coolingOffMinutes = Number(fields.get('coolingOffMinutes'));
+    }
     if (formId === 'control' && fields.get('reviewTier')) {
       body.reviewTier = fields.get('reviewTier') === 'none' ? null : fields.get('reviewTier');
       if (body.reviewTier) body.requireApproval = true;
@@ -650,3 +654,30 @@ async function loadReviews() {
 }
 
 byId('review-refresh').addEventListener('click', action(loadReviews));
+
+async function loadCooling() {
+  const { pending } = await api('cooling-off');
+  const content = pending.map(item => {
+    const card = element('article', null, 'finding');
+    card.append(element('h4', item.action + ' · ' + item.id),
+      element('p', item.deployment + ' · allowed ' + new Date(item.gatedAt).toLocaleString() +
+        ' · can run from ' + new Date(item.releaseAt).toLocaleString()));
+    const form = element('form');
+    const note = element('label', 'Why stop it');
+    const box = element('textarea');
+    box.name = 'note';
+    box.maxLength = 2000;
+    box.required = true;
+    note.append(box);
+    form.append(note, element('button', 'Veto'));
+    form.addEventListener('submit', action(async () => {
+      await api('vetoes', { id: item.id, note: box.value });
+      await loadCooling();
+    }));
+    card.append(form);
+    return card;
+  });
+  byId('cooling-actions').replaceChildren(...(content.length ? content : [element('p', 'Nothing is waiting.')]));
+}
+
+byId('cooling-refresh').addEventListener('click', action(loadCooling));

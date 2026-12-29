@@ -115,7 +115,7 @@
     },
     {
       "id": "edge",
-      "name": "1 \u00b7 Edge",
+      "name": "1 · Edge",
       "tagline": "Decides every action that crosses the ring",
       "capabilities": [
         {
@@ -131,7 +131,7 @@
         },
         {
           "name": "Admission engine",
-          "summary": "17 ordered checks; first failure decides",
+          "summary": "18 ordered checks; first failure decides",
           "modules": [
             "src/safety.js"
           ],
@@ -174,9 +174,10 @@
         },
         {
           "name": "Human approval",
-          "summary": "Exact bytes, quorum, revocation",
+          "summary": "Exact bytes, quorum, veto windows",
           "modules": [
-            "src/approval-queue.js"
+            "src/approval-queue.js",
+            "src/cooling-off.js"
           ],
           "guide": "human-approval.md"
         },
@@ -203,7 +204,7 @@
     },
     {
       "id": "inside",
-      "name": "2 \u00b7 Inside the ring",
+      "name": "2 · Inside the ring",
       "tagline": "Every system checks the pass itself",
       "capabilities": [
         {
@@ -263,7 +264,7 @@
     },
     {
       "id": "loop",
-      "name": "3 \u00b7 Assurance loop",
+      "name": "3 · Assurance loop",
       "tagline": "Watches what happens inside and tightens the edge",
       "capabilities": [
         {
@@ -610,6 +611,12 @@
     ],
     "T21": [
       "Model identity",
+      "Monitoring and alerts",
+      "Journal and export"
+    ],
+    "T22": [
+      "Human approval",
+      "Admission engine",
       "Monitoring and alerts",
       "Journal and export"
     ]

@@ -139,12 +139,19 @@
             <option value="">Use current setting</option><option value="none">Legacy approval</option>
             <option value="high">High</option><option value="critical">Critical</option>
           </select></label>
+          <label>Cooling-off minutes <input name="coolingOffMinutes" type="number" min="0" max="10080" step="1" placeholder="Blank keeps it" title="Blank keeps the current window; 0 removes it"></label>
           <button>Save control</button>
         </form>
         <section id="human-review" hidden>
           <h3>Human approval queue</h3>
           <button id="review-refresh" type="button">Load pending requests</button>
           <div id="review-requests"></div>
+        </section>
+        <section id="cooling-off" hidden>
+          <h3>Waiting to run</h3>
+          <p class="muted">Irreversible actions that were allowed and are waiting out their cooling-off window. A veto is final.</p>
+          <button id="cooling-refresh" type="button">Load waiting actions</button>
+          <div id="cooling-actions"></div>
         </section>
         <form id="approval" hidden>
           <label>Event ID to approve <input name="id" maxlength="120" required></label>

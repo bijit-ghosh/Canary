@@ -33,6 +33,7 @@ import { changeControl } from './change-control.js';
 import { resultScreens } from './result-screens.js';
 import { contextGovernance } from './context.js';
 import { modelIdentity } from './model-identity.js';
+import { coolingOff } from './cooling-off.js';
 import { createLeakGuard, createTelemetry, routeLabel } from './telemetry.js';
 import { checkInstall, installIntact } from './integrity.js';
 import { ScimError, scimConfig, scimDirectory, scimErrorBody } from './scim.js';
@@ -156,6 +157,11 @@ function requireDeploymentScope(principal, operation, id, requested) {
 
 function requireWriteDeploymentScope(principal, path, body) {
   if (!principal.deployments) return;
+  if (path === '/api/vetoes') {
+    const gate = sql('SELECT deployment FROM gates WHERE event_id = ?').get(field(body, 'id'));
+    if (gate && !principal.deployments.has(gate.deployment)) fail(403, 'This credential is not scoped for the deployment.');
+    return;
+  }
   if (path === '/api/interpretability/experiments' || path === '/api/interpretability/results') {
     const deployment = path.endsWith('experiments') ? field(body, 'deployment')
       : interpretability.deploymentOf(field(body, 'experimentId'));
@@ -229,6 +235,9 @@ const safety = safetyEngine({ db, sql, field, fail, now, record, actionDigest,
   intentAdmission: (...args) => intent.evaluate(...args),
   contextAdmission: (...args) => context.assess(...args),
   identityAdmission: (...args) => modelIdentities.assess(...args),
+  coolingGateIssue: (...args) => cooling.gateIssue(...args),
+  coolingClaimIssue: (...args) => cooling.claimIssue(...args),
+  coolingWindow: control => cooling.windowOf(control),
   agentAdmissionIssue: (deployment, input) => agents.admissionIssue(deployment, input) ??
     claimBudget.admissionIssue(deployment, input) ?? assurance.admissionIssue(deployment, input),
   modelAssuranceIssue: (deployment, input) => assurance.admissionIssue(deployment, input),
@@ -264,6 +273,10 @@ const probes = runtimeProbes({ db, sql, field, fail, now, record, provenance: id
 const screens = resultScreens({ db, sql, field, fail, now, record });
 const context = contextGovernance({ db, sql, field, fail, now, record });
 const modelIdentities = modelIdentity({ db, sql, field, fail, now, record });
+const cooling = coolingOff({ db, sql, field, fail, now, record, caller: () => {
+  const principal = requestIdentity.getStore();
+  return { label: principal?.id ? principal.role + ':' + principal.id : principal?.role ?? 'operator' };
+} });
 const perimeterAge = Number(process.env.CANARY_PERIMETER_PROBE_MAX_AGE_HOURS ?? 168);
 if (!Number.isFinite(perimeterAge) || perimeterAge <= 0) throw new Error('CANARY_PERIMETER_PROBE_MAX_AGE_HOURS must be a positive number.');
 const perimeter = enterprisePerimeter({ db, sql, field, fail, now, record, probeMaxAgeHours: perimeterAge });
@@ -347,12 +360,13 @@ function configure(body) {
   if (tier !== null && (!['high', 'critical'].includes(tier) || !body.requireApproval)) {
     fail(400, 'High or critical review tiers require approval.');
   }
+  const coolingMinutes = cooling.minutesFor(body, action);
   const control = sql(`
-    INSERT INTO controls (action, version, require_approval, review_tier) VALUES (?, 1, ?, ?)
+    INSERT INTO controls (action, version, require_approval, review_tier, cooling_off_minutes) VALUES (?, 1, ?, ?, ?)
     ON CONFLICT(action) DO UPDATE SET version = controls.version + 1, require_approval = excluded.require_approval,
-      review_tier = excluded.review_tier
+      review_tier = excluded.review_tier, cooling_off_minutes = excluded.cooling_off_minutes
     RETURNING *
-  `).get(action, Number(body.requireApproval), tier);
+  `).get(action, Number(body.requireApproval), tier, coolingMinutes);
   record('operator', 'control.configured', control);
   return control;
 }
@@ -735,6 +749,13 @@ const server = createServer(async (request, response) => {
       if (!deployment) fail(400, 'Choose a deployment.');
       return send(200, probes.list(deployment));
     }
+    if (request.method === 'GET' && path === '/api/cooling-off') {
+      if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
+      const deployment = url.searchParams.get('deployment');
+      if (!deployment && principal.deployments) fail(400, 'Choose a deployment.');
+      if (deployment && principal.deployments && !principal.deployments.has(deployment)) fail(403, 'This credential is not scoped for the deployment.');
+      return send(200, { deployment: deployment ?? null, pending: cooling.pending(deployment) });
+    }
     if (request.method === 'GET' && path === '/api/model-identity') {
       if (!['operator', 'verifier', 'auditor'].includes(role)) fail(403, 'An operator, verifier, or auditor key is required.');
       const deployment = url.searchParams.get('deployment');
@@ -831,7 +852,7 @@ const server = createServer(async (request, response) => {
       if (role !== 'operator' && role !== 'verifier') fail(403, 'An operator or verifier key is required.');
       const { policies, incidents } = safety.dashboard();
       return send(200, monitoringSnapshot({ sql, policies, incidents, requirements: compliance.dashboard(), perimeter: perimeter.view(),
-        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals() }));
+        access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(), signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals(), cooling: cooling.signals() }));
     }
     if (request.method === 'GET' && path === '/api/approval-requests') {
       if (role !== 'operator') fail(403, 'An operator key is required.');
@@ -887,7 +908,7 @@ const server = createServer(async (request, response) => {
         ...safetyStatus,
         monitoring: monitoringSnapshot({ sql, policies: safetyStatus.policies, incidents: safetyStatus.incidents, requirements,
           perimeter: perimeterView, access: guard.signals(), withheld: leakGuard.withheld(), install, people: peopleAccess(),
-          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals() }),
+          signingKey: { ...receipts.signingKey(), maxAgeDays: receiptKeyMaxAgeDays }, changes: changes.pending(), results: screens.recent(), context: context.recent(), identity: modelIdentities.signals(), cooling: cooling.signals() }),
         perimeter: perimeterView,
         compliance: requirements,
         risks: risk.dashboard(),
@@ -923,6 +944,7 @@ const server = createServer(async (request, response) => {
       '/api/context/policies': ['operator', body => ({ data: context.publishPolicy(body) })],
       '/api/context/reads': ['ingest', body => ({ status: 201, data: context.recordRead('ingest', body) })],
       '/api/model-identity': ['operator', body => ({ data: modelIdentities.publish(body) })],
+      '/api/vetoes': ['operator', body => ({ status: 201, data: cooling.veto(body) })],
       '/api/model-identity/attestations': ['ingest', body => ({ status: 201, data: modelIdentities.attest('ingest', body) })],
       '/api/monitor/signals': ['ingest', body => ({ data: monitor.signal(body) })],
       '/api/monitor/responses': ['ingest', body => ({ data: monitor.acknowledge(body) })],
