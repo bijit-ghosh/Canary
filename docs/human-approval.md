@@ -19,4 +19,6 @@ Use one gateway action, one scoped ingestion credential, and one downstream cred
 | `GET /api/approval-requests` | Operator | Load the first 100 active pending reviews, ordered by expiry, with the exact action. |
 | `POST /api/approval-requests/decide` | Operator | Record `id`, `decision` (`approved` or `denied`), and `note`. |
 
+For actions whose damage cannot be undone, add a [cooling-off window](cooling-off.md): an approved action then waits before it can run, and an operator can still veto it.
+
 The review database contains proposed action bytes and context. Use a restricted database volume and approved retention controls, and keep credentials and sensitive data out of reviewed arguments and notes. Audit journal records contain the action digest and decision context. The dashboard and polling API are the notification surfaces for this release.

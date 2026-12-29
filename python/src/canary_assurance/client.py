@@ -110,6 +110,13 @@ class CanaryClient:
         status, claim = self._request("claims", {"id": attempt["id"], "actionDigest": action_digest})
         return self._claim_result(status, claim, attempt["id"], action_digest)
 
+    def claim(self, attempt_id: str, action_bytes: bytes | str) -> dict[str, str]:
+        """Claim an action already admitted by an earlier gate, such as one told to wait out a
+        cooling-off window. The window starts at the gate, so retrying earlier only gets a denial."""
+        action_digest = digest_action(action_bytes)
+        status, result = self._request("claims", {"id": attempt_id, "actionDigest": action_digest})
+        return self._claim_result(status, result, attempt_id, action_digest)
+
     def admit_atomic(self, attempt: Mapping[str, Any], action_bytes: bytes | str) -> dict[str, str]:
         """Gate and claim in one request."""
         action_digest = digest_action(action_bytes)

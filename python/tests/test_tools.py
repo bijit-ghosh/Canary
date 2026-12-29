@@ -165,6 +165,24 @@ class ReceiptAndDelegationTest(CanaryServerTest):
             governed.execute("summarize", {})
 
 
+class CoolingOffTest(CanaryServerTest):
+    def test_an_admitted_irreversible_action_waits_and_a_person_can_veto_it(self):
+        scope = self.register({})
+        self.api("controls", "operator", {"action": "wire_transfer", "requireApproval": False, "coolingOffMinutes": 30})
+        client = CanaryClient(self.base_url, "demo-ingest")
+        attempt = {**scope, "id": f"{scope['deployment']}-wire", "action": "wire_transfer"}
+        with self.assertRaisesRegex(Exception, "Cooling-off window: the action can be claimed from"):
+            client.admit_atomic(attempt, "pay 4000 to ACME")
+        with self.assertRaisesRegex(Exception, "Cooling-off window"):
+            client.claim(attempt["id"], "pay 4000 to ACME")
+        pending = self.api("cooling-off?deployment=" + scope["deployment"], "verifier")["pending"]
+        self.assertEqual([item["id"] for item in pending], [attempt["id"]])
+        self.api("vetoes", "operator", {"id": attempt["id"], "note": "Vendor not on the approved list"})
+        with self.assertRaisesRegex(Exception, "Vetoed by a person"):
+            client.claim(attempt["id"], "pay 4000 to ACME")
+        self.assertEqual(self.api("cooling-off?deployment=" + scope["deployment"], "operator")["pending"], [])
+
+
 class TraceparentTest(unittest.TestCase):
     def test_a_valid_traceparent_is_forwarded_and_an_invalid_one_dropped(self):
         import http.server

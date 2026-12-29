@@ -2,7 +2,7 @@ export const outcomeGraceMinutes = 5;
 const priorities = ['critical', 'high', 'medium', 'low'];
 const limit = 100;
 
-export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], context = [], identity = [], asOf = new Date().toISOString() }) {
+export function monitoringSnapshot({ sql, policies, incidents, requirements, perimeter = null, access = [], withheld = 0, install = null, people = null, signingKey = null, changes = null, results = [], context = [], identity = [], cooling = [], asOf = new Date().toISOString() }) {
   // Tool results screened before an agent read them, over the last day.
   const screened = [];
   for (const item of results) {
@@ -22,6 +22,10 @@ export function monitoringSnapshot({ sql, policies, incidents, requirements, per
     model_identity_stale: 'The model identity is required, but there is no current matching attestation, so admission is denying actions. Check that the serving stack still attests.',
     model_fingerprint_changed: 'The provider reported more than one build fingerprint for this model in the last day. The model ID is unchanged, so this may be routine; re-run behaviour reviews if it persists.',
   };
+  for (const item of cooling) {
+    screened.push(['action_cooling_off', item.deployment, 'medium',
+      item.count + ' irreversible action(s) are waiting out their cooling-off window; the first can run at ' + item.nextRelease + '. Review them and veto any that should not run.']);
+  }
   for (const item of identity) screened.push([item.kind, item.deployment, item.severity, identityDetail[item.kind]]);
   const cutoff = new Date(Date.parse(asOf) - outcomeGraceMinutes * 60_000).toISOString();
   const signals = [];

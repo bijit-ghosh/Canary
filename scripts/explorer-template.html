@@ -274,6 +274,13 @@ const scenarios = [
     ['Admission engine', 'Denied', 'The model identity check fails: the loaded weights differ from the approved weights. No pass is issued.'],
     ['Monitoring and alerts', 'People are told', 'The mismatch signal names the deployment, so the on-call team can find out what is running.'],
     ['Journal and export', 'Both digests recorded', 'The approved identity and each attestation are journaled, so the swap is in the evidence.']] },
+  { name: 'A payment waits, and a person stops it', action: 'An approved agent sends $48,000 to a vendor whose bank details changed yesterday', verdict: ['deny', 'Allowed by every check, then vetoed in its cooling-off window. The money never moved.'], steps: [
+    ['Admission engine', 'Allowed, but not yet', 'Every check passes. Wire transfers have a 30-minute cooling-off window, so no pass is issued yet.'],
+    ['Single-use pass', 'Told when', 'The agent is told the time it may claim. Claiming early gets the same answer; the wait never shortens.'],
+    ['Monitoring and alerts', 'Visible while it waits', 'A signal lists the waiting transfer and when it can run, and reaches the on-call team.'],
+    ['Operators', 'A person looks', 'The treasury lead sees the new bank details and vetoes the transfer with a note.'],
+    ['Single-use pass', 'Never issued', 'When the agent claims at the release time, the claim is refused: the veto is final.'],
+    ['Journal and export', 'Who stopped it, and why', 'The veto and every refused claim are journaled.']] },
   { name: 'A control change needs a second person', action: 'An operator tries to stop payments needing approval', verdict: ['deny', 'The control never loosened: one person alone could not change it.'], steps: [
     ['Operators', 'One operator proposes', 'Alice asks to turn off the approval requirement for payments.'],
     ['Change control', 'Held, not applied', 'With two-person mode on, Canary answers 202 and stores the change as pending. Nothing changes yet.'],

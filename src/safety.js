@@ -4,6 +4,8 @@ const severities = ['critical', 'high', 'medium', 'low'];
 const scopes = ['model', 'infrastructure', 'harness', 'workflow'];
 const gateWindow = 60_000;
 const claimWindow = 5_000;
+// How long after a cooling-off window an admitted action may still be claimed.
+const releaseGrace = 5 * 60_000;
 
 const defaultProfile = () => ({ version: 0, approvals: 'per-control', semanticReview: 'off' });
 const noAdvice = () => ({ mode: 'off', issue: null, snapshot: null });
@@ -14,7 +16,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   probes = noProbes,
   evaluationIssue = () => null, actor = () => null, quorumIssue = () => null, resolutionIssue = () => null,
   modelAssuranceProfile = () => null, modelAssuranceIssue = () => null,
-  intentAdmission = () => null, contextAdmission = () => null, identityAdmission = () => null }) {
+  intentAdmission = () => null, contextAdmission = () => null, identityAdmission = () => null,
+  coolingGateIssue = () => null, coolingClaimIssue = () => null, coolingWindow = () => 0 }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS scaling_policies (
       deployment TEXT PRIMARY KEY, scope TEXT NOT NULL, version INTEGER NOT NULL,
@@ -205,6 +208,9 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ? 'Fresh passing validation required: ' + blockers.map(result => result.check).join(', ') : null };
   }
 
+  // When the validations stop being fresh, ignoring the gate's own short lifetime.
+  const freshUntil = validation => Math.min(...validation.checks.map(check => Date.parse(check.expires_at)));
+
   const findControl = action => sql('SELECT * FROM controls WHERE action = ?').get(action);
   const revocationFor = id => sql('SELECT * FROM approval_revocations WHERE event_id = ?').get(id);
   const approvalRevoked = 'Action approval was revoked';
@@ -231,7 +237,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
   // first failing check decides; later checks are reported as not evaluated.
   function evaluate(deployment, eventId, input, {
     current = lookup(deployment), control = findControl(input.action), time = Date.now(),
-    profile = profileFor(deployment), simulated = false,
+    profile = profileFor(deployment), simulated = false, claiming = false,
   } = {}) {
     const approval = sql('SELECT * FROM approvals WHERE event_id = ?').get(eventId);
     const scope = current && JSON.parse(current.scope);
@@ -264,6 +270,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
       ['agent_revision', () => agentAdmissionIssue(deployment, input)],
       ['model_identity', () => identity?.issue ?? null],
       ['action_control', () => !control ? 'Missing action control' : null],
+      ['cooling_off', () => claiming || !validation || validation.issue ? null
+        : coolingGateIssue(control, time, freshUntil(validation))],
       ['context_taint', () => context?.issue ?? null],
       ['execution_path', () => simulated || profile.executionPath !== 'gateway' || caller().gateway ? null
         : 'Execution must come through a registered gateway credential'],
@@ -366,7 +374,11 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const modelProfile = modelAssuranceProfile(deployment);
     if (modelProfile) input.modelAssuranceRevision = modelProfile.revision;
     const at = now();
-    const expiresAt = reason ? at : new Date(validation.expires).toISOString();
+    // A gate lives a minute. With a cooling-off window it lives until five minutes after the window ends,
+    // bounded by validation freshness; the claim re-checks everything then.
+    const cooling = reason ? 0 : coolingWindow(control);
+    const expiresAt = reason ? at : new Date(cooling
+      ? Math.min(Date.parse(at) + cooling + releaseGrace, freshUntil(validation)) : validation.expires).toISOString();
     const { profile, explanation } = evaluation;
     const result = sql(`INSERT INTO gates (event_id, deployment, version, request, control_version, decision,
       reason, at, expires_at, profile_version, explanation, principal, via_gateway)
@@ -433,7 +445,7 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
     const observed = sql('SELECT 1 FROM events WHERE id = ?').get(id);
     const invalidated = sql('SELECT 1 FROM emergency_gate_invalidations WHERE event_id = ?').get(id);
     const eligibility = gate?.decision === 'allow' && !existing && !observed && !invalidated && input.actionDigest === digest
-      ? evaluate(gate.deployment, id, input) : null;
+      ? evaluate(gate.deployment, id, input, { claiming: true }) : null;
     const claimedAt = now();
     const reason = existing ? 'Execution authorization already claimed'
       : observed ? 'Execution already reported'
@@ -447,7 +459,8 @@ export function safetyEngine({ db, sql, field, fail, now, record, actionDigest, 
         ? 'Model assurance profile changed after the gate'
       : eligibility.reason ?? (eligibility.current.version !== gate.version ||
         eligibility.control.version !== gate.control_version ? 'Gate policy or control version changed'
-        : eligibility.profile.version !== (gate.profile_version ?? 0) ? 'Assurance profile changed since the gate' : null);
+        : eligibility.profile.version !== (gate.profile_version ?? 0) ? 'Assurance profile changed since the gate'
+        : coolingClaimIssue(gate, eligibility.control, claimedAt));
     if (reason) {
       record('ingest', 'execution.claim_denied', { id, deployment: gate?.deployment ?? null, reason });
       return { status: 409, data: { decision: 'deny', reason } };

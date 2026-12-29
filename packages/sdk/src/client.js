@@ -60,6 +60,11 @@ export function createCanaryClient({ baseUrl, key, timeoutMs = 5000, traceparent
       const claim = await request('claims', { id: attempt.id, actionDigest });
       return claimResult(claim, attempt.id, actionDigest);
     },
+    // Claim an action that was already admitted, such as one told to wait out a cooling-off window.
+    async claim(id, actionBytes) {
+      const actionDigest = digestAction(actionBytes);
+      return claimResult(await request('claims', { id, actionDigest }), id, actionDigest);
+    },
     async admitAtomic(attempt, actionBytes) {
       const actionDigest = digestAction(actionBytes);
       return claimResult(await request('admissions', { ...attempt, actionDigest }), attempt.id, actionDigest);

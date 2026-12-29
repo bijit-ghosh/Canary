@@ -126,6 +126,8 @@ export interface ProbeReadingRequest {
 export interface CanaryClient {
   /** Gate, then claim. Resolves only with an unexpired claim for these bytes. */
   admit(attempt: Attempt, actionBytes: string | Uint8Array): Promise<Claim>;
+  /** Claim an action already admitted by an earlier gate, such as one told to wait out a cooling-off window. */
+  claim(id: string, actionBytes: string | Uint8Array): Promise<Claim>;
   /** Gate and claim in one request. */
   admitAtomic(attempt: Attempt, actionBytes: string | Uint8Array): Promise<Claim>;
   requestApproval(review: Record<string, unknown>): Promise<unknown>;

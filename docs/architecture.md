@@ -4,7 +4,7 @@
 
 ![Canary reference architecture: agents outside a ring; the edge with identity, admission, agents and budgets, intent, human approval, the advisory plane and the single-use pass; inside, receipt verification, the tool gateway, MCP and connectors, the governed runtime and the perimeter register; the assurance loop with monitoring, incidents, validation evidence, interpretability, risk and compliance, and coverage review; an evidence spine and the platform underneath.](assets/canary-reference-architecture.svg)
 
-1. **The edge decides.** Identity, policy, agent revisions, intent, approval and 17 ordered admission checks run deterministically. A judge swarm and interpretability probes give advice that can only add caution. The result is a single-use pass bound to the exact action bytes, or a denial with its reason.
+1. **The edge decides.** Identity, policy, agent revisions, intent, approval and 18 ordered admission checks run deterministically. A judge swarm and interpretability probes give advice that can only add caution. The result is a single-use pass bound to the exact action bytes, or a denial with its reason.
 2. **Every system checks the pass itself.** Tools verify the signed receipt against the bytes they receive, in JavaScript or Python. SaaS and data sit behind a gateway that holds their credentials. The [perimeter register](perimeter.md) records probe evidence that each system refuses calls without a pass, and shows any system that is open, unverified or still outside.
 3. **An assurance loop watches what happens inside.** Outcomes, runtime signals and probe results feed monitoring, incident holds, approval revocation, validation evidence, risk and compliance, and coverage review. The loop tightens the edge: a hold stops the next action, not just the current one.
 
@@ -36,12 +36,12 @@ Module paths are shortened: `sdk/` is `packages/sdk/src/` and `py/` is `python/s
 | Control plane | Change control | A second named operator approves every change to the controls; containment stays immediate | `src/change-control.js` | [change-control](change-control.md) |
 | Control plane | Profiles and pilots | Assurance profiles and sector pilot presets that set many controls at once | `src/assurance-profile.js` `src/pilot.js` | [assurance-modes](assurance-modes.md) |
 | 1 · Edge | Identity | Named keys, OIDC workloads, SSO, SCIM | `src/identity.js` `src/oidc.js` `src/sso.js` `src/scim.js` | [identity](identity.md) |
-| 1 · Edge | Admission engine | 17 ordered checks; first failure decides | `src/safety.js` | [responsible-scaling](responsible-scaling.md) |
+| 1 · Edge | Admission engine | 18 ordered checks; first failure decides | `src/safety.js` | [responsible-scaling](responsible-scaling.md) |
 | 1 · Edge | Agents and budgets | Revisions, delegation, claim ceilings | `src/agents.js` `src/claim-budgets.js` | [agent-inventory](agent-inventory.md) |
 | 1 · Edge | Intent and consent | Purpose rules with digest-bound attestations | `src/intent.js` | [intent-guardrails](intent-guardrails.md) |
 | 1 · Edge | Model identity | Only the approved weights or model act | `src/model-identity.js` `sdk/model-fingerprint.js` `py/fingerprint.py` | [model-identity](model-identity.md) |
 | 1 · Edge | Context governance | Untrusted reads need a person next | `src/context.js` | [context-governance](context-governance.md) |
-| 1 · Edge | Human approval | Exact bytes, quorum, revocation | `src/approval-queue.js` | [human-approval](human-approval.md) |
+| 1 · Edge | Human approval | Exact bytes, quorum, veto windows | `src/approval-queue.js` `src/cooling-off.js` | [human-approval](human-approval.md) |
 | 1 · Edge | Advisory plane (advice only) | Judge swarm and probes: advice only | `src/advisory.js` `sdk/swarm.js` `src/probes.js` | [swarm-validation](swarm-validation.md) |
 | 1 · Edge | Single-use pass | Claim plus Ed25519 receipt on the bytes | `src/receipts.js` | [tool-boundary](tool-boundary.md) |
 | 2 · Inside the ring | Receipt verification | Tools refuse calls without a valid pass | `sdk/receipts.js` `py/receipts.py` | [tool-boundary](tool-boundary.md) |
@@ -96,7 +96,7 @@ The edge is the only place where authority is granted. It answers one question f
 
 **Identity.** Each caller has a role: ingest, operator, verifier, auditor, advisor or researcher. Named keys add route allowlists and deployment scope, OIDC workload tokens identify services, and people sign in through SSO with roles from SCIM groups. See [identity](identity.md), [OIDC](oidc.md) and [SSO](sso.md).
 
-**Admission: 17 ordered checks.** The first failure decides, and the full trace is stored with the gate. Checks that come after a failure are recorded as not evaluated.
+**Admission: 18 ordered checks.** The first failure decides, and the full trace is stored with the gate. Checks that come after a failure are recorded as not evaluated.
 
 | # | Check | Fails when |
 | --- | --- | --- |
@@ -112,13 +112,14 @@ The edge is the only place where authority is granted. It answers one question f
 | 10 | `agent_revision` | The agent revision, run or delegation does not allow the action |
 | 11 | `model_identity` | Under a `required` [model identity](model-identity.md), the latest attestation is missing, stale, for an older identity version, or does not match the approved weights or served model |
 | 12 | `action_control` | The action has no control |
-| 13 | `context_taint` | Under a `deny` [context policy](context-governance.md), the run read untrusted content and the action is not on the safe list. In `approve` mode the same condition makes check 15 require a prior approval |
-| 14 | `execution_path` | The profile requires the gateway and the caller is not it |
-| 15 | `prior_approval` | Approval or quorum for the exact digest is missing |
-| 16 | `semantic_review` | Judge advice is missing, or calls for a person |
-| 17 | `interpretability_probe` | A required probe reading is missing, or a probe escalated |
+| 13 | `cooling_off` | The action's [cooling-off window](cooling-off.md) would outlast the validations, so it could never be claimed |
+| 14 | `context_taint` | Under a `deny` [context policy](context-governance.md), the run read untrusted content and the action is not on the safe list. In `approve` mode the same condition makes check 16 require a prior approval |
+| 15 | `execution_path` | The profile requires the gateway and the caller is not it |
+| 16 | `prior_approval` | Approval or quorum for the exact digest is missing |
+| 17 | `semantic_review` | Judge advice is missing, or calls for a person |
+| 18 | `interpretability_probe` | A required probe reading is missing, or a probe escalated |
 
-At claim time Canary re-checks the gate in the same transaction. It enforces the per-run and rolling [claim budgets](claim-budgets.md), and signs the receipt. A claim is single use, so a second claim for the same attempt fails.
+At claim time Canary re-checks the gate in the same transaction. An action with a [cooling-off window](cooling-off.md) cannot be claimed until the window has passed since the gate, and never once an operator has vetoed it. It enforces the per-run and rolling [claim budgets](claim-budgets.md), and signs the receipt. A claim is single use, so a second claim for the same attempt fails.
 
 ### The two planes
 
@@ -292,7 +293,7 @@ Each threat in the [threat model](threat-model.md), with the capabilities that s
 
 <!-- defence-matrix:start (generated by scripts/architecture.js) -->
 
-22 of 22 threats are defended in more than one layer. Each row comes from the [threat model](threat-model.md), and the cited tests exist.
+23 of 23 threats are defended in more than one layer. Each row comes from the [threat model](threat-model.md), and the cited tests exist.
 
 | # | Threat | Control plane | Edge | Inside | Assurance loop | Evidence | Platform | Proved by |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -318,6 +319,7 @@ Each threat in the [threat model](threat-model.md), with the capabilities that s
 | T19 | A tool result carries a credential or a planted instruction back to the agent | · | · | Result screening | Monitoring and alerts | Journal and export | · | `packages/sdk/test/result-screen.test.js` `python/tests/test_screen.py` |
 | T20 | Content an agent reads (an email, page, document or memory entry) carries a request the agent then acts on | · | Context governance, Human approval | · | Monitoring and alerts | Journal and export | · | `test/context.test.js` `python/tests/test_tools.py` |
 | T21 | The model is swapped, fine-tuned or silently changed under the approved name | · | Model identity | · | Monitoring and alerts | Journal and export | · | `test/model-identity.test.js` `packages/sdk/test/model-fingerprint.test.js` `python/tests/test_fingerprint.py` |
+| T22 | A judge or approver is fooled, and an irreversible action runs before anyone can look | · | Human approval, Admission engine | · | Monitoring and alerts | Journal and export | · | `test/cooling-off.test.js` `python/tests/test_tools.py` |
 
 <!-- defence-matrix:end -->
 
